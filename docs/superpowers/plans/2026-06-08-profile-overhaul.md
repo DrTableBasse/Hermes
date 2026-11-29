@@ -632,23 +632,9 @@ git push origin main
 
 - [ ] **Step 3: Deploy to production**
 
-Save as `deploy.py` and run with Python:
-```python
-import paramiko, sys
-
-host, user, pwd, path = '192.168.10.62', 'ubuntu', '***REMOVED***', '/home/ubuntu/Hermes-v2'
-client = paramiko.SSHClient()
-client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-client.connect(host, username=user, password=pwd, timeout=15)
-
-def run(cmd, timeout=420):
-    _, out, err = client.exec_command(cmd, timeout=timeout)
-    o = out.read().decode('utf-8', errors='replace')
-    e = err.read().decode('utf-8', errors='replace')
-    if o: sys.stdout.buffer.write(o[-5000:].encode('utf-8', errors='replace'))
-
-run(f'echo "{pwd}" | sudo -S bash -c "cd {path} && git pull origin main && docker compose up --build -d" 2>&1')
-client.close()
+Key-based SSH only (no password in the repo; `sudo` prompts on the TTY):
+```bash
+ssh -t ubuntu@192.168.10.62 'cd ~/Hermes-v2 && git pull --ff-only origin main && sudo docker compose up -d --build'
 ```
 
 - [ ] **Step 4: Verify containers**
