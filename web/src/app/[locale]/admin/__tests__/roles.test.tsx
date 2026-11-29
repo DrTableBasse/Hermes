@@ -411,13 +411,14 @@ describe("fiche d’un membre : rôles", () => {
     fireEvent.click(g.getByRole("button", { name: "Donner" }))
     await waitFor(() => expect(g.getByRole("status").textContent).toBe("Rôle « Rédacteur » donné à Cam."))
     expect(client.api.admin.addMemberRole).toHaveBeenCalledWith("11", "350")
-    expect(client.api.admin.memberRoles).toHaveBeenCalledTimes(2)
+    // Le rechargement part d'un useEffect, après l'affichage du statut : on l'attend.
+    await waitFor(() => expect(client.api.admin.memberRoles).toHaveBeenCalledTimes(2))
 
     const fortnite = within(within(g.getByRole("list", { name: "Rôles portés" })).getByText("Fortnite").closest("li") as HTMLElement)
     await confirm(fortnite, "Retirer", "Retirer")
     expect(client.api.admin.removeMemberRole).toHaveBeenCalledWith("11", "400")
     await waitFor(() => expect(g.getByRole("status").textContent).toBe("Rôle « Fortnite » retiré à Cam."))
-    expect(client.api.admin.memberRoles).toHaveBeenCalledTimes(3)
+    await waitFor(() => expect(client.api.admin.memberRoles).toHaveBeenCalledTimes(3))
   })
 
   it("membre parti du serveur : signalé, rien à donner", async () => {

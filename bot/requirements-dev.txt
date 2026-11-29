@@ -1,1 +1,3 @@
 pytest>=8
+# Client du TestClient de Starlette (tests de bot/api.py), comme côté web-api.
+httpx>=0.27.0
