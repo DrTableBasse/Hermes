@@ -1,0 +1,70 @@
+# Secrets et dépendances. Logique dans ci/ ; ici, seulement la configuration des jobs.
+
+scan:gitleaks:
+  stage: scan
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    entrypoint: [""]
+  needs: []
+  variables:
+    GIT_DEPTH: 0  # historique complet, vérifié par le script
+  script:
+    - ci/gitleaks.sh
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - gitleaks-worktree-junit.xml
+        - gitleaks-history-junit.xml
+    expire_in: 30 days
+
+# Désactivé : pas de compte GitGuardian. Pour l'activer, décommenter et poser
+# GITGUARDIAN_API_KEY en Masked, PAS Protected (une variable protégée n'est jamais
+# exposée aux pipelines de MR). Sortie 42 = avertissement, voir ci/ggshield.sh.
+# scan:ggshield:
+#   stage: scan
+#   image: gitguardian/ggshield:v1.56.1@sha256:16be3720bb9ef6fc7b4768d6b8c546cf836c8e9fa19a1012556bbaf8af5c4983
+#   needs: []
+#   variables:
+#     GIT_DEPTH: 0
+#   allow_failure:
+#     exit_codes: 42
+#   script:
+#     - ci/ggshield.sh
+
+.trivy:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    entrypoint: [""]
+  needs: []
+  artifacts:
+    when: always
+    expire_in: 30 days
+
+scan:trivy-vuln:
+  extends: .trivy
+  script:
+    - ci/trivy-fs.sh vuln
+  artifacts:
+    paths:
+      - trivy-vuln.json
+      - trivy-vuln-sbom.cdx.json
+    reports:
+      junit: trivy-vuln-junit.xml
+
+scan:trivy-secret:
+  extends: .trivy
+  script:
+    - ci/trivy-fs.sh secret
+  artifacts:
+    reports:
+      junit: trivy-secret-junit.xml
+
+scan:trivy-license:
+  extends: .trivy
+  script:
+    - ci/trivy-fs.sh license
+  artifacts:
+    paths:
+      - trivy-license.json

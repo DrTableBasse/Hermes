@@ -1,0 +1,21 @@
+# Règles gitleaks du dépôt : celles par défaut, plus ce qu'elles ont laissé passer.
+# Le mot de passe de prod publié en 2026 (scripts paramiko des plans) n'était vu par
+# AUCUNE règle par défaut : ces deux règles visent cette famille de fuite.
+title = "Hermes"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "sudo-password-pipe"
+description = "Mot de passe injecté dans sudo -S : il est forcément stocké à côté"
+regex = '''echo\s+[^|\n]{1,80}\|\s*sudo\s+-S\b'''
+keywords = ["sudo"]
+
+[[rules]]
+id = "password-literal"
+description = "Mot de passe littéral affecté dans le code ou la doc"
+regex = '''(?i)\b(?:password|passwd|pwd)\s*[:=]\s*["']([^"'\s$<{]{8,})["']'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["password", "passwd", "pwd"]

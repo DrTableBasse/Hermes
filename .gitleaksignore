@@ -1,0 +1,21 @@
+# Détections gitleaks acceptées, triées à l'audit du 2026-11-29.
+# Les SHA sont ceux de l'historique RÉÉCRIT (git filter-repo du 2026-11-29) : sur
+# l'ancien historique, le scan reste rouge, et c'est voulu.
+# Une entrée d'arbre de travail porte un numéro de ligne : si la ligne bouge, le
+# scan redevient rouge et l'entrée est à retrier, jamais à élargir.
+
+# Valeurs d'exemple (YOUR_..., forme en mots)
+.env.example:discord-client-secret:66
+0ad4749c5a82d48f0e161e9bfdd7148dad6ae901:.env.example:discord-client-secret:66
+bb8bde06462684389bdc1b359bb738c4d3759be0:API_README.md:curl-auth-header:98
+
+# Jeu de test vitest, pas un secret
+web/src/lib/api/__tests__/server.test.ts:generic-api-key:209
+c805ec4a1c0073420cbf29d196a7321a8146793f:web-v2/src/lib/api/__tests__/server.test.ts:generic-api-key:185
+
+# Anciens scripts de déploiement : le mot de passe a été purgé de l'historique
+# (remplacé par ***REMOVED***), seul le motif echo | sudo -S subsiste. Mot de passe
+# changé côté serveur : à confirmer par le propriétaire.
+99ee3664bcab2131c00263f08928fab6b1be71c0:docs/superpowers/plans/2026-06-08-profile-overhaul.md:sudo-password-pipe:650
+99ee3664bcab2131c00263f08928fab6b1be71c0:docs/superpowers/plans/2026-06-08-rd-phase5.md:sudo-password-pipe:532
+99ee3664bcab2131c00263f08928fab6b1be71c0:docs/superpowers/plans/2026-06-08-rd-phase5.md:sudo-password-pipe:546

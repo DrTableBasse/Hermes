@@ -1,0 +1,119 @@
+# Lint, tests et build. Logique dans ci/ ; ici, seulement la configuration des jobs.
+
+# --- web (Next.js), même Node que web/Dockerfile ---------------------------------
+.node:
+  image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+  needs: []
+  cache:
+    key:
+      # Un pipeline de MR n'écrit jamais le cache que lit une branche protégée.
+      prefix: npm-$CI_COMMIT_REF_PROTECTED
+      files:
+        - web/package-lock.json
+    paths:
+      - .npm/
+
+web:lint:
+  extends: .node
+  stage: lint
+  script:
+    - ci/web.sh lint
+
+web:test:
+  extends: .node
+  stage: test
+  script:
+    - ci/web.sh test
+  artifacts:
+    when: always
+    reports:
+      junit: web/vitest-junit.xml
+    expire_in: 30 days
+
+# Sur une MR, seulement si le front ou la CI change ; toujours sur la branche par
+# défaut et les tags.
+web:build:
+  extends: .node
+  stage: build
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - changes:
+        - web/**/*
+        - ci/web.sh
+        - .gitlab-ci.yml
+        - .gitlab/ci/**/*
+  script:
+    - ci/web.sh build
+
+# --- bot et web-api (Python), même Python que leurs Dockerfile -------------------
+.python:
+  image: python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+  needs: []
+  cache:
+    key:
+      prefix: pip-$CI_COMMIT_REF_PROTECTED
+      files:
+        - bot/requirements.txt
+        - web-api/requirements.txt
+    paths:
+      - .pip/
+
+py:lint:
+  extends: .python
+  stage: lint
+  script:
+    - ci/python.sh lint
+
+bot:test:
+  extends: .python
+  stage: test
+  script:
+    - ci/python.sh test bot
+  artifacts:
+    when: always
+    reports:
+      junit: bot/pytest-junit.xml
+    expire_in: 30 days
+
+web-api:test:
+  extends: .python
+  stage: test
+  script:
+    - ci/python.sh test web-api
+  artifacts:
+    when: always
+    reports:
+      junit: web-api/pytest-junit.xml
+    expire_in: 30 days
+
+# --- compose et base -------------------------------------------------------------
+
+compose:config:
+  stage: lint
+  image: docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
+  needs: []
+  script:
+    - ci/compose-config.sh
+
+db:schema:
+  stage: test
+  image:
+    name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    entrypoint: [""]
+  services:
+    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+      alias: db
+  needs: []
+  variables:
+    # Base jetable, propre au job : ce ne sont pas des secrets.
+    POSTGRES_DB: hermes
+    POSTGRES_USER: hermes
+    POSTGRES_PASSWORD: hermes-ci
+    PGHOST: db
+    PGUSER: hermes
+    PGPASSWORD: hermes-ci
+    PGDATABASE: hermes
+    PGOPTIONS: --client-min-messages=warning
+  script:
+    - ci/db-schema.sh

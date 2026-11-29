@@ -1,0 +1,44 @@
+# CI Hermes, autonome : aucun catalogue ni composant externe.
+#
+# Phase 1 : scans de secrets et de dépendances, lint, tests, build, schéma de base.
+# Tous les gates sont bloquants (sortie 1 sur détection) : sur GitLab Free, le code
+# retour du job est le seul gate disponible.
+#
+# Organisation : jobs dans .gitlab/ci/, logique dans ci/*.sh (POSIX sh, lançables en
+# local). Aucun script inline dans le YAML.
+#
+# Prérequis de l'instance auto-hébergée :
+#   - GitLab 16.8 ou plus (workflow:auto_cancel) ;
+#   - un runner Docker qui prend les jobs sans tag ; aucun job n'est privilégié ;
+#   - accès sortant à Docker Hub, ghcr.io et aux bases Trivy (ou miroir de registre).
+#
+# Images épinglées par digest : un tag republié sur un autre contenu ne passe pas.
+# Pour monter de version, changer tag ET digest ensemble
+# (docker buildx imagetools inspect <image>:<tag>).
+#
+# Aucune variable CI/CD requise.
+
+stages:
+  - scan
+  - lint
+  - test
+  - build
+
+# Un seul pipeline par changement : pipeline de MR quand une MR est ouverte, de
+# branche sinon, plus les tags. La branche par défaut garde toujours le sien.
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+default:
+  interruptible: true
+
+include:
+  - local: .gitlab/ci/scan.yml
+  - local: .gitlab/ci/quality.yml
