@@ -1,7 +1,8 @@
-# Qui joue ce soir, alertes de santé, exécuteur de migrations
+# Qui joue ce soir, alertes de santé, migrations, notifications push
 
-Date : 2026-11-30. Trois chantiers indépendants, livrés dans cet ordre : 8, 5, puis 1 (le 8 sert à
-appliquer les deux migrations des autres sans geste manuel).
+Date : 2026-11-30. Quatre chantiers, livrés dans cet ordre : 8, 5, 1, puis 6 (le 8 sert à appliquer
+les migrations des autres sans geste manuel ; le 6 s'appuie sur les annonces du 1 et sur les alertes
+du 5).
 
 ## Intention
 
@@ -15,13 +16,17 @@ appliquer les deux migrations des autres sans geste manuel).
 - **Migrations (8)** : les fichiers de `db/migrations/` sont appliqués à la main, un par un, sur le
   serveur. Une migration oubliée ou rejouée par erreur n'est visible nulle part.
 
+- **Notifications push (6)** : prévenir un membre sans passer par un ping Discord. Chaque membre
+  choisit ce qu'il reçoit ; par défaut, seulement les nouvelles annonces de ses jeux.
+
 ## Objectifs, non-objectifs, anti-objectifs
 
 Objectifs : tout est lisible sur le site (1) ; une alerte arrive dans Discord en moins de 4 minutes
 après une panne (5) ; une commande unique applique les migrations en attente et dit lesquelles (8).
 
 Non-objectifs : aucun ping ni message Discord pour une annonce (pas même un écho silencieux) ;
-aucune liste nominative des membres en ligne ; pas de calendrier ni de rappel ; pas de retour en
+aucune liste nominative des membres en ligne ; pas de calendrier ni de rappel ; pas de push vers
+un membre qui ne l'a pas activé ; pas de retour en
 arrière des migrations ; pas de supervision externe quand le serveur entier est éteint.
 
 Anti-objectifs : une annonce qui notifie quelqu'un sur Discord ; une alerte répétée en boucle ; une
@@ -102,12 +107,61 @@ compteur en cache 60 secondes ; bot injoignable : le bandeau est masqué, les an
 partie » ; lien depuis la section des jeux de l'accueil. Un visiteur non connecté voit tout et est
 invité à se connecter pour agir. Pas de changement de la navigation.
 
+## Chantier 6 : notifications push
+
+**Contrainte** : les navigateurs n'enregistrent un service worker que sur une page sécurisée (HTTPS ou
+`localhost`). Le site est aujourd'hui en HTTP sur une adresse locale : tout est construit et testé
+ici, mais les membres ne pourront s'abonner qu'une fois le site derrière un domaine en HTTPS. Sur
+iPhone, le site doit en plus être ajouté à l'écran d'accueil. Sans HTTPS ni clés, la page de réglages
+l'explique et ne propose rien d'inutile.
+
+**Choix du membre** (page « Notifications » du profil), tout en acceptation volontaire :
+- activer ou couper le push sur cet appareil (une ligne d'abonnement par navigateur) ;
+- **Nouvelles annonces** : activé par défaut à l'activation, pour la liste des jeux cochés (préremplie
+  avec les jeux dont il détient le rôle) ;
+- **Notifications de la cloche** (succès, niveau, quête, remerciement, commentaire) : désactivé par
+  défaut, à ajouter si le membre le veut ;
+- **Alertes d'administration** : visible et désactivé par défaut, réservé aux administrateurs.
+
+**Données** (dans la migration 027, aussi dans `db/init.sql`) :
+- `push_subscriptions(id BIGSERIAL PK, user_id BIGINT NOT NULL, endpoint TEXT UNIQUE NOT NULL, p256dh
+  TEXT NOT NULL, auth TEXT NOT NULL, user_agent TEXT, created_at TIMESTAMPTZ DEFAULT now())`.
+- `push_preferences(user_id BIGINT PRIMARY KEY, lfg BOOLEAN NOT NULL DEFAULT TRUE, lfg_games TEXT[]
+  NOT NULL DEFAULT '{}', bell BOOLEAN NOT NULL DEFAULT FALSE, alerts BOOLEAN NOT NULL DEFAULT FALSE)`.
+- `push_state(key TEXT PRIMARY KEY, value BIGINT)` : curseur de la dernière notification de cloche
+  envoyée.
+
+**Envoi** (`web-api`, bibliothèque `pywebpush`, clés VAPID dans l'environnement) :
+- nouvelle annonce : à la création, tâche de fond vers les abonnés dont `lfg` est vrai et dont
+  `lfg_games` contient le jeu, auteur exclu ;
+- cloche : une tâche de `web-api` lit toutes les 15 secondes les lignes de `user_notifications` plus
+  récentes que le curseur et les pousse aux membres dont `bell` est vrai (au premier lancement, le
+  curseur démarre à la dernière ligne existante : aucune rafale) ; le bot n'est pas modifié ;
+- alertes d'administration : seules celles que `web-api` détecte lui-même (bot muet, erreurs 5xx)
+  partent en push ; une panne de `web-api` ne peut pas se pousser elle-même.
+- abonnement refusé par le service de push (404 ou 410) : la ligne est supprimée.
+
+**Sécurité** : `web-api` contacte l'URL d'abonnement fournie par le navigateur, donc elle est restreinte
+à HTTPS et à des services de push connus (Google FCM, Mozilla, Apple, Microsoft) pour éviter qu'un
+membre fasse appeler une adresse interne. Contenu des notifications limité à un titre, une ligne et un
+lien du site. Écritures limitées par `slowapi`, accès réservé au membre connecté pour ses seuls
+abonnements.
+
+**Site** : `web/public/sw.js` (réception et clic qui ouvre `/jouer` ou la page concernée), manifeste
+d'application, page `/profil/notifications`, clé publique lue à l'exécution sur `GET /push/config`
+(pas de reconstruction du site pour la changer).
+
+**À toi** : rien de plus que le HTTPS. Les clés VAPID sont générées sur le serveur et écrites dans le
+`.env` sans jamais être affichées.
+
 ## Ce que j'ai décidé (à vérifier)
 
 `/jouer` en page séparée ; 2 h de grâce après l'heure de départ ; 24 h d'avance maximum ; 140
 caractères ; 1 à 9 places ; une annonce active par membre et par jeu ; seuil de panne de 3 minutes ;
 seuils d'erreurs 10 (5xx) et 20 (ERROR) sur 5 minutes ; changement de somme d'une migration :
-avertissement seulement.
+avertissement seulement ; push de la cloche par interrogation toutes les 15 s plutôt que par
+modification du bot ; liste des services de push autorisés ; alertes d'administration en option
+réservée aux administrateurs.
 
 ## À toi
 
