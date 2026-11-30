@@ -134,6 +134,9 @@ export function GamesStrip({ games, now, inviteUrl }: GamesStripProps) {
 
   return (
     <section className="relative scroll-mt-[70px] pt-10 pb-24" id="jeux" aria-labelledby="jeux-title">
+      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
+        <div className="halo" style={{ left: "62%", top: 80, width: 600, height: 420, background: "rgb(63 224 240 / 0.10)" }} />
+      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading id="jeux-title" title="Sur quoi on se retrouve" sub={gamesIntro(games.length)} />
         <FeaturedGame game={featured} inviteUrl={inviteUrl} />

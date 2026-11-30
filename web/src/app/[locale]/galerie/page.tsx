@@ -82,6 +82,9 @@ export default async function GalleryPage() {
 
   return (
     <main className="relative pt-10 pb-24">
+      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
+        <div className="halo" style={{ right: "8%", top: 160, width: 680, height: 480, background: "rgb(155 107 255 / 0.12)" }} />
+      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           as="h1"

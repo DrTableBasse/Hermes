@@ -15,7 +15,7 @@ export function Panel<T extends ElementType = "div">({ as, highlight, className,
       className={cn(
         "rounded-[20px] border bg-[rgb(19_22_42/0.92)] p-6 shadow-[0_16px_30px_rgb(0_0_0/0.35)] transition-colors duration-250",
         highlight
-          ? "border-violet/45"
+          ? "border-violet/45 shadow-[0_0_40px_rgb(155_107_255/0.3)]"
           : "border-line hover:border-violet/35",
         className,
       )}

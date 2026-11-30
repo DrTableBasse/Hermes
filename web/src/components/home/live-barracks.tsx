@@ -149,6 +149,9 @@ export function LiveBarracks({ live, feed, now }: LiveBarracksProps) {
 
   return (
     <section className="relative scroll-mt-[70px] py-24" id="communaute" aria-labelledby="caserne-title">
+      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
+        <div className="halo" style={{ left: "26%", top: 140, width: 700, height: 380, background: "rgb(155 107 255 / 0.14)" }} />
+      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           id="caserne-title"

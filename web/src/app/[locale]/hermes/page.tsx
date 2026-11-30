@@ -20,6 +20,9 @@ export default async function HermesPage() {
 
   return (
     <main className="relative pt-10 pb-24">
+      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
+        <div className="halo" style={{ left: "10%", top: 200, width: 700, height: 500, background: "rgb(77 124 255 / 0.12)" }} />
+      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           as="h1"
@@ -28,7 +31,7 @@ export default async function HermesPage() {
         />
 
         <div
-          className="mt-12 grid gap-4 rounded-[20px] border border-line bg-panel p-6 max-[560px]:p-4"
+          className="mt-12 grid gap-4 rounded-[26px] border border-blue/30 bg-[linear-gradient(160deg,rgb(77_124_255/0.14),rgb(19_22_42/0.92)_40%)] p-6 shadow-[0_0_60px_rgb(77_124_255/0.15),0_30px_60px_rgb(0_0_0/0.45)] max-[560px]:p-4"
           data-testid="hermes-dashboard"
         >
           <StatusBoard status={status} />

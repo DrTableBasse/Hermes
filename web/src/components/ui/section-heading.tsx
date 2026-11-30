@@ -36,7 +36,7 @@ export function SectionHeading({ title, sub, lead, action, as: Tag = "h2", id, c
 export function LiveDot({ children, color = "var(--color-green)" }: { children: ReactNode; color?: string }) {
   return (
     <span className="inline-flex items-center gap-2 text-sm font-medium" style={{ color }}>
-      <i className="size-2 rounded-full bg-current" aria-hidden="true" />
+      <i className="size-2 rounded-full bg-current shadow-[0_0_8px_currentColor]" aria-hidden="true" />
       {children}
     </span>
   )

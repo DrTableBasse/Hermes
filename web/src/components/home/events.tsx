@@ -26,10 +26,14 @@ function FeaturedEvent({ event }: { event: DiscordEvent }) {
   const active = event.status === "active"
   return (
     <article
-      className="relative grid gap-4 overflow-hidden rounded-[20px] border border-line bg-panel p-8 max-[640px]:p-6"
+      className="relative grid gap-4 overflow-hidden rounded-3xl border border-violet/40 bg-[linear-gradient(135deg,rgb(155_107_255/0.22),rgb(19_22_42/0.92)_55%)] p-8 shadow-[0_0_50px_rgb(155_107_255/0.2)] max-[640px]:p-6"
       aria-labelledby="event-featured-title"
       data-testid="featured-event"
     >
+      <div
+        className="pointer-events-none absolute -top-[60px] -right-[60px] size-[260px] rounded-full bg-[radial-gradient(circle,rgb(179_32_45/0.45),transparent_70%)]"
+        aria-hidden="true"
+      />
       <Chip color={active ? "var(--color-green)" : "var(--color-cyan)"} className="relative text-[13px]">
         {active ? "En cours" : "Prochain event"}
       </Chip>

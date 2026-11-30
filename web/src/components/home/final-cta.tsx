@@ -15,7 +15,7 @@ export function FinalCta({ live, inviteUrl }: FinalCtaProps) {
   return (
     <section className="relative pt-10 pb-24" aria-labelledby="final-title">
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
-        <div className="grid justify-items-center gap-4 rounded-[20px] border border-line bg-panel px-6 py-16 text-center">
+        <div className="grid justify-items-center gap-4 rounded-[30px] border border-violet/35 bg-[radial-gradient(600px_300px_at_50%_0%,rgb(155_107_255/0.35),transparent_70%),rgb(19_22_42/0.75)] px-6 py-16 text-center">
           {live &&
             (live.stale ? (
               <LiveDot color="var(--color-orange)">

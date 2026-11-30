@@ -128,8 +128,7 @@ describe("Hero", () => {
     expect(within(scene.firstElementChild as HTMLElement).queryByText("Kéfir")).toBeNull()
     expect(within(scene).getByText(/Prochain grade : Lieutenant Toulouse/)).toBeTruthy()
     expect(within(scene).getByText("Série de 9 jours, cuisson parfaite")).toBeTruthy()
-    // Plus de décor de fond (grille, horizon, halos) : la scène porte seule la couleur.
-    expect(screen.queryByTestId("hero-horizon")).toBeNull()
+    expect(screen.getByTestId("hero-horizon")).toBeTruthy()
   })
 
   it("état stale : signale l'heure du dernier relevé", () => {
