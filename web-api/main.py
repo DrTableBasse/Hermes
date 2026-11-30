@@ -16,7 +16,7 @@ load_dotenv()
 import database as db
 import health_watch
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
-from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin
+from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg
 
 
 @asynccontextmanager
@@ -81,6 +81,7 @@ app.include_router(content.router)
 app.include_router(achievements.router)
 app.include_router(channels.router)
 app.include_router(permissions_admin.router)
+app.include_router(lfg.router)
 app.mount("/media", MediaFiles(directory="/app/media"), name="media")
 
 
