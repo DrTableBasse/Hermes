@@ -68,7 +68,7 @@ html {
   color: var(--color-fg);
 }
 
-/* Un seul dégradé continu sur toute la page : aucune coupure de couleur entre les sections. */
+/* Fond uni : la profondeur vient des paliers de surface (panel, panel-2) et des filets, pas de lavis de couleur. */
 body {
   font-family: var(--font-sans);
   font-size: 16px;
@@ -76,11 +76,6 @@ body {
   overflow-x: hidden;
   color: var(--color-fg);
   background-color: var(--color-bg);
-  background-image:
-    radial-gradient(900px 700px at 85% 1500px, rgb(155 107 255 / 0.13), transparent 70%),
-    radial-gradient(800px 600px at 10% 2300px, rgb(63 224 240 / 0.08), transparent 70%),
-    radial-gradient(900px 700px at 70% 3000px, rgb(255 138 61 / 0.06), transparent 70%),
-    linear-gradient(180deg, #0C0E1A 0%, #110F24 35%, #0D1322 65%, #100D21 100%);
 }
 
 :focus-visible {

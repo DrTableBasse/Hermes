@@ -97,7 +97,7 @@ const INVITE = "https://discord.gg/saucisseland"
 describe("Hero", () => {
   it("affiche titre, accroche, boutons, grades et compteurs réels", () => {
     render(<Hero live={LIVE} grades={GRADES} gamesCount={7} inviteUrl={INVITE} />)
-    expect(screen.getByRole("heading", { level: 1, name: "Bienvenue à SaucisseLand" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 1, name: "La communauté multi-gaming des Généraux Saucisses" })).toBeTruthy()
     expect(screen.getByText(/^Garde-à-vous, recrue\./)).toBeTruthy()
     expect(screen.getByRole("link", { name: "Rejoindre le Discord" }).getAttribute("href")).toBe(INVITE)
     expect(screen.getByRole("link", { name: "Voir la progression" }).getAttribute("href")).toBe("/progression")
@@ -128,7 +128,8 @@ describe("Hero", () => {
     expect(within(scene.firstElementChild as HTMLElement).queryByText("Kéfir")).toBeNull()
     expect(within(scene).getByText(/Prochain grade : Lieutenant Toulouse/)).toBeTruthy()
     expect(within(scene).getByText("Série de 9 jours, cuisson parfaite")).toBeTruthy()
-    expect(screen.getByTestId("hero-horizon")).toBeTruthy()
+    // Plus de décor de fond (grille, horizon, halos) : la scène porte seule la couleur.
+    expect(screen.queryByTestId("hero-horizon")).toBeNull()
   })
 
   it("état stale : signale l'heure du dernier relevé", () => {

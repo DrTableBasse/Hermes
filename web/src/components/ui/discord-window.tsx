@@ -20,7 +20,7 @@ export function DiscordWindow({ title, icon, children, className, style }: Disco
         {icon && <span className="flex text-muted [&_svg]:size-4" aria-hidden="true">{icon}</span>}
         {title}
       </div>
-      <div className="grid gap-3.5 px-4 pt-3.5 pb-4">{children}</div>
+      <div className="grid gap-4 px-4 pt-3.5 pb-4">{children}</div>
     </div>
   )
 }

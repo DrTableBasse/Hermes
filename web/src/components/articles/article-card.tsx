@@ -18,7 +18,7 @@ export function TagChips({ tags }: { tags: Article["tags"] }) {
 export function ArticleCard({ article, draft = false }: { article: Article; draft?: boolean }) {
   const cover = safeImageSrc(article.cover_image_url)
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[20px] border border-line bg-[rgb(19_22_42/0.92)] shadow-[0_16px_30px_rgb(0_0_0/0.35)] transition-colors hover:border-violet/35">
+    <article className="group flex flex-col overflow-hidden rounded-[20px] border border-line bg-[rgb(19_22_42/0.92)] transition-colors hover:border-white/25">
       {cover && (
         <div className="relative h-48 overflow-hidden">
           <Image
@@ -27,7 +27,7 @@ export function ArticleCard({ article, draft = false }: { article: Article; draf
             fill
             unoptimized
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="object-cover"
           />
         </div>
       )}

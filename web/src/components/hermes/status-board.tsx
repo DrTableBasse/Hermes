@@ -69,7 +69,7 @@ export function StatusBoard({ status }: { status: HermesStatus | null }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-4">
           <Avatar name="Hermes" size={48} ring="var(--color-cyan)" />
           <div>
             <b className="block font-display text-[22px]">Hermes</b>
@@ -82,13 +82,13 @@ export function StatusBoard({ status }: { status: HermesStatus | null }) {
       {tiles.length > 0 ? (
         <dl
           className={cn(
-            "m-0 grid gap-3.5 max-[560px]:grid-cols-1",
+            "m-0 grid gap-4 max-[560px]:grid-cols-1",
             tiles.length >= 3 ? "grid-cols-3 max-[1000px]:grid-cols-2" : "grid-cols-2",
           )}
           data-testid="hermes-tiles"
         >
           {tiles.map(t => (
-            <div key={t.label} className="grid content-start gap-1 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-[18px] py-4">
+            <div key={t.label} className="grid content-start gap-1 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-4 py-4">
               <dt className="text-[13px] text-muted">{t.label}</dt>
               <dd
                 className={cn(

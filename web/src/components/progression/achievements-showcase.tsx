@@ -27,7 +27,7 @@ export function AchievementsShowcase({ catalog, unlockedIds }: ShowcaseProps) {
   const unlocked = unlockedIds ? items.filter(a => unlockedIds.has(a.id)).length : 0
 
   return (
-    <Panel as="section" aria-labelledby="achievements-title" className="mt-6 grid gap-6 rounded-[26px] p-7 hover:border-line">
+    <Panel as="section" aria-labelledby="achievements-title" className="mt-6 grid gap-6 rounded-[20px] p-7 hover:border-line">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 id="achievements-title" className="m-0 font-display text-2xl font-bold">
@@ -61,7 +61,7 @@ export function AchievementsShowcase({ catalog, unlockedIds }: ShowcaseProps) {
                   key={a.id}
                   data-locked={locked}
                   className={cn(
-                    "grid content-start gap-1.5 rounded-2xl border border-[color-mix(in_srgb,var(--c)_50%,transparent)] bg-linear-160 from-[color-mix(in_srgb,var(--c)_22%,transparent)] to-[rgb(12_14_26/0.6)] p-3.5 transition-transform duration-250 motion-safe:hover:-translate-y-0.5",
+                    "grid content-start gap-1.5 rounded-2xl border border-[color-mix(in_srgb,var(--c)_40%,transparent)] bg-panel p-4",
                     locked && "opacity-55 grayscale",
                   )}
                   style={{ "--c": rarity.color } as CSSProperties}

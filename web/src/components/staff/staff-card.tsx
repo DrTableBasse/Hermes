@@ -22,17 +22,17 @@ export function StaffCard({ member, games, ticketUrl }: StaffCardProps) {
 
   return (
     <article
-      className="grid content-start gap-3.5 rounded-[22px] border border-[color-mix(in_srgb,var(--c)_35%,transparent)] bg-[linear-gradient(160deg,color-mix(in_srgb,var(--c)_14%,transparent),rgb(19_22_42/0.92)_45%)] p-6"
+      className="grid content-start gap-4 rounded-[20px] border border-line bg-panel p-6"
       style={{ "--c": color } as CSSProperties}
       data-testid="staff-card"
     >
       <Avatar name={member.name} src={member.avatar} size={72} color={color} ring={color} />
       <div className="min-w-0">
-        <h2 className="m-0 mb-1.5 font-display text-[22px] leading-tight font-bold [overflow-wrap:anywhere]">{member.name}</h2>
+        <h2 className="m-0 mb-1.5 font-display text-[22px] leading-tight font-semibold [overflow-wrap:anywhere]">{member.name}</h2>
         {member.role && <Chip color={color}>{member.role}</Chip>}
       </div>
       {member.grade && (
-        <p className="m-0 font-display font-bold text-[color-mix(in_oklab,var(--c)_70%,white)]">
+        <p className="m-0 font-display font-semibold text-[color-mix(in_oklab,var(--c)_70%,white)]">
           {member.grade.name}
           {member.level !== null && (
             <span className="font-sans text-sm font-semibold text-muted"> · niveau {formatNumber(member.level)}</span>

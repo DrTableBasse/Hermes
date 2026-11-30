@@ -148,7 +148,7 @@ export function Navbar({ inviteUrl }: NavbarProps) {
         >
           <Brand hideNameOnMobile />
 
-          <ul className="flex gap-[34px] text-[15px] font-medium text-muted max-[820px]:hidden">
+          <ul className="flex gap-8 text-[15px] font-medium text-muted max-[820px]:hidden">
             {MAIN_LINKS.map(l => (
               <li key={l.href}>
                 <Link
@@ -197,7 +197,7 @@ export function Navbar({ inviteUrl }: NavbarProps) {
         {mobileOpen && (
           <div
             id={mobileId}
-            className="mt-2 grid gap-1 rounded-[18px] border border-white/10 bg-panel-2 p-3 shadow-[0_24px_50px_rgb(0_0_0/0.5)] min-[821px]:hidden"
+            className="mt-2 grid gap-1 rounded-2xl border border-white/10 bg-panel-2 p-3 shadow-[0_24px_50px_rgb(0_0_0/0.5)] min-[821px]:hidden"
           >
             {MAIN_LINKS.map(l => (
               <Link

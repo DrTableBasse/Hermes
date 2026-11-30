@@ -74,10 +74,10 @@ export function reportRows(status: HermesStatus): Row[] {
 export function DailyReport({ status }: { status: HermesStatus | null }) {
   const rows = status ? reportRows(status) : []
   return (
-    <div className="grid content-start gap-3.5 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] p-[18px]">
+    <div className="grid content-start gap-4 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] p-4">
       <h2 className="m-0 font-display text-lg font-bold">Rapport du jour</h2>
       {rows.length > 0 ? (
-        <dl className="m-0 grid gap-3.5" data-testid="hermes-report">
+        <dl className="m-0 grid gap-4" data-testid="hermes-report">
           {rows.map(r => (
             <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
               <dt className="text-[13px] text-muted">{r.label}</dt>

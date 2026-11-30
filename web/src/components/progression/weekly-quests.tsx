@@ -40,7 +40,7 @@ export function WeeklyQuests({ signedIn, quests }: WeeklyQuestsProps) {
               <li
                 key={q.id}
                 className={cn(
-                  "grid gap-2 rounded-[14px] border bg-[rgb(12_14_26/0.55)] p-3.5",
+                  "grid gap-2 rounded-xl border bg-[rgb(12_14_26/0.55)] p-3.5",
                   done ? "border-green/40" : "border-line",
                 )}
               >

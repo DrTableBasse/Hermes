@@ -122,7 +122,7 @@ export function StaffProfileForm({ motto: initialMotto, selected: initialGames, 
           aria-describedby={mottoHelp}
           placeholder="« Je modère de 22 h à 3 h. Oui, je dors parfois. »"
           className={cn(
-            "resize-none rounded-[14px] border bg-[rgb(12_14_26/0.6)] px-4 py-3 text-[15px] text-fg placeholder:text-muted/70",
+            "resize-none rounded-xl border bg-[rgb(12_14_26/0.6)] px-4 py-3 text-[15px] text-fg placeholder:text-muted/70",
             mottoError ? "border-orange" : "border-white/14 focus:border-violet/60",
           )}
         />

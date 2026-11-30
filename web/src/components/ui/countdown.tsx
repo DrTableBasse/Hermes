@@ -62,7 +62,7 @@ export function Countdown({ target, doneLabel = "C'est parti", className }: Coun
         <div
           key={label}
           aria-hidden="true"
-          className="min-w-[84px] rounded-[14px] border border-white/10 bg-[rgb(12_14_26/0.6)] px-2.5 py-3 text-center"
+          className="min-w-[84px] rounded-xl border border-white/10 bg-[rgb(12_14_26/0.6)] px-2.5 py-3 text-center"
         >
           <b className="block font-display text-[38px] leading-none tabular-nums">
             {value === undefined ? "--" : pad(value)}

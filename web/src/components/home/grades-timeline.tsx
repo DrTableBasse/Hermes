@@ -47,12 +47,12 @@ export function GradesTimeline({ grades }: { grades: Grade[] | null }) {
           {sorted.map(g => (
             <li
               key={g.slug}
-              className="relative grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3.5"
+              className="relative grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4"
               style={{ "--c": g.color } as CSSProperties}
               data-grade={g.slug}
             >
               <span
-                className="grid size-11 place-items-center rounded-xl border-2 border-(--c) bg-bg font-display text-base font-extrabold text-[color-mix(in_oklab,var(--c)_60%,white)] shadow-[0_0_18px_color-mix(in_srgb,var(--c)_35%,transparent)]"
+                className="grid size-11 place-items-center rounded-xl border-2 border-(--c) bg-bg font-display text-base font-semibold text-[color-mix(in_oklab,var(--c)_60%,white)]"
               >
                 <span className="sr-only">Niveau </span>
                 {g.level_min}

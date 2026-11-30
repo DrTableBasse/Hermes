@@ -85,11 +85,11 @@ export function Lightbox({ item, onClose }: LightboxProps) {
       onClose={onClose}
       className="m-auto w-[min(900px,calc(100%-32px))] max-w-none overflow-visible bg-transparent p-0 text-fg backdrop:bg-[rgb(6_7_14/0.82)] backdrop:backdrop-blur-[8px]"
     >
-      <div className="overflow-hidden rounded-[22px] border border-white/12 bg-panel shadow-[0_30px_80px_rgb(0_0_0/0.6)]">
+      <div className="overflow-hidden rounded-[20px] border border-white/12 bg-panel shadow-[0_30px_80px_rgb(0_0_0/0.6)]">
         <div className="relative h-[min(60vh,480px)] bg-black/40">
           <Visual item={item} />
         </div>
-        <div className="flex items-center justify-between gap-4 px-[22px] py-[18px] max-[560px]:flex-wrap">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 max-[560px]:flex-wrap">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar name={item.author.name} src={item.author.avatar} size={40} />
             <div className="min-w-0">

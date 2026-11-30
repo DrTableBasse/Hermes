@@ -31,7 +31,7 @@ export function GradeLadder({ grades }: { grades: Grade[] | null }) {
         >
           {/* Barreau : sa hauteur croît avec le rang, la couleur est celle du grade. */}
           <span
-            className="mb-2 block w-8 rounded-t-md bg-[color-mix(in_srgb,var(--c)_55%,transparent)] shadow-[0_0_14px_color-mix(in_srgb,var(--c)_35%,transparent)]"
+            className="mb-2 block w-8 rounded-t-md bg-[color-mix(in_srgb,var(--c)_55%,transparent)]"
             style={{ height: 8 + i * 8 }}
             aria-hidden="true"
           />

@@ -28,9 +28,6 @@ export default async function StaffPage() {
 
   return (
     <main className="relative pt-10 pb-24">
-      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
-        <div className="halo" style={{ left: "6%", top: 200, width: 640, height: 460, background: "rgb(255 138 61 / 0.08)" }} />
-      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           as="h1"

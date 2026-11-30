@@ -23,7 +23,7 @@ function Moment({ item, index }: { item: GalleryItem; index: number }) {
       <a
         href={href}
         {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-        className="group relative block h-[300px] overflow-hidden rounded-2xl border border-line transition-[transform,box-shadow] duration-250 hover:scale-[1.03] hover:shadow-[0_18px_40px_rgb(0_0_0/0.5)] max-[900px]:h-[220px]"
+        className="group relative block h-[300px] overflow-hidden rounded-2xl border border-line transition-colors duration-150 hover:border-white/25 max-[900px]:h-[220px]"
         style={{ "--g1": tint, "--g2": `color-mix(in srgb, ${tint} 18%, #0C0E1A)` } as CSSProperties}
         data-kind={item.kind}
       >
@@ -32,7 +32,7 @@ function Moment({ item, index }: { item: GalleryItem; index: number }) {
           <TileVisual item={item} sizes="(max-width: 900px) 100vw, 40vw" />
           <span className="absolute inset-x-0 top-[45%] bottom-0 bg-linear-to-b from-transparent to-[rgb(12_14_26/0.95)]" />
         </span>
-        <span className="absolute top-3 right-3 z-2 rounded-full bg-black/45 px-[9px] py-[3px] text-[11px] font-bold text-white">
+        <span className="absolute top-3 right-3 z-2 rounded-full bg-black/45 px-[9px] py-[3px] text-[11px] font-semibold text-white">
           {kindLabel(item)}
         </span>
         {isClip && (
@@ -83,7 +83,7 @@ export function GalleryPreview({ data }: { data: GalleryResponse | null }) {
           </ul>
         ) : (
           <div className="mt-8 grid justify-items-start gap-3 rounded-3xl border border-dashed border-white/12 bg-[rgb(19_22_42/0.6)] px-8 py-10 max-[640px]:px-6">
-            <p className="m-0 font-display text-[clamp(24px,2.6vw,32px)] font-bold">Les archives attendent leur premier souvenir.</p>
+            <p className="m-0 font-display text-[clamp(24px,2.6vw,32px)] font-semibold">Les archives attendent leur premier souvenir.</p>
             <p className="m-0 max-w-[60ch] text-muted">
               Poste ta capture ou ton clip dans <code className="font-mono text-cyan">#galerie</code>, le staff la valide
               d’une réaction, Hermes l’envoie ici.

@@ -167,7 +167,7 @@ export default async function ProfilePage() {
         ) : mine ? (
           <section
             aria-labelledby="staff-card-title"
-            className="mt-10 max-w-[760px] rounded-[22px] border border-white/9 bg-[rgb(19_22_42/0.9)] p-7"
+            className="mt-10 max-w-[760px] rounded-[20px] border border-white/9 bg-[rgb(19_22_42/0.9)] p-7"
           >
             <h2 id="staff-card-title" className="m-0 font-display text-2xl font-bold">
               Ta carte de l’état-major

@@ -4,22 +4,22 @@ import type { ComponentProps } from "react"
 import { cn } from "@/lib/cn"
 
 export const buttonVariants = cva(
-  "relative inline-flex items-center justify-center gap-2 font-sans font-bold whitespace-nowrap transition-[transform,box-shadow,background-color] duration-200 disabled:pointer-events-none disabled:opacity-50",
+  "relative inline-flex items-center justify-center gap-2 font-sans font-semibold whitespace-nowrap transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         // Violet de la maquette assombri pour l'AA sous le blanc ; curseur saucisse au survol.
         primary:
-          "bg-linear-to-r from-violet-deep to-violet-deep-2 text-white shadow-[0_12px_32px_rgb(155_107_255/0.45)] hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgb(155_107_255/0.6)] hover:cursor-sausage",
+          "bg-violet-deep text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:bg-violet-deep-2 hover:cursor-sausage",
         ghost:
           "border border-white/14 bg-white/6 font-semibold text-fg hover:bg-white/10",
         // Connexion avec Discord : couleur de la marque, à plat.
         discord: "bg-discord text-white hover:bg-[#4752C4]",
       },
       size: {
-        sm: "rounded-[10px] px-3 py-[7px] text-[13px]",
-        md: "rounded-xl px-[18px] py-2.5 text-sm",
-        lg: "rounded-[14px] px-6 py-4 text-base",
+        sm: "rounded-[10px] px-3 py-2 text-[13px]",
+        md: "rounded-xl px-5 py-2.5 text-sm",
+        lg: "rounded-xl px-6 py-4 text-base",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },
@@ -37,7 +37,7 @@ type AsLink = Variants & Omit<ComponentProps<typeof Link>, "href"> & { href: str
 function Sausage() {
   return (
     <svg
-      className="absolute -top-4 -right-[18px] h-5 w-[54px] rotate-[18deg] transition-transform duration-350 ease-[cubic-bezier(.3,1.6,.5,1)] group-hover:translate-x-1 group-hover:-translate-y-2 group-hover:-rotate-[8deg]"
+      className="absolute -top-4 -right-[18px] h-5 w-[54px] rotate-[18deg] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1 group-hover:rotate-[10deg]"
       viewBox="0 0 54 20"
       aria-hidden="true"
     >

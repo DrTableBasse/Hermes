@@ -26,20 +26,16 @@ function FeaturedEvent({ event }: { event: DiscordEvent }) {
   const active = event.status === "active"
   return (
     <article
-      className="relative grid gap-[18px] overflow-hidden rounded-3xl border border-violet/40 bg-[linear-gradient(135deg,rgb(155_107_255/0.22),rgb(19_22_42/0.92)_55%)] p-8 shadow-[0_0_50px_rgb(155_107_255/0.2)] max-[640px]:p-6"
+      className="relative grid gap-4 overflow-hidden rounded-[20px] border border-line bg-panel p-8 max-[640px]:p-6"
       aria-labelledby="event-featured-title"
       data-testid="featured-event"
     >
-      <div
-        className="pointer-events-none absolute -top-[60px] -right-[60px] size-[260px] rounded-full bg-[radial-gradient(circle,rgb(179_32_45/0.45),transparent_70%)]"
-        aria-hidden="true"
-      />
       <Chip color={active ? "var(--color-green)" : "var(--color-cyan)"} className="relative text-[13px]">
         {active ? "En cours" : "Prochain event"}
       </Chip>
       <h3
         id="event-featured-title"
-        className="relative m-0 font-display text-[clamp(30px,3.4vw,42px)] leading-[1.05] font-bold tracking-[-0.02em]"
+        className="relative m-0 font-display text-[clamp(30px,3.4vw,42px)] leading-[1.05] font-medium tracking-[-0.02em]"
       >
         {event.name}
       </h3>
@@ -70,10 +66,10 @@ function FeaturedEvent({ event }: { event: DiscordEvent }) {
       {(interested || xp) && (
         <div className="relative flex flex-wrap items-center justify-between gap-4 text-sm text-msg">
           {interested && <span>{interested}</span>}
-          {xp && <span className="font-display text-[15px] font-bold text-cyan">{xp} pour les participants</span>}
+          {xp && <span className="font-display text-[15px] font-semibold text-green">{xp} pour les participants</span>}
         </div>
       )}
-      <Button href={event.url} className="relative justify-self-start px-[26px] py-3.5 text-[15px]">
+      <Button href={event.url} className="relative justify-self-start px-6 py-3.5 text-[15px]">
         Je viens
       </Button>
     </article>
@@ -91,18 +87,18 @@ function EventRow({ event, tint }: { event: DiscordEvent; tint: string }) {
   ].filter(Boolean)
   return (
     <li
-      className="grid grid-cols-[74px_minmax(0,1fr)] items-center gap-4 rounded-[18px] border border-line bg-[rgb(19_22_42/0.85)] p-4 transition-[border-color,transform] duration-250 hover:translate-x-1 hover:border-[color-mix(in_srgb,var(--c)_55%,transparent)]"
+      className="grid grid-cols-[74px_minmax(0,1fr)] items-center gap-4 rounded-2xl border border-line bg-[rgb(19_22_42/0.85)] p-4 transition-[border-color,transform] duration-250 hover:translate-x-1 hover:border-[color-mix(in_srgb,var(--c)_55%,transparent)]"
       style={{ "--c": tint } as CSSProperties}
     >
       <time
         dateTime={event.start}
-        className="rounded-[14px] border border-[color-mix(in_srgb,var(--c)_45%,transparent)] bg-[color-mix(in_srgb,var(--c)_16%,transparent)] py-2.5 text-center"
+        className="rounded-xl border border-[color-mix(in_srgb,var(--c)_45%,transparent)] bg-[color-mix(in_srgb,var(--c)_16%,transparent)] py-2.5 text-center"
       >
         <span className="block text-xs font-semibold text-(--c)">{day.weekday}</span>
         <b className="block font-display text-[26px] leading-[1.1]">{day.day}</b>
       </time>
       <div className="min-w-0">
-        <h4 className="m-0 mb-1 font-display text-lg font-bold">
+        <h4 className="m-0 mb-1 font-display text-lg font-semibold">
           <a href={event.url} target="_blank" rel="noopener noreferrer" className="hover:text-cyan">
             {event.name}
           </a>
@@ -111,7 +107,7 @@ function EventRow({ event, tint }: { event: DiscordEvent; tint: string }) {
         {(interested || xp) && (
           <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[13px] font-medium text-msg">
             {interested && <span>{interested}</span>}
-            {xp && <span className="font-display font-bold text-cyan">{xp}</span>}
+            {xp && <span className="font-display font-semibold text-green">{xp}</span>}
           </div>
         )}
       </div>
@@ -122,7 +118,7 @@ function EventRow({ event, tint }: { event: DiscordEvent; tint: string }) {
 function EmptyEvents() {
   return (
     <div className="mt-12 grid justify-items-start gap-3 rounded-3xl border border-dashed border-white/12 bg-[rgb(19_22_42/0.6)] px-8 py-10 max-[640px]:px-6">
-      <p className="m-0 font-display text-[clamp(24px,2.6vw,32px)] font-bold">Pas d’opération prévue. Repos, soldat.</p>
+      <p className="m-0 font-display text-[clamp(24px,2.6vw,32px)] font-semibold">Pas d’opération prévue. Repos, soldat.</p>
       <p className="m-0 max-w-[60ch] text-muted">
         Le calendrier est vide pour l’instant. Dès qu’un gradé programme un event sur Discord, il apparaît ici avec son
         compte à rebours.
@@ -150,7 +146,7 @@ export function Events({ data }: { data: EventsResponse | null }) {
           <div className="mt-12 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-6 max-[1000px]:grid-cols-[minmax(0,1fr)]">
             <FeaturedEvent event={featured} />
             {next.length > 0 ? (
-              <ul className="m-0 grid list-none content-start gap-3.5 p-0" aria-label="Events suivants">
+              <ul className="m-0 grid list-none content-start gap-4 p-0" aria-label="Events suivants">
                 {next.map((e, i) => (
                   <EventRow key={e.id} event={e} tint={LIST_TINTS[i % LIST_TINTS.length]} />
                 ))}

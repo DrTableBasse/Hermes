@@ -84,7 +84,7 @@ export function ChannelsAdmin({ initial }: { initial: ChannelsOverview }) {
     return (
       <>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-sm">
-          <span className={cn("min-w-40 flex-1", channel.type === "category" ? "font-display font-bold uppercase tracking-wide" : "font-semibold")}>
+          <span className={cn("min-w-40 flex-1", channel.type === "category" ? "font-display font-semibold" : "font-semibold")}>
             {name}
           </span>
           <span className="min-w-40 text-muted">Modèle : {templateSummary(channel, overview)}</span>
@@ -473,7 +473,7 @@ function DeleteForm({ channel, childCount, onDone }: DoneProps & { channel: Mana
         <button
           type="submit"
           disabled={!matches || busy}
-          className="rounded-[10px] bg-orange px-3 py-[7px] text-[13px] font-bold text-[#1a0c02] disabled:opacity-50"
+          className="rounded-[10px] bg-orange px-3 py-2 text-[13px] font-bold text-[#1a0c02] disabled:opacity-50"
         >
           {busy ? "Suppression…" : "Supprimer définitivement"}
         </button>

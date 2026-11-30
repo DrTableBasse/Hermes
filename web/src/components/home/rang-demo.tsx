@@ -56,7 +56,7 @@ function Figures({ status }: { status: HermesStatus }) {
       {items.map(([value, label]) => (
         <div key={label} className="flex flex-col-reverse rounded-xl border border-line bg-[rgb(12_14_26/0.55)] px-3 py-2.5">
           <dt className="text-xs text-muted">{label}</dt>
-          <dd className="m-0 font-display text-xl font-bold tabular-nums">{value}</dd>
+          <dd className="m-0 font-display text-xl font-semibold tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>

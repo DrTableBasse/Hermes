@@ -97,9 +97,9 @@ function OnlineCurve({ points }: { points: CurvePoint[] }) {
 
 function StatCard({ label, value, highlight, children }: { label: string; value: number; highlight?: boolean; children?: ReactNode }) {
   return (
-    <Panel highlight={highlight} className="grid content-start gap-2.5 px-6 py-[22px]">
+    <Panel highlight={highlight} className="grid content-start gap-2.5 px-6 py-6">
       <span className="text-[15px] font-medium text-muted">{label}</span>
-      <span className="font-display text-[52px] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
+      <span className="font-display text-[52px] leading-none font-medium tracking-[-0.03em] tabular-nums">
         {formatNumber(value)}
       </span>
       {children}
@@ -117,14 +117,14 @@ function ActivityTicker({ items, now }: { items: LiveFeedItem[]; now: Date }) {
   const shown = items.slice(0, FEED_SHOWN)
   return (
     <ul
-      className="m-0 mt-6 flex list-none flex-wrap items-center gap-3 rounded-[14px] border border-white/6 bg-[rgb(19_22_42/0.7)] px-[18px] py-3 text-[13px] font-medium"
+      className="m-0 mt-6 flex list-none flex-wrap items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] font-medium"
       aria-label="Activité récente"
     >
       {shown.map((item, i) => (
         <Fragment key={`${item.user_id}-${item.at}-${i}`}>
           {i > 0 && <li aria-hidden="true" className="size-1 rounded-full bg-muted" />}
           <li className="flex flex-wrap items-center gap-3">
-            <em className="font-semibold text-cyan not-italic">{formatAgo(item.at, now)}</em>
+            <em className="font-medium text-muted not-italic">{formatAgo(item.at, now)}</em>
             <span>{feedText(item)}</span>
           </li>
         </Fragment>
@@ -149,9 +149,6 @@ export function LiveBarracks({ live, feed, now }: LiveBarracksProps) {
 
   return (
     <section className="relative scroll-mt-[70px] py-24" id="communaute" aria-labelledby="caserne-title">
-      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
-        <div className="halo" style={{ left: "26%", top: 140, width: 700, height: 380, background: "rgb(155 107 255 / 0.14)" }} />
-      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           id="caserne-title"

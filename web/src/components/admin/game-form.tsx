@@ -226,7 +226,7 @@ export function GameForm({ initial, creating, canAttach = false, roles, channels
           // eslint-disable-next-line @next/next/no-img-element -- aperçu du visuel téléversé
           <img src={d.image} alt="" className="h-14 w-24 rounded-lg object-cover" />
         )}
-        <label className="cursor-pointer rounded-[10px] border border-white/14 bg-white/6 px-3 py-[7px] text-[13px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan">
+        <label className="cursor-pointer rounded-[10px] border border-white/14 bg-white/6 px-3 py-2 text-[13px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan">
           {uploading ? "Envoi…" : d.image ? "Changer le visuel" : "Téléverser un visuel"}
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={uploading} onChange={e => void upload(e.target.files?.[0])} />
         </label>

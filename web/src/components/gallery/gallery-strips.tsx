@@ -56,7 +56,7 @@ function Tile({ item, index, hidden, onOpen }: TileProps) {
       tabIndex={hidden ? -1 : undefined}
       aria-hidden={hidden || undefined}
       aria-haspopup="dialog"
-      className="relative h-[200px] flex-none cursor-zoom-in overflow-hidden rounded-2xl border border-line p-0 text-left transition-[transform,box-shadow] duration-250 hover:scale-[1.03] hover:shadow-[0_18px_40px_rgb(0_0_0/0.5)]"
+      className="relative h-[200px] flex-none cursor-zoom-in overflow-hidden rounded-2xl border border-line p-0 text-left transition-colors duration-150 hover:border-white/25"
       style={{ width: WIDTHS[index % WIDTHS.length] }}
       data-kind={item.kind}
     >
@@ -109,7 +109,7 @@ export function GalleryStrips({ items }: { items: GalleryItem[] }) {
   const strips = splitStrips(items)
   return (
     <>
-      <div className="grid gap-[18px]" data-testid="gallery-strips">
+      <div className="grid gap-4" data-testid="gallery-strips">
         {strips.map((strip, s) => {
           const slots = fill(strip, s)
           const render = (copy: boolean) =>

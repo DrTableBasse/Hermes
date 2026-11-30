@@ -18,11 +18,11 @@ export function CommandsGrid({ gameCommands }: { gameCommands: readonly BotComma
             <h3 id={titleId} className="m-0 mb-4 font-display text-xl font-bold">
               {group.title}
             </h3>
-            <ul className="m-0 grid list-none grid-cols-3 gap-3.5 p-0 max-[1000px]:grid-cols-2 max-[560px]:grid-cols-1">
+            <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0 max-[1000px]:grid-cols-2 max-[560px]:grid-cols-1">
               {commands.map(c => (
                 <li
                   key={c.name}
-                  className="grid content-start gap-1.5 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-[18px] py-4 transition-colors duration-250 hover:border-cyan/40"
+                  className="grid content-start gap-1.5 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-4 py-4 transition-colors duration-250 hover:border-cyan/40"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <code className="font-mono text-[15px] font-bold text-cyan">/{c.name}</code>

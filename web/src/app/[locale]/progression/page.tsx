@@ -60,7 +60,7 @@ export default async function ProgressionPage() {
           sub="Chaque message et chaque minute en vocal te rapportent de l’XP. Monte en grade, tiens ta série, collectionne les succès. Hermes tient les comptes."
         />
 
-        <div className="mt-12 overflow-hidden rounded-[26px] border border-white/9 bg-[rgb(19_22_42/0.9)] shadow-[0_30px_60px_rgb(0_0_0/0.45)]">
+        <div className="mt-12 overflow-hidden rounded-[20px] border border-white/9 bg-[rgb(19_22_42/0.9)] shadow-[0_30px_60px_rgb(0_0_0/0.45)]">
           <GradeLadder grades={grades} />
           <div className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] max-[1000px]:grid-cols-[minmax(0,1fr)]">
             <div className="border-r border-line p-7 max-[1000px]:border-r-0 max-[1000px]:border-b">

@@ -31,7 +31,7 @@ const Channel = () => <code className="font-mono text-cyan">#galerie</code>
 function EmptyArchives({ inviteUrl }: { inviteUrl: string | null }) {
   return (
     <div
-      className="relative mt-11 overflow-hidden rounded-[26px] border border-dashed border-white/12 bg-[rgb(19_22_42/0.6)]"
+      className="relative mt-11 overflow-hidden rounded-[20px] border border-dashed border-white/12 bg-panel"
       data-testid="gallery-empty"
     >
       <div className="flex gap-5 overflow-hidden px-8 pt-8 opacity-35 max-[640px]:px-6" aria-hidden="true">
@@ -39,20 +39,20 @@ function EmptyArchives({ inviteUrl }: { inviteUrl: string | null }) {
           <span
             key={tint}
             className="h-[120px] flex-none rounded-2xl border border-dashed border-white/20"
-            style={{ width, background: `linear-gradient(180deg, ${tint}55, transparent)` }}
+            style={{ width, background: `${tint}22` }}
           />
         ))}
       </div>
       <div className="grid justify-items-start gap-4 px-8 pt-6 pb-10 max-[640px]:px-6">
-        <p className="m-0 font-display text-[clamp(26px,3vw,36px)] leading-tight font-bold text-balance">
+        <p className="m-0 font-display text-[clamp(26px,3vw,36px)] leading-tight font-semibold text-balance">
           Poste tes meilleurs moments dans <Channel />
         </p>
         <p className="m-0 max-w-[60ch] text-muted">
           Les archives sont encore vides. Le premier souvenir validé ouvrira le défilé, avec ton pseudo dessous.
         </p>
-        <ol className="m-0 mt-2 grid list-none grid-cols-3 gap-3.5 p-0 max-[860px]:grid-cols-[minmax(0,1fr)]">
+        <ol className="m-0 mt-2 grid list-none grid-cols-3 gap-4 p-0 max-[860px]:grid-cols-[minmax(0,1fr)]">
           {STEPS.map(([title, text], i) => (
-            <li key={title} className="flex gap-3 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-[18px] py-4">
+            <li key={title} className="flex gap-3 rounded-2xl border border-line bg-[rgb(12_14_26/0.6)] px-4 py-4">
               <span
                 className="grid size-8 flex-none place-items-center rounded-full bg-violet-deep font-display font-bold text-white"
                 aria-hidden="true"
@@ -82,9 +82,6 @@ export default async function GalleryPage() {
 
   return (
     <main className="relative pt-10 pb-24">
-      <div className="pointer-events-none absolute inset-0 overflow-x-clip" aria-hidden="true">
-        <div className="halo" style={{ right: "8%", top: 160, width: 680, height: 480, background: "rgb(155 107 255 / 0.12)" }} />
-      </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading
           as="h1"

@@ -60,7 +60,7 @@ export function ConfirmButton({
         }}
         className={cn(
           "inline-flex items-center justify-center rounded-[10px] border font-semibold disabled:opacity-50",
-          size === "sm" ? "px-3 py-[7px] text-[13px]" : "px-[18px] py-2.5 text-sm",
+          size === "sm" ? "px-3 py-2 text-[13px]" : "px-5 py-2.5 text-sm",
           danger ? "border-orange/40 text-orange hover:bg-orange/10" : "border-white/14 bg-white/6 text-fg hover:bg-white/10",
           className,
         )}
