@@ -1053,12 +1053,13 @@ async def update_channel(channel_id: int, req: ChannelUpdateRequest):
         if parent is not None:
             _require_view(guild, actor, [parent])
         changes["category"] = parent
-        if req.position is None:  # déplacement sans rang demandé : à la fin de la catégorie cible
-            changes["position"] = channels_api.end_position(guild, channel, parent)
     if req.position is not None:
         changes["position"] = req.position
     if changes:
         channel = await channel.edit(**changes, reason=_site_reason(req.actor_name)) or channel
+    if "category" in changes and req.position is None:
+        # Déplacement sans rang demandé : le salon est posé à la fin de la catégorie cible.
+        await channels_api.place_last(guild, channel, changes["category"], _site_reason(req.actor_name))
     return {"id": str(channel.id), "name": channel.name, "position": channel.position,
             "parent_id": str(channel.category_id) if getattr(channel, "category_id", None) else None}
 

@@ -35,3 +35,29 @@ def test_le_salon_deplace_ne_se_compte_pas_lui_meme():
 def test_sortie_de_categorie_donne_la_fin_des_salons_libres():
     guild, by_id = _guild()
     assert channels_api.end_position(guild, by_id[10], None) == 1       # seul « 13 » est libre
+
+
+def test_place_last_envoie_le_rang_par_categorie_a_l_api():
+    import asyncio
+    guild, by_id = _guild()
+    calls = []
+
+    class Http:
+        async def bulk_channel_update(self, guild_id, data, reason=None):
+            calls.append((guild_id, data, reason))
+
+    guild.id, guild._state = 9, NS(http=Http())
+    asyncio.run(channels_api.place_last(guild, by_id[12], by_id[1], "Via le site"))
+    assert calls == [(9, [{"id": 12, "position": 2, "parent_id": 1, "lock_permissions": False}], "Via le site")]
+
+
+def test_place_last_ne_remonte_jamais_une_erreur_discord():
+    import asyncio
+    guild, by_id = _guild()
+
+    class Http:
+        async def bulk_channel_update(self, *a, **k):
+            raise RuntimeError("Discord indisponible")
+
+    guild.id, guild._state = 9, NS(http=Http())
+    asyncio.run(channels_api.place_last(guild, by_id[12], by_id[1]))   # ne lève pas

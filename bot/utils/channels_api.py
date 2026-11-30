@@ -7,6 +7,7 @@ qui reprend toutes les surcharges existantes et ne change que celles du plan.
 """
 import hashlib
 import json
+import logging
 
 import discord
 
@@ -54,15 +55,33 @@ def ordered_channels(guild: discord.Guild) -> list:
 
 
 def end_position(guild: discord.Guild, channel, parent) -> int:
-    """Rang « à la fin » de ``channel`` une fois déplacé dans ``parent`` (``None`` = hors catégorie).
-
-    discord.py traite ``position`` comme un rang parmi les salons du parent cible : sans lui, un
-    salon déplacé garde son ancien numéro et atterrit à un endroit arbitraire de la catégorie.
-    """
+    """Rang « à la fin » de ``channel`` dans ``parent`` (``None`` = hors catégorie) : le nombre de ses
+    autres salons. Rang par catégorie, tel que l'API Discord l'entend."""
     parent_id = None if parent is None else parent.id
     return sum(1 for c in guild.channels
                if c.id != channel.id and channel_type(c) != "category"
                and getattr(c, "category_id", None) == parent_id)
+
+
+async def place_last(guild: discord.Guild, channel, parent, reason: str | None = None) -> None:
+    """Pose ``channel`` à la fin de ``parent`` après un déplacement.
+
+    ``channel.edit(position=…)`` de discord.py compte un rang *global* sur tous les salons du serveur
+    de même nature : le salon atterrissait en tête de la catégorie. L'API Discord, elle, lit le rang
+    par catégorie. Le placement est cosmétique : un échec est journalisé, jamais remonté.
+    """
+    state = getattr(guild, "_state", None)
+    if state is None:
+        return
+    try:
+        await state.http.bulk_channel_update(
+            guild.id,
+            [{"id": channel.id, "position": end_position(guild, channel, parent),
+              "parent_id": None if parent is None else parent.id, "lock_permissions": False}],
+            reason=reason,
+        )
+    except Exception:
+        logging.getLogger(__name__).exception("Placement en fin de catégorie impossible (salon %s)", channel.id)
 
 
 def can_view(guild: discord.Guild, member, channel) -> bool:
