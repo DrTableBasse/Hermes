@@ -144,6 +144,13 @@ export default async function ProfilePage() {
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading as="h1" title="Ton profil" />
         {me && (
+          <p className="m-0 mt-4 text-sm">
+            <Link href="/profil/notifications" className="text-msg underline">
+              Gérer mes notifications
+            </Link>
+          </p>
+        )}
+        {me && (
           <div className="mt-10">
             {stats ? (
               <Overview data={stats} xp={xp} />

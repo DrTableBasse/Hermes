@@ -247,6 +247,29 @@ export interface LfgInput {
   note?: string
 }
 
+/** Notifications push : disponibilité (clés serveur présentes) et clé publique VAPID. */
+export interface PushConfig {
+  enabled: boolean
+  public_key: string | null
+}
+
+export interface PushPreferences {
+  lfg: boolean
+  /** Jeux dont les nouvelles annonces sont reçues. */
+  lfg_games: string[]
+  bell: boolean
+  alerts: boolean
+  /** Au moins un appareil abonné. */
+  subscribed: boolean
+  /** Le membre peut recevoir les alertes d'administration. */
+  can_alerts: boolean
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+}
+
 export interface GamesResponse {
   games: Game[]
   /** Présent (`true`) quand la base est illisible. */

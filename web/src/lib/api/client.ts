@@ -48,6 +48,9 @@ import type {
   LfgBoard,
   LfgInput,
   LfgPost,
+  PushConfig,
+  PushPreferences,
+  PushSubscriptionInput,
   GradeInput,
   ModerationAction,
   Notification,
@@ -123,6 +126,14 @@ export function auditCsvUrl(filters: AuditFilters): string {
 export const api = {
   auth: {
     me: () => request<SessionUser>("/auth/me"),
+  },
+  push: {
+    config: () => request<PushConfig>("/push/config"),
+    preferences: () => request<PushPreferences>("/push/preferences"),
+    putPreferences: (p: Pick<PushPreferences, "lfg" | "lfg_games" | "bell" | "alerts">) =>
+      request<Ok>("/push/preferences", send("PUT", p)),
+    subscribe: (s: PushSubscriptionInput) => request<Ok>("/push/subscriptions", send("POST", s)),
+    unsubscribe: (endpoint: string) => request<Ok>("/push/subscriptions", send("DELETE", { endpoint })),
   },
   lfg: {
     board: () => request<LfgBoard>("/lfg"),
