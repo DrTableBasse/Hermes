@@ -765,6 +765,41 @@ async def role_rule_apply(rule_id: int):
     return {"job_id": _start_job(0, run, added=0, removed=0, skipped=0, missing_role=False)}
 
 
+def _active_games_with_roles(guild: discord.Guild):
+    """Jeux actifs (provisionnés, non archivés) dont le rôle existe sur le serveur : (jeu, rôle)."""
+    out = []
+    for game in _game_manager().games.values():
+        if game.role_id and game.provisioned and not game.archived:
+            role = guild.get_role(game.role_id)
+            if role is not None:
+                out.append((game, role))
+    return out
+
+
+@app.get("/discord/members/{user_id}/games", dependencies=[Depends(_require_token)])
+async def discord_member_games(user_id: int):
+    """Clés des jeux dont le membre détient le rôle (annonces « Qui joue ce soir ») ; 404 si absent."""
+    guild = _get_guild()
+    member = await _get_member(guild, user_id)
+    held = {r.id for r in member.roles}
+    return {"games": [g.key for g, role in _active_games_with_roles(guild) if role.id in held]}
+
+
+@app.get("/discord/games/presence", dependencies=[Depends(_require_token)])
+async def discord_games_presence():
+    """Par jeu : membres ayant son rôle et ceux en ligne (bots exclus). Aucun nom n'est renvoyé."""
+    guild = _get_guild()
+    games = []
+    for game, role in _active_games_with_roles(guild):
+        holders = [m for m in guild.members if not m.bot and any(r.id == role.id for r in m.roles)]
+        games.append({
+            "key": game.key,
+            "members": len(holders),
+            "online": sum(1 for m in holders if m.status != discord.Status.offline),
+        })
+    return {"games": games}
+
+
 @app.get("/discord/members/{user_id}/rank", dependencies=[Depends(_require_token)])
 async def discord_member_rank(user_id: int):
     """Rang Discord d'un membre (anti-escalade des accès au site) ; 404 si absent du serveur."""
