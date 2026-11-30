@@ -50,5 +50,40 @@ out=$(sh db/migrate.sh)
 echo "$out" | grep -qi 'modifiée' || fail "avertissement de somme attendu : $out"
 has_table t9 && fail "un fichier modifié ne doit pas être rejoué"
 
+# ── Base existante sans historique (production) : refus par défaut, --baseline explicite ──
+# Un rejeu intégral serait destructeur : certaines migrations font DROP TABLE ou DELETE (005, 007).
+$PSQL_BASE -q -d postgres -c 'DROP DATABASE IF EXISTS migtest' -c 'CREATE DATABASE migtest' >/dev/null
+$PSQL -c 'CREATE TABLE user_voice_data (user_id BIGINT)' >/dev/null     # signe d'une base de production
+rm -f "$dir"/*.sql
+printf 'CREATE TABLE IF NOT EXISTS t1 (id INT);
+' > "$dir/003_a.sql"
+printf 'DROP TABLE IF EXISTS user_voice_data;
+' > "$dir/004_danger.sql"
+if out=$(sh db/migrate.sh 2>&1); then fail "refus attendu sur une base existante sans historique : $out"; fi
+echo "$out" | grep -q -- '--baseline' || fail "le refus doit indiquer --baseline : $out"
+has_table user_voice_data || fail "rien ne doit avoir été joué avant le refus"
+
+sh db/migrate.sh --baseline 004 >/dev/null
+has_table user_voice_data || fail "--baseline ne joue aucune migration (données détruites)"
+has_table t1 && fail "--baseline ne joue aucune migration (t1 créée)"
+sh db/migrate.sh --status | grep -q '004_danger.sql  appliquée' || fail "--baseline doit enregistrer 004"
+
+printf 'CREATE TABLE IF NOT EXISTS t5 (id INT);
+' > "$dir/005_new.sql"
+out=$(sh db/migrate.sh)
+echo "$out" | grep -q '005_new.sql' || fail "005 doit être jouée après la baseline : $out"
+echo "$out" | grep -q '004_danger.sql' && fail "004 ne doit jamais être jouée"
+has_table t5 || fail "005 doit créer t5"
+has_table user_voice_data || fail "les données doivent être intactes"
+
+# La CI, elle, rejoue tout volontairement sur le schéma de init.sql.
+$PSQL_BASE -q -d postgres -c 'DROP DATABASE IF EXISTS migtest' -c 'CREATE DATABASE migtest' >/dev/null
+$PSQL -c 'CREATE TABLE user_voice_data (user_id BIGINT)' >/dev/null
+rm -f "$dir"/*.sql
+printf 'CREATE TABLE IF NOT EXISTS t1 (id INT);
+' > "$dir/003_a.sql"
+MIGRATE_ALLOW_REPLAY=1 sh db/migrate.sh >/dev/null || fail "MIGRATE_ALLOW_REPLAY=1 doit autoriser le rejeu"
+has_table t1 || fail "le rejeu autorisé doit jouer 003"
+
 $PSQL_BASE -q -d postgres -c 'DROP DATABASE IF EXISTS migtest' >/dev/null
 echo "OK : migrate.sh"

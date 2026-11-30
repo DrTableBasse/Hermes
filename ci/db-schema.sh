@@ -27,6 +27,6 @@ done
 
 psql -q -v ON_ERROR_STOP=1 -f db/init.sql
 # L'exécuteur de production rejoue tout (001 et 002 ignorées par lui), puis ne doit plus rien appliquer.
-sh db/migrate.sh
+MIGRATE_ALLOW_REPLAY=1 sh db/migrate.sh
 sh db/migrate.sh | grep -q 'Aucune migration en attente'   || { echo "migrate.sh : une seconde exécution doit être sans effet." >&2; exit 1; }
 sh ci/test-migrate.sh

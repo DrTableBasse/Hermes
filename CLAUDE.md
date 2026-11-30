@@ -64,7 +64,7 @@ Create a `.env` file at the repo root (used by Docker Compose and local runs). S
 
 ## Database Migrations
 
-Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql`, idempotent, also reflected in `db/init.sql`). Apply them with `db/migrate.sh` (from the repo root; on the server it runs `psql` inside the `db` container): it records applied versions and checksums in `schema_migrations` and plays only the pending ones, each in its own transaction. `db/migrate.sh --status` lists them, `--dry-run` shows what would run. A modified, already-applied file is reported, never replayed. 001/002 (v1) are ignored. CI replays everything through the same script (`ci/db-schema.sh`, `ci/test-migrate.sh`).
+Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql`, idempotent, also reflected in `db/init.sql`). Apply them with `db/migrate.sh` (from the repo root; on the server it runs `psql` inside the `db` container): it records applied versions and checksums in `schema_migrations` and plays only the pending ones, each in its own transaction. `db/migrate.sh --status` lists them, `--dry-run` shows what would run. A modified, already-applied file is reported, never replayed. 001/002 (v1) are ignored. **Existing database without history** (production): run `db/migrate.sh --baseline NNN` once (NNN = last migration already applied) — without it the script refuses to run, because replaying everything is destructive (005 does `DROP TABLE tickets`). CI replays everything on purpose with `MIGRATE_ALLOW_REPLAY=1` (`ci/db-schema.sh`, `ci/test-migrate.sh`).
 
 ---
 
