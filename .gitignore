@@ -1,58 +1,268 @@
-# Dependencies and AdonisJS build
-node_modules
-build
-tmp
-venv
-.venv
 
-# V1 legacy root-level files (not in bot/ or web-api/)
+# ============================================================
+# HERMES - GITIGNORE
+# ============================================================
+
+# ------------------------------------------------------------
+# PYTHON - DEPENDENCIES & ENVIRONMENTS
+# ------------------------------------------------------------
+
+node_modules/
+**/node_modules/
+
+venv/
+.venv/
+env/
+ENV/
+myenv/
+**/venv/
+**/.venv/
+
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.tox/
+.nox/
+
+# ------------------------------------------------------------
+# NODE.JS / NEXT.JS / FRONTEND
+# ------------------------------------------------------------
+
+.next/
+**/.next/
+.nuxt/
+.output/
+.turbo/
+.parcel-cache/
+.vite/
+**/.vite/
+
+dist/
+**/dist/
+build/
+**/build/
+out/
+web/tsconfig.tsbuildinfo
+web/next-env.d.ts
+
+public/assets/
+
+# ------------------------------------------------------------
+# SECRETS & ENVIRONMENT FILES
+# ------------------------------------------------------------
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+env
+.env.local
+.env.production
+.env.development
+.env.test
+
+*.secret
+*.secrets
+secrets/
+**/secrets/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# Credential files
+credentials.json
+credentials.local.json
+service-account*.json
+token.json
+tokens.json
+auth.json
+secrets.json
+
+# ------------------------------------------------------------
+# DATABASES & RUNTIME DATA
+# ------------------------------------------------------------
+
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.bak
+
+data/
+**/data/
+downloads/
+**/downloads/
+temp/
+**/temp/
+tmp/
+**/tmp/
+
+# PostgreSQL runtime files
+*.pid
+*.pid.lock
+
+# ------------------------------------------------------------
+# LOGS & CACHE
+# ------------------------------------------------------------
+
+*.log
+logs/
+**/logs/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+.cache/
+**/.cache/
+.cache-loader/
+
+sent_articles_cache.json
+
+# ------------------------------------------------------------
+# DOCKER / RUNTIME
+# ------------------------------------------------------------
+
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Local runtime configuration
+.runtime/
+runtime/
+local-data/
+
+# ------------------------------------------------------------
+# AI CODING TOOLS & AGENT MEMORY
+# ------------------------------------------------------------
+
+.claude/
+.superpowers/
+.superdesign/
+.cursor/
+.aider*
+.continue/
+.windsurf/
+.copilot/
+
+# Agent-generated temporary files
+.agent/
+.agents/
+.ai/
+.ai-cache/
+.ai-tmp/
+.taskmaster/
+
+# ------------------------------------------------------------
+# EDITORS & IDE
+# ------------------------------------------------------------
+
+.fleet/
+.idea/
+.vscode/
+*.swp
+*.swo
+*.swn
+*~
+.project
+.classpath
+.settings/
+
+# ------------------------------------------------------------
+# OPERATING SYSTEM
+# ------------------------------------------------------------
+
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ------------------------------------------------------------
+# PYTHON / TEST / COVERAGE
+# ------------------------------------------------------------
+
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+coverage.xml
+nosetests.xml
+junit.xml
+
+# ------------------------------------------------------------
+# BUILD TOOLS
+# ------------------------------------------------------------
+
+npm-debug.log
+yarn-error.log
+*.tsbuildinfo
+
+# ------------------------------------------------------------
+# ARCHIVES & EXPORTS
+# ------------------------------------------------------------
+
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# SQL compressed backups only
+*.sql.gz
+
+# ------------------------------------------------------------
+# PROJECT-SPECIFIC / LEGACY
+# ------------------------------------------------------------
+
 /main.py
 /__init__.py
 /config.py
 /constants.py
 
-# Secrets
-.env
-.env.local
-.env.production.local
-.env.development.local
-
-# Frontend assets compiled code
-public/assets
-
-# Build tools specific
-npm-debug.log
-yarn-error.log
-
-# Editors specific
-.fleet
-.idea
-.vscode
-
-# Platform specific
-.DS_Store
-__pycache__
-
-# Misc
-.venv
-data.db
-myenv
-ListeUtilisateurs.txt
-
-# SQL dumps
-*.sql.gz
-saucisseland_*.sql
-
-# Claude memory
-.claude/
-
-# One-time scripts
 setup_wiki.py
-
-# Fichier compose redondant (compose.yml fait référence)
 docker-compose.yml
 
-# Next.js build cache
-web/tsconfig.tsbuildinfo
+data.db
+ListeUtilisateurs.txt
+saucisseland_*.sql
+
+# ------------------------------------------------------------
+# CLAUDE / NEXT / DESIGN
+# ------------------------------------------------------------
+
 web/.next/
 web/next-env.d.ts
+web/tsconfig.tsbuildinfo
+.next/
+superdesign/tmp/
+
+# ------------------------------------------------------------
+# TEMPORARY FILES
+# ------------------------------------------------------------
+
+*.tmp
+*.temp
+*.orig
+*.rej
+*.old
+*.swp
+

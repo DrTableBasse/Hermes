@@ -1,0 +1,24 @@
+#!/bin/sh
+# Garde-fou anti-fuite : bloque les chemins interdits puis scanne les secrets.
+# Activation : git config core.hooksPath .githooks
+# Contournement exceptionnel : git commit --no-verify (à éviter).
+
+FORBIDDEN='(^|/)(\.superpowers|\.superdesign|\.claude)/|(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519)'
+
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -E "$FORBIDDEN" | grep -vE '\.env\.example$')
+if [ -n "$bad" ]; then
+  echo "✗ Commit bloqué : chemins interdits dans l'index :" >&2
+  echo "$bad" | sed 's/^/    /' >&2
+  echo "  → git restore --staged <chemin> puis ajoute-le au .gitignore" >&2
+  exit 1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner || {
+    echo "✗ Commit bloqué : gitleaks a détecté un secret potentiel." >&2
+    exit 1
+  }
+else
+  echo "⚠ gitleaks introuvable : scan de secrets ignoré (winget install Gitleaks.Gitleaks)." >&2
+fi
+exit 0
