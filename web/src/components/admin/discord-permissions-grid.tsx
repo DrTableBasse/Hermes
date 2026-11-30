@@ -165,6 +165,7 @@ export function DiscordPermissionsGrid({ initial }: { initial: DiscordPermission
               return (
                 <label key={key} className={cn("flex items-start gap-2 text-sm", canToggle ? "text-msg" : "text-muted")}>
                   <input
+                    id={`${selectId}-perm-${key}`}
                     type="checkbox"
                     checked={checked.includes(key)}
                     disabled={!canToggle || locked}
@@ -188,6 +189,7 @@ export function DiscordPermissionsGrid({ initial }: { initial: DiscordPermission
         <ConfirmPanel
           title="Accorder « Administrateur » ?"
           confirmLabel="Accorder Administrateur"
+          returnTo={[`${selectId}-perm-${ADMINISTRATOR}`, selectId]}
           onConfirm={() => {
             setChecked(c => [...c, ADMINISTRATOR])
             setAdminConfirmed(true)
@@ -207,6 +209,7 @@ export function DiscordPermissionsGrid({ initial }: { initial: DiscordPermission
           title={`Récapitulatif pour « ${role.name} »`}
           confirmLabel={saving ? "Enregistrement…" : "Confirmer l’enregistrement"}
           busy={saving}
+          returnTo={[`${selectId}-save`, selectId]}
           onConfirm={() => void save()}
           onCancel={() => setStage("edit")}
         >
@@ -217,7 +220,7 @@ export function DiscordPermissionsGrid({ initial }: { initial: DiscordPermission
 
       {!roleLock && stage === "edit" && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" size="sm" disabled={!dirty || saving} onClick={() => setStage("review")}>
+          <Button id={`${selectId}-save`} type="button" size="sm" disabled={!dirty || saving} onClick={() => setStage("review")}>
             Enregistrer
           </Button>
           {dirty && (
@@ -261,6 +264,7 @@ function ConfirmPanel({
   title,
   confirmLabel,
   busy = false,
+  returnTo,
   onConfirm,
   onCancel,
   children,
@@ -268,13 +272,29 @@ function ConfirmPanel({
   title: string
   confirmLabel: string
   busy?: boolean
+  /** Identifiants où rendre le focus à la fermeture : le premier présent et actif l'obtient. */
+  returnTo: string[]
   onConfirm: () => void
   onCancel: () => void
   children: React.ReactNode
 }) {
   const titleId = useId()
   const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => cancel.current?.focus(), [])
+  const returnKey = returnTo.join(",")
+  useEffect(() => {
+    cancel.current?.focus()
+    const ids = returnKey.split(",")
+    // À la fermeture, le panneau disparaît : le focus revient à l'élément déclencheur.
+    return () => {
+      for (const id of ids) {
+        const el = document.getElementById(id) as HTMLInputElement | HTMLButtonElement | HTMLSelectElement | null
+        if (el && !el.disabled) {
+          el.focus()
+          return
+        }
+      }
+    }
+  }, [returnKey])
   return (
     <div
       role="group"

@@ -53,6 +53,18 @@ def ordered_channels(guild: discord.Guild) -> list:
     return out
 
 
+def end_position(guild: discord.Guild, channel, parent) -> int:
+    """Rang « à la fin » de ``channel`` une fois déplacé dans ``parent`` (``None`` = hors catégorie).
+
+    discord.py traite ``position`` comme un rang parmi les salons du parent cible : sans lui, un
+    salon déplacé garde son ancien numéro et atterrit à un endroit arbitraire de la catégorie.
+    """
+    parent_id = None if parent is None else parent.id
+    return sum(1 for c in guild.channels
+               if c.id != channel.id and channel_type(c) != "category"
+               and getattr(c, "category_id", None) == parent_id)
+
+
 def can_view(guild: discord.Guild, member, channel) -> bool:
     """L'acteur voit-il le salon ? Permissions effectives calculées par Discord ; propriétaire exempté."""
     if guild.owner_id == member.id:

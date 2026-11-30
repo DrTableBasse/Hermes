@@ -256,6 +256,17 @@ describe("onglet Discord", () => {
     expect(client.api.admin.putRolePermissions).not.toHaveBeenCalled()
   })
 
+  it("fermer le récapitulatif rend le focus au bouton Enregistrer", async () => {
+    await renderPage()
+    fireEvent.click(box("Gérer les messages"))
+    const save = screen.getByRole("button", { name: "Enregistrer" })
+    fireEvent.click(save)
+    const recap = screen.getByRole("group", { name: /Récapitulatif/ })
+    expect(document.activeElement).toBe(within(recap).getByRole("button", { name: "Annuler" }))
+    fireEvent.click(within(recap).getByRole("button", { name: "Annuler" }))
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Enregistrer" }))
+  })
+
   it("refus de l’API (403 escalade) : message de l’API affiché, case conservée", async () => {
     client.api.admin.putRolePermissions.mockRejectedValue(
       new client.ApiError(403, "Vous ne pouvez pas accorder la permission « Gérer les messages » : vous ne la possédez pas."),

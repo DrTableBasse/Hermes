@@ -266,9 +266,18 @@ def test_patch_rename_move_and_leave_category(env):
     c = env.client
     r = c.patch("/discord/channels/101", json={"name": "accueil", "parent_id": "100", "actor_id": "42", "actor_name": "Alice"})
     assert r.status_code == 200 and r.json()["parent_id"] == "100"
-    assert env.guild.general.edits[-1] == ({"name": "accueil", "category": env.guild.cat}, REASON)
+    # Déplacement sans rang demandé : le salon est posé à la fin de la catégorie cible
+    n_children = sum(1 for ch in env.guild.channels
+                     if getattr(ch, "category_id", None) == env.guild.cat.id and ch is not env.guild.general
+                     and channels_api.channel_type(ch) != "category")
+    assert env.guild.general.edits[-1] == (
+        {"name": "accueil", "category": env.guild.cat, "position": n_children}, REASON)
     r = c.patch("/discord/channels/101", json={"parent_id": None, "actor_id": "42", "actor_name": "Alice"})
     assert r.json()["parent_id"] is None
+    assert "position" in env.guild.general.edits[-1][0]
+    # Un rang explicite l'emporte
+    c.patch("/discord/channels/101", json={"parent_id": "100", "position": 0, "actor_id": "42", "actor_name": "Alice"})
+    assert env.guild.general.edits[-1][0]["position"] == 0
     # parent_id absent : la catégorie n'est pas touchée
     c.patch("/discord/channels/102", json={"position": 3, "actor_id": "42", "actor_name": "Alice"})
     assert env.guild.child1.edits[-1][0] == {"position": 3}

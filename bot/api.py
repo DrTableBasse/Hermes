@@ -1053,6 +1053,8 @@ async def update_channel(channel_id: int, req: ChannelUpdateRequest):
         if parent is not None:
             _require_view(guild, actor, [parent])
         changes["category"] = parent
+        if req.position is None:  # déplacement sans rang demandé : à la fin de la catégorie cible
+            changes["position"] = channels_api.end_position(guild, channel, parent)
     if req.position is not None:
         changes["position"] = req.position
     if changes:
