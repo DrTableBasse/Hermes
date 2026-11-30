@@ -105,6 +105,7 @@ def test_liste_publique_sans_session_avec_presence(env):
     assert post["joiners"] == [{"user_id": "200", "username": "Merguez"}]
     assert body["presence"] == [{"key": "dbd", "online": 3}]
     assert body["my_games"] is None
+    assert body["viewer"] is None
 
 
 def test_presence_masquee_quand_le_bot_est_injoignable(env):
@@ -127,6 +128,7 @@ def test_connecte_voit_ses_jeux_et_ses_marqueurs(env, as_user):
     env["db"].on("from lfg_posts p", [_post_row(user_id=100)])
     body = env["client"].get("/lfg").json()
     assert body["my_games"] == ["dbd"]
+    assert body["viewer"] == "100"
     assert body["posts"][0]["mine"] is True and body["posts"][0]["joined"] is True
 
 

@@ -45,6 +45,9 @@ import type {
   GameDiscordStatus,
   GameInput,
   GameProvisionResult,
+  LfgBoard,
+  LfgInput,
+  LfgPost,
   GradeInput,
   ModerationAction,
   Notification,
@@ -120,6 +123,13 @@ export function auditCsvUrl(filters: AuditFilters): string {
 export const api = {
   auth: {
     me: () => request<SessionUser>("/auth/me"),
+  },
+  lfg: {
+    board: () => request<LfgBoard>("/lfg"),
+    create: (data: LfgInput) => request<LfgPost>("/lfg", send("POST", data)),
+    cancel: (id: number) => request<Ok>(`/lfg/${seg(id)}`, send("DELETE")),
+    join: (id: number) => request<Ok>(`/lfg/${seg(id)}/join`, send("POST")),
+    leave: (id: number) => request<Ok>(`/lfg/${seg(id)}/join`, send("DELETE")),
   },
   users: {
     stats: (id: Snowflake) => request<UserStats>(`/users/${seg(id)}/stats`),

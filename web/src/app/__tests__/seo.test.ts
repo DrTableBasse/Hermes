@@ -97,7 +97,8 @@ describe("sitemap", () => {
     api.listArticles.mockRejectedValue(new Error("500"))
     const urls = (await sitemap()).map(e => e.url)
     expect(urls).toContain(`${PROD}/reglement`)
-    expect(urls).toHaveLength(10)
+    expect(urls).toHaveLength(11)
+    expect(urls).toContain(`${PROD}/jouer`)
   })
 
   it("parcourt les pages d'articles", async () => {

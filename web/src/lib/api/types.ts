@@ -212,6 +212,41 @@ export interface Game {
   command_name?: string | null
 }
 
+/** Qui joue ce soir ? : une annonce de partie. `mine` et `joined` valent `false` hors connexion. */
+export interface LfgPost {
+  id: number
+  game_key: string
+  user_id: Snowflake
+  username: string
+  avatar: string | null
+  /** Heure de départ, ISO 8601. */
+  starts_at: string
+  slots: number
+  slots_left: number
+  note: string | null
+  joiners: { user_id: Snowflake; username: string }[]
+  mine: boolean
+  joined: boolean
+}
+
+export interface LfgBoard {
+  posts: LfgPost[]
+  /** Joueurs en ligne par jeu (nombres seulement) ; `null` : bot muet. */
+  presence: { key: string; online: number }[] | null
+  /** Jeux dont le membre connecté détient le rôle ; `null` : hors connexion ou bot muet. */
+  my_games: string[] | null
+  /** Identifiant du membre connecté, `null` pour un visiteur. */
+  viewer: Snowflake | null
+}
+
+export interface LfgInput {
+  game_key: string
+  /** ISO 8601 avec fuseau. */
+  starts_at: string
+  slots: number
+  note?: string
+}
+
 export interface GamesResponse {
   games: Game[]
   /** Présent (`true`) quand la base est illisible. */

@@ -22,6 +22,7 @@ export const PUBLIC_PATHS = [
   "/progression",
   "/hermes",
   "/galerie",
+  "/jouer",
   "/etat-major",
   "/classement",
   "/top-semaine",

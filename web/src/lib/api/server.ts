@@ -28,6 +28,7 @@ import type {
   EventsResponse,
   GalleryResponse,
   GamesResponse,
+  LfgBoard,
   GlobalEntry,
   Grade,
   GradesResponse,
@@ -157,6 +158,9 @@ export const getAchievementCatalog = () =>
   apiGetOrNull<AchievementCatalog>("/achievements", { revalidate: 300 })
 
 export const getGames = () => apiGetOrNull<GamesResponse>("/games", { revalidate: 30 })
+
+/** Annonces « Qui joue ce soir ? » (sans cache : l'état change à chaque annonce). */
+export const getLfgBoard = () => apiGetOrNull<LfgBoard>("/lfg")
 
 export async function getPage(slug: string): Promise<SitePage | null> {
   return apiGetOrNull<SitePage>(`/pages/${seg(slug)}`, { revalidate: 300 })

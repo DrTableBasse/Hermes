@@ -139,6 +139,11 @@ export function GamesStrip({ games, now, inviteUrl }: GamesStripProps) {
       </div>
       <div className="relative mx-auto max-w-[1440px] px-6 min-[1100px]:px-20">
         <SectionHeading id="jeux-title" title="Sur quoi on se retrouve" sub={gamesIntro(games.length)} />
+        <div className="mt-6">
+          <Button href="/jouer" variant="ghost">
+            Qui joue ce soir ?
+          </Button>
+        </div>
         <FeaturedGame game={featured} inviteUrl={inviteUrl} />
         <Marquee
           className="mt-7"

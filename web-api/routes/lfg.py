@@ -121,6 +121,7 @@ async def list_board(request: Request, user: Optional[dict] = Depends(get_option
             {"key": g["key"], "online": g["online"]} for g in presence.get("games", [])
         ],
         "my_games": my_games,
+        "viewer": None if viewer is None else str(viewer),
     }
 
 
