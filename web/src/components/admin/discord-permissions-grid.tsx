@@ -157,13 +157,13 @@ export function DiscordPermissionsGrid({ initial }: { initial: DiscordPermission
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {PERMISSION_FAMILIES.map(family => (
-          <fieldset key={family.family} className="m-0 grid content-start gap-2 border-0 p-0">
+          <fieldset key={family.family} className="m-0 grid content-start gap-0 border-0 p-0">
             <legend className="mb-1 p-0 text-sm font-semibold text-fg">{family.family}</legend>
             {family.permissions.map(({ key, label }) => {
               const flagLock = roleLock ? null : flagLockLabel(role, key, actor)
               const canToggle = !roleLock && !flagLock
               return (
-                <label key={key} className={cn("flex items-start gap-2 text-sm", canToggle ? "text-msg" : "text-muted")}>
+                <label key={key} className={cn("flex items-start gap-2 py-1.5 text-sm", canToggle ? "text-msg" : "text-muted")}>
                   <input
                     id={`${selectId}-perm-${key}`}
                     type="checkbox"

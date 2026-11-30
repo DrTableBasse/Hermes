@@ -102,14 +102,14 @@ function RoleAccess({ role, actor, lock }: { role: AccessRole; actor: Actor; loc
           </p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {PERMISSION_GROUPS.map(group => (
-              <fieldset key={group.label} className="m-0 grid content-start gap-2 border-0 p-0">
+              <fieldset key={group.label} className="m-0 grid content-start gap-0 border-0 p-0">
                 <legend className="mb-1 p-0 text-sm font-semibold text-fg">{group.label}</legend>
                 {group.permissions.map(key => {
                   const disabled = !owns(key) || saving
                   return (
                     <label
                       key={key}
-                      className={cn("flex items-start gap-2 text-sm", owns(key) ? "text-msg" : "text-muted")}
+                      className={cn("flex items-start gap-2 py-1.5 text-sm", owns(key) ? "text-msg" : "text-muted")}
                     >
                       <input
                         type="checkbox"
