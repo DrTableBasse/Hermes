@@ -67,7 +67,7 @@ export function QuestLibrary({ templates: initial }: { templates: QuestTemplate[
   return (
     <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-extrabold">
+        <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
           Bibliothèque ({templates.length})
         </h2>
         <Button size="sm" onClick={() => setEditing({ id: null, data: EMPTY_QUEST })}>

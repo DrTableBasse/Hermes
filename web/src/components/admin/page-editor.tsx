@@ -51,7 +51,7 @@ export function PageEditor({ page }: { page: SitePage }) {
 
   return (
     <Panel as="section" aria-labelledby={`${ids}-heading`} className="grid gap-4">
-      <h2 id={`${ids}-heading`} className="m-0 font-display text-xl font-extrabold">
+      <h2 id={`${ids}-heading`} className="m-0 font-display text-xl font-semibold">
         {page.title || page.slug}
       </h2>
       <form onSubmit={submit} noValidate className="grid gap-4">

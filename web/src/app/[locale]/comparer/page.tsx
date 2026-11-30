@@ -112,7 +112,7 @@ export default async function ComparePage({ searchParams }: Props) {
         <Panel className="mt-8 overflow-hidden p-0">
           <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-line">
             <Head user={a} />
-            <span className="px-2 font-display text-2xl font-black text-muted" aria-hidden="true">
+            <span className="px-2 font-display text-2xl font-semibold text-muted" aria-hidden="true">
               VS
             </span>
             <Head user={b} />

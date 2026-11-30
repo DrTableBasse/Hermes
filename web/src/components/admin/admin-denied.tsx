@@ -38,7 +38,7 @@ export function AdminDenied({ gate }: { gate: Exclude<AdminGate, { kind: "ok" }>
       <div className="mx-auto max-w-[640px]">
         <Panel className="grid gap-4 text-center">
           <p className="m-0 font-mono text-sm text-muted">{text.code}</p>
-          <h1 className="m-0 font-display text-3xl font-extrabold">{text.title}</h1>
+          <h1 className="m-0 font-display text-3xl font-semibold">{text.title}</h1>
           <p className="m-0 text-muted">{text.body}</p>
           <div>
             <Button href="/" variant="ghost">

@@ -79,7 +79,7 @@ function Overview({ data, xp }: { data: UserStats; xp: XpData | null }) {
       <Panel className="flex flex-wrap items-center gap-5">
         <Avatar name={name} src={user.discord_avatar} size={80} ring={xp?.grade.color} labelled />
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 font-display text-3xl leading-tight font-extrabold break-words">{name}</h2>
+          <h2 className="m-0 font-display text-3xl leading-tight font-semibold break-words">{name}</h2>
           {user.nickname && <p className="m-0 text-muted">@{user.username}</p>}
           <p className="mt-2 mb-0 flex flex-wrap items-center gap-2">
             {xp && <GradeBadge grade={xp.grade} />}
@@ -107,7 +107,7 @@ function Overview({ data, xp }: { data: UserStats; xp: XpData | null }) {
         <dl className="m-0 mt-5 grid grid-cols-3 gap-4 max-[700px]:grid-cols-2">
           {statCards(stats).map(c => (
             <Panel key={c.label} className="p-5">
-              <dd className="m-0 font-display text-2xl font-extrabold tabular-nums">{c.value}</dd>
+              <dd className="m-0 font-display text-2xl font-semibold tabular-nums">{c.value}</dd>
               <dt className="mt-1 text-sm text-muted">{c.label}</dt>
               <dd className="m-0 mt-1.5 text-xs font-medium text-cyan">{c.sub}</dd>
             </Panel>

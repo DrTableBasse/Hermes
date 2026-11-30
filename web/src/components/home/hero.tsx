@@ -223,7 +223,7 @@ export function Hero({ live, grades, gamesCount, inviteUrl }: HeroProps) {
           <StatusPill live={live} />
           <h1
             id="hero-title"
-            className="m-0 font-display text-[clamp(40px,5.6vw,72px)] leading-[1.05] font-medium tracking-[-0.03em] text-balance text-fg"
+            className="m-0 font-display text-[clamp(36px,4.4vw,64px)] leading-[1.05] font-medium tracking-[-0.03em] text-balance text-fg"
           >
             La communauté multi-gaming des Généraux Saucisses
           </h1>

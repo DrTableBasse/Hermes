@@ -87,7 +87,7 @@ export default async function ArticlePage({ params }: Props) {
         )}
 
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <h1 className="min-w-0 flex-1 font-display text-[clamp(32px,4.2vw,48px)] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance">
+          <h1 className="min-w-0 flex-1 font-display text-[clamp(32px,4.2vw,48px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
             {article.title}
           </h1>
           {editable && <ArticleActions articleId={article.id} />}

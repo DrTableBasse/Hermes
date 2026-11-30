@@ -105,7 +105,7 @@ export function AuditJournal({ onInspect, inspectorId }: Props) {
   return (
     <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-extrabold">
+        <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
           Journal{data ? ` (${data.total})` : ""}
         </h2>
         <a href={auditCsvUrl(filters)} download className={buttonVariants({ variant: "ghost", size: "sm" })}>

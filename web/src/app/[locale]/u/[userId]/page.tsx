@@ -87,7 +87,7 @@ export default async function PublicProfilePage({ params }: Props) {
         <Panel className="flex flex-wrap items-center gap-5">
           <Avatar name={name} src={user.discord_avatar} size={80} ring={stats.grade.color} labelled />
           <div className="min-w-0">
-            <h1 className="m-0 font-display text-4xl leading-tight font-extrabold tracking-[-0.02em] break-words">{name}</h1>
+            <h1 className="m-0 font-display text-4xl leading-tight font-semibold tracking-[-0.02em] break-words">{name}</h1>
             {user.nickname && <p className="m-0 text-muted">@{user.username}</p>}
             <p className="mt-2 mb-0 flex flex-wrap items-center gap-2">
               <GradeBadge grade={stats.grade} />
@@ -101,7 +101,7 @@ export default async function PublicProfilePage({ params }: Props) {
           <dl className="m-0 mt-5 grid grid-cols-3 gap-4 max-[700px]:grid-cols-2">
             {cards.map(c => (
               <Panel key={c.label} className="p-5">
-                <dd className="m-0 font-display text-2xl font-extrabold tabular-nums">{c.value}</dd>
+                <dd className="m-0 font-display text-2xl font-semibold tabular-nums">{c.value}</dd>
                 <dt className="mt-1 text-sm text-muted">{c.label}</dt>
               </Panel>
             ))}

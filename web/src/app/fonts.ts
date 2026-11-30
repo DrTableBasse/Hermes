@@ -4,7 +4,7 @@ import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google"
 // (même nom des deux côtés, la déclaration du thème Tailwind se référencerait elle-même).
 export const display = Bricolage_Grotesque({
   subsets: ["latin", "latin-ext"],
-  weight: ["700", "800"],
+  weight: ["500", "600", "700"],
   variable: "--font-bricolage",
   display: "swap",
 })

@@ -40,7 +40,7 @@ export function ActiveQuests({ quests: initial }: { quests: ActiveQuest[] | null
 
   return (
     <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
-      <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-extrabold">
+      <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
         Quêtes de la semaine
       </h2>
       <div className="flex flex-wrap items-end gap-3">

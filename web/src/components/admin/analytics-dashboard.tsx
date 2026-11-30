@@ -57,7 +57,7 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
         ].map(([label, value]) => (
           <Panel key={label} className="grid gap-1 p-5">
             <dt className="text-sm text-muted">{label}</dt>
-            <dd className="m-0 font-display text-3xl font-extrabold tabular-nums">{formatNumber(Number(value))}</dd>
+            <dd className="m-0 font-display text-3xl font-semibold tabular-nums">{formatNumber(Number(value))}</dd>
           </Panel>
         ))}
       </dl>

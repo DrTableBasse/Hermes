@@ -38,7 +38,7 @@ export function LeaderboardTable({ entries }: { entries: LevelEntry[] | null }) 
               <tr key={e.user_id} className="border-b border-white/5 last:border-b-0">
                 <td
                   className={cn(
-                    "w-14 py-3.5 pl-6 font-display text-xl font-extrabold tabular-nums",
+                    "w-14 py-3.5 pl-6 font-display text-xl font-semibold tabular-nums",
                     e.global_rank === 1 ? "text-orange" : "text-muted",
                   )}
                 >

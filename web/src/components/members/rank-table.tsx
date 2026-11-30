@@ -45,7 +45,7 @@ export function RankTable({ rows, meId, highlightId }: RankTableProps) {
             >
               <td
                 className={cn(
-                  "w-14 py-3.5 pl-6 font-display text-xl font-extrabold tabular-nums",
+                  "w-14 py-3.5 pl-6 font-display text-xl font-semibold tabular-nums",
                   r.rank === 1 ? "text-orange" : "text-muted",
                 )}
               >

@@ -48,7 +48,7 @@ export default async function AdminHome() {
           ].map(([label, value]) => (
             <Panel key={label} className="grid gap-1 p-5">
               <dt className="text-sm text-muted">{label}</dt>
-              <dd className="m-0 font-display text-3xl font-extrabold tabular-nums">{formatNumber(Number(value))}</dd>
+              <dd className="m-0 font-display text-3xl font-semibold tabular-nums">{formatNumber(Number(value))}</dd>
             </Panel>
           ))}
         </dl>
@@ -58,7 +58,7 @@ export default async function AdminHome() {
 
       {showSettings && (
         <section aria-labelledby="key-settings" className="grid gap-4">
-          <h2 id="key-settings" className="m-0 font-display text-2xl font-extrabold">
+          <h2 id="key-settings" className="m-0 font-display text-2xl font-semibold">
             Réglages à vérifier
           </h2>
           {!settings ? (
@@ -86,7 +86,7 @@ export default async function AdminHome() {
       )}
 
       <section aria-labelledby="sections" className="grid gap-4">
-        <h2 id="sections" className="m-0 font-display text-2xl font-extrabold">
+        <h2 id="sections" className="m-0 font-display text-2xl font-semibold">
           Outils
         </h2>
         <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
