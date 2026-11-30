@@ -2,7 +2,8 @@
 # db/init.sql crée une base neuve ; chaque migration doit se REJOUER sans erreur sur
 # ce schéma (init.sql porte déjà tout) : une migration non idempotente, ou oubliée
 # dans init.sql, casse ici et non en production. 001 et 002 datent de la v1 et ne
-# sont pas rejouables : exclues, comme leur double numérotation.
+# sont pas rejouables : exclues, comme leur double numérotation. C'est db/migrate.sh,
+# l'exécuteur utilisé en production, qui rejoue ici.
 # Connexion par les variables PG* du job (base jetable du service).
 set -eu
 
@@ -25,8 +26,7 @@ until pg_isready -q; do
 done
 
 psql -q -v ON_ERROR_STOP=1 -f db/init.sql
-for f in db/migrations/*.sql; do
-  case "$(basename "$f")" in 00[12]_*) continue ;; esac
-  echo "== $f"
-  psql -q -v ON_ERROR_STOP=1 -f "$f"
-done
+# L'exécuteur de production rejoue tout (001 et 002 ignorées par lui), puis ne doit plus rien appliquer.
+sh db/migrate.sh
+sh db/migrate.sh | grep -q 'Aucune migration en attente'   || { echo "migrate.sh : une seconde exécution doit être sans effet." >&2; exit 1; }
+sh ci/test-migrate.sh
