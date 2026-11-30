@@ -54,29 +54,41 @@ def ordered_channels(guild: discord.Guild) -> list:
     return out
 
 
-def end_position(guild: discord.Guild, channel, parent) -> int:
-    """Rang « à la fin » de ``channel`` dans ``parent`` (``None`` = hors catégorie) : le nombre de ses
-    autres salons. Rang par catégorie, tel que l'API Discord l'entend."""
+def _bucket(channel) -> str:
+    """Discord trie les salons vocaux à part des autres : leurs positions ne se mélangent pas."""
+    return "voice" if channel_type(channel) == "voice" else "text"
+
+
+def end_position(guild: discord.Guild, channel, parent) -> int | None:
+    """Position « à la fin » de ``channel`` dans ``parent`` (``None`` = hors catégorie).
+
+    Les positions Discord sont des valeurs absolues partagées par tous les salons du serveur de même
+    nature (texte / vocal), pas des rangs dans la catégorie : on vise donc juste après le dernier
+    salon de cette nature dans le parent cible. ``None`` si le parent n'en contient aucun.
+    """
     parent_id = None if parent is None else parent.id
-    return sum(1 for c in guild.channels
-               if c.id != channel.id and channel_type(c) != "category"
-               and getattr(c, "category_id", None) == parent_id)
+    peers = [c.position for c in guild.channels
+             if c.id != channel.id and channel_type(c) not in (None, "category")
+             and getattr(c, "category_id", None) == parent_id and _bucket(c) == _bucket(channel)]
+    return max(peers) + 1 if peers else None
 
 
 async def place_last(guild: discord.Guild, channel, parent, reason: str | None = None) -> None:
     """Pose ``channel`` à la fin de ``parent`` après un déplacement.
 
-    ``channel.edit(position=…)`` de discord.py compte un rang *global* sur tous les salons du serveur
-    de même nature : le salon atterrissait en tête de la catégorie. L'API Discord, elle, lit le rang
-    par catégorie. Le placement est cosmétique : un échec est journalisé, jamais remonté.
+    ``channel.edit(category=…)`` laisse l'ancien numéro du salon : il atterrissait en tête de la
+    catégorie cible. Le placement est cosmétique : un échec est journalisé, jamais remonté.
     """
     state = getattr(guild, "_state", None)
     if state is None:
         return
     try:
+        position = end_position(guild, channel, parent)
+        if position is None:
+            return
         await state.http.bulk_channel_update(
             guild.id,
-            [{"id": channel.id, "position": end_position(guild, channel, parent),
+            [{"id": channel.id, "position": position,
               "parent_id": None if parent is None else parent.id, "lock_permissions": False}],
             reason=reason,
         )
