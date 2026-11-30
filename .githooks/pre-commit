@@ -14,7 +14,10 @@ if [ -n "$bad" ]; then
 fi
 
 if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks protect --staged --redact --no-banner || {
+  # Même configuration que la CI (.gitlab/ci/scan.yml → ci/gitleaks.sh)
+  CONF=""
+  [ -f .gitleaks.toml ] && CONF="--config .gitleaks.toml"
+  gitleaks protect --staged --redact --no-banner $CONF || {
     echo "✗ Commit bloqué : gitleaks a détecté un secret potentiel." >&2
     exit 1
   }
