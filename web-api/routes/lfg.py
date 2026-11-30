@@ -8,10 +8,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from asyncpg import UniqueViolationError
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 import database as db
+import push_jobs
 from bot_client import bot_get, cached
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, get_optional_user, has_permission
@@ -127,7 +128,8 @@ async def list_board(request: Request, user: Optional[dict] = Depends(get_option
 
 @router.post("")
 @limiter.limit("10/minute")
-async def create_post(request: Request, body: LfgCreate, user: dict = Depends(get_current_user)):
+async def create_post(request: Request, body: LfgCreate, background: BackgroundTasks,
+                      user: dict = Depends(get_current_user)):
     uid = int(user["sub"])
     if body.starts_at.tzinfo is None:
         raise HTTPException(status_code=422, detail="L'heure de départ doit porter un fuseau horaire")
@@ -155,6 +157,12 @@ async def create_post(request: Request, body: LfgCreate, user: dict = Depends(ge
     except UniqueViolationError:
         raise HTTPException(status_code=409, detail="Vous avez déjà une annonce active pour ce jeu")
     posts = await _load_posts("AND p.id = $1", row["id"])
+    # Push aux abonnés du jeu (choix volontaire de chacun), après la réponse : jamais de ping Discord.
+    background.add_task(push_jobs.notify_lfg, {
+        "id": row["id"], "game_key": body.game_key, "user_id": uid, "slots": body.slots,
+        "starts_at": body.starts_at.isoformat(),
+        "username": posts[0]["username"] if posts else str(uid),
+    })
     return _serialize(posts[0], [], uid) if posts else {"id": row["id"]}
 
 

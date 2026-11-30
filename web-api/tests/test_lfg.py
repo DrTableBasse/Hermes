@@ -200,6 +200,34 @@ def test_creation_ok_parametres_lies_et_expirees_annulees_avant(env, as_user):
     assert insert_call[2][0] == "dbd" and insert_call[2][1] == 100 and "on lance" not in insert_call[1]
 
 
+def test_creation_ok_previent_les_abonnes_en_tache_de_fond(env, as_user, monkeypatch):
+    as_user("100")
+    env["db"].on("from site_games", {"key": "dbd"})
+    env["db"].on("insert into lfg_posts", {"id": 7})
+    env["db"].on("from lfg_posts p", [_post_row()])
+    notified = []
+
+    async def fake_notify(post):
+        notified.append(post)
+    monkeypatch.setattr(lfg.push_jobs, "notify_lfg", fake_notify)
+    assert _create(env).status_code == 200
+    assert len(notified) == 1
+    assert notified[0]["game_key"] == "dbd" and notified[0]["user_id"] == 100 and notified[0]["slots"] == 2
+
+
+def test_creation_refusee_ne_previent_personne(env, as_user, monkeypatch):
+    as_user("100")
+    env["games"] = []
+    env["db"].on("from site_games", {"key": "dbd"})
+    notified = []
+
+    async def fake_notify(post):
+        notified.append(post)
+    monkeypatch.setattr(lfg.push_jobs, "notify_lfg", fake_notify)
+    assert _create(env).status_code == 403
+    assert notified == []
+
+
 # ── Annulation ───────────────────────────────────────────────────────────────
 
 def test_annulation_par_l_auteur(env, as_user):

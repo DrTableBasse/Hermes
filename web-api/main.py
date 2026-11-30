@@ -15,6 +15,7 @@ load_dotenv()
 
 import database as db
 import health_watch
+import push_jobs
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
 from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push
 
@@ -22,9 +23,13 @@ from routes import xp, notifications, endorsements, activity, quests, comments, 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init_pool()
-    watcher = asyncio.create_task(health_watch.watch_loop())
+    # Tâches de fond (surveillance du bot, notifications de la cloche) ; coupées par les tests.
+    tasks = []
+    if os.getenv("HERMES_BACKGROUND_TASKS", "1") != "0":
+        tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop())]
     yield
-    watcher.cancel()
+    for task in tasks:
+        task.cancel()
     await db.close_pool()
 
 

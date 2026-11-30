@@ -172,3 +172,21 @@ def test_les_4xx_ne_comptent_pas():
     for _ in range(5):
         client.get("/inexistant")
     assert state.pending is False
+
+
+# ── Push aux administrateurs ─────────────────────────────────────────────────
+
+def test_l_alerte_part_aussi_en_push_aux_admins_abonnes(monkeypatch):
+    calls = []
+
+    async def fake_webhook(text, **kw):
+        calls.append(("webhook", text))
+        return True
+
+    async def fake_admins(title, body):
+        calls.append(("push", body))
+
+    monkeypatch.setattr(health_watch, "send_webhook", fake_webhook)
+    monkeypatch.setattr(health_watch.push_jobs, "notify_admins", fake_admins)
+    run(health_watch._emit("🔴 le bot ne répond plus"))
+    assert calls == [("webhook", "🔴 le bot ne répond plus"), ("push", "🔴 le bot ne répond plus")]

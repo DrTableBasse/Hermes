@@ -8,6 +8,9 @@ import sys
 
 import pytest
 
+# Les boucles de fond de main.py (surveillance, cloche) ne tournent pas dans les tests.
+os.environ["HERMES_BACKGROUND_TASKS"] = "0"
+
 # Rend les modules de web-api (main, database, ...) importables depuis tests/.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

@@ -12,6 +12,7 @@ from typing import Awaitable, Callable, Optional
 from zoneinfo import ZoneInfo
 
 import database as db
+import push_jobs
 from alerting import DownTracker, RateWindow, Transition
 from bot_client import bot_get
 from discord_webhook import send_webhook
@@ -120,3 +121,4 @@ async def watch_loop(interval: float = 60) -> None:
 
 async def _emit(text: str) -> None:
     await send_webhook(text)
+    await push_jobs.notify_admins("Alerte Hermes", text)
