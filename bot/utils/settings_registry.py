@@ -43,6 +43,8 @@ _DEFS = [
        channel_name="accueil", channel_type="text"),
     _s("bot_start_channel", "Salon du message de démarrage", G_CHANNELS, "channel",
        env="BOT_CHANNEL_START", channel_name="hermes", channel_type="text"),
+    _s("bot_start_message", "Message de démarrage de Hermes (à chaque redémarrage)", G_CHANNELS,
+       "bool", default="false"),
     _s("achievements_channel", "Salon des succès", G_CHANNELS, "channel",
        env="ACHIEVEMENTS_CHANNEL_ID", channel_name="succes", channel_type="text"),
     _s("confession_channel", "Salon des confessions", G_CHANNELS, "channel",

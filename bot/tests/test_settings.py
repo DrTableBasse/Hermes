@@ -76,3 +76,13 @@ def test_amorcage_env_des_listes_de_roles_resout_les_noms():
     from utils.settings_registry import SETTINGS
     guild = N(roles=[N(id=7, name="Staff")])
     assert settings._env_to_value(SETTINGS["authorized_roles"], "Staff,5", guild) == "7,5"
+
+
+def test_get_bool_desactive_par_defaut(monkeypatch):
+    from utils import settings
+    monkeypatch.setattr(settings, "_cache", {})
+    assert settings.get_bool("bot_start_message") is False
+    monkeypatch.setattr(settings, "_cache", {"bot_start_message": "true"})
+    assert settings.get_bool("bot_start_message") is True
+    monkeypatch.setattr(settings, "_cache", {"bot_start_message": "false"})
+    assert settings.get_bool("bot_start_message") is False

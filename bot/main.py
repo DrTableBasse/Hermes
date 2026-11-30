@@ -130,7 +130,11 @@ async def on_ready():
 
     # Startup message
     try:
-        channel = await settings.configured_channel(guild, 'bot_start_channel')
+        # Désactivé par défaut ; réglable depuis le site (Réglages → Salons).
+        channel = (
+            await settings.configured_channel(guild, 'bot_start_channel')
+            if settings.get_bool('bot_start_message') else None
+        )
         if channel:
             bot_avatar = bot.user.avatar.url if bot.user.avatar else bot.user.default_avatar.url
             embed = hermes_embed(

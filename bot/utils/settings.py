@@ -45,6 +45,14 @@ def get(key: str) -> Optional[str]:
     return definition.default if definition and definition.default else None
 
 
+def get_bool(key: str, default: bool = False) -> bool:
+    """Réglage booléen (« true » / « false ») ; ``default`` si absent ou illisible."""
+    value = get(key)
+    if value is None:
+        return default
+    return value.strip().lower() == "true"
+
+
 def get_int(key: str, default: Optional[int] = None) -> Optional[int]:
     value = get(key)
     if value is not None and value.strip().isdigit():
