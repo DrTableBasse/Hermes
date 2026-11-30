@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import database as db
+import health_watch
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
 from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin
 
@@ -20,7 +22,9 @@ from routes import xp, notifications, endorsements, activity, quests, comments, 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init_pool()
+    watcher = asyncio.create_task(health_watch.watch_loop())
     yield
+    watcher.cancel()
     await db.close_pool()
 
 
@@ -38,6 +42,8 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
+# Compte les réponses 5xx pour l'alerte « erreurs qui montent » (health_watch.py).
+app.add_middleware(health_watch.ServerErrorCounter, state=health_watch.errors)
 
 app.add_middleware(
     CORSMiddleware,
