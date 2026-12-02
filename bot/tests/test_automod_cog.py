@@ -232,3 +232,17 @@ def test_spam_burst_sends_a_single_dm(monkeypatch):
         run(cog.on_message(FakeMessage("salut", member)))
     assert len(calls.logged) == 7  # un strike par message au-delà du seuil
     assert len(member.dms) == 1
+
+
+def test_forbidden_delete_is_logged_not_silent(monkeypatch, caplog):
+    cog, calls = make_cog(monkeypatch)
+    msg = FakeMessage("bad", FakeMember())
+
+    async def boom():
+        raise discord.Forbidden(Obj(status=403, reason="x"), "Missing Permissions")
+
+    msg.delete = boom
+    with caplog.at_level("WARNING"):
+        run(cog.on_message(msg))
+    assert len(calls.logged) == 1
+    assert any("suppression impossible" in r.message and "100" in r.message for r in caplog.records)

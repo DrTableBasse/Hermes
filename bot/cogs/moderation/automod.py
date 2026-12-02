@@ -166,8 +166,12 @@ class AutomodCog(commands.Cog):
     async def _delete(message: discord.Message) -> None:
         try:
             await message.delete()
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            pass
+        except discord.NotFound:
+            pass  # déjà supprimé
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            # Sans ce journal, un bot privé de « Gérer les messages » laisse passer les infractions en silence.
+            logger.warning("Automod : suppression impossible dans le salon %s (%s)",
+                           getattr(message.channel, "id", "?"), exc)
 
     async def _handle_violation(self, message: discord.Message, cfg: AutomodConfig,
                                 violation: Violation) -> None:
