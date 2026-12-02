@@ -1,8 +1,16 @@
-"""Historique des tickets : global pour les admins, personnel pour chaque membre."""
-from fastapi import APIRouter, Depends, HTTPException, Query
+"""Tickets : historique (global pour les admins, personnel pour chaque membre), types du panneau,
+ouverture d'un ticket depuis le site (le bot crée le salon) et administration des types."""
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from middleware.auth_middleware import get_current_user, require_permission
+from pydantic import BaseModel, Field, field_validator
+
+import bot_client
 import database as db
+from limiter import limiter
+from middleware.auth_middleware import get_current_user, require_permission
+from routes.automod import _guild_id
 
 # Origine opaque, aucun script, aucune ressource externe : seul le style en ligne du bot passe.
 TRANSCRIPT_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
@@ -96,6 +104,176 @@ async def my_tickets(
 ):
     """Tickets ouverts par le membre connecté, mêmes champs que `GET /tickets`."""
     return await _list(status, page, limit, owner=int(user["sub"]))
+
+
+# ── Types de tickets (panneau Discord et site) ───────────────────────────────
+
+MAX_ENABLED_TYPES = 25  # limite d'une liste déroulante Discord
+
+
+def _fields(raw) -> list[dict]:
+    data = json.loads(raw) if isinstance(raw, (str, bytes)) else (raw or [])
+    return [{"label": f["label"], "required": bool(f.get("required")), "long": bool(f.get("long")),
+             "placeholder": f.get("placeholder")} for f in data]
+
+
+class TicketFieldIn(BaseModel):
+    label: str = Field(min_length=1, max_length=45)
+    required: bool = False
+    long: bool = False
+    placeholder: str | None = Field(default=None, max_length=100)
+
+
+class TicketTypeUpdate(BaseModel):
+    label: str = Field(min_length=1, max_length=45)
+    emoji: str = Field(default="📝", min_length=1, max_length=16)
+    description: str = Field(default="", max_length=100)
+    prefix: str = Field(pattern=r"^[a-z0-9-]{1,20}$")
+    position: int = Field(default=0, ge=0, le=1000)
+    enabled: bool = True
+    fields: list[TicketFieldIn] = Field(min_length=1, max_length=5)
+
+
+class TicketTypeCreate(TicketTypeUpdate):
+    slug: str = Field(pattern=r"^[a-z0-9-]{1,30}$")
+
+
+class OpenTicketIn(BaseModel):
+    type_id: int
+    answers: list[str] = Field(max_length=5)
+
+    @field_validator("answers")
+    @classmethod
+    def _answers_length(cls, value: list[str]) -> list[str]:
+        if any(len(a) > 1000 for a in value):
+            raise ValueError("Réponse trop longue")
+        return value
+
+
+_TYPE_COLUMNS = "id, slug, label, emoji, description, prefix, position, enabled, fields"
+
+
+@router.get("/types")
+async def list_public_types(user: dict = Depends(get_current_user)):
+    """Types actifs et leurs champs : de quoi construire le formulaire d'ouverture d'un ticket."""
+    rows = await db.fetch(
+        f"SELECT {_TYPE_COLUMNS} FROM ticket_types WHERE guild_id = $1 AND enabled = TRUE "
+        "ORDER BY position, id", _guild_id())
+    return {"types": [{"id": r["id"], "slug": r["slug"], "label": r["label"], "emoji": r["emoji"],
+                       "description": r["description"], "fields": _fields(r["fields"])} for r in rows]}
+
+
+_OPEN_ERRORS = {
+    "already": (409, "Tu as déjà un ticket ouvert."),
+    "unavailable": (404, "Ce type de ticket n'est plus disponible."),
+    "not_member": (403, "Rejoins d'abord le serveur Discord pour ouvrir un ticket."),
+    "failed": (502, "Le ticket n'a pas pu être créé, réessaie plus tard."),
+}
+
+
+@router.post("/open")
+@limiter.limit("3/minute")
+async def open_ticket(request: Request, body: OpenTicketIn, user: dict = Depends(get_current_user)):
+    """Ouvre un ticket de panneau : le bot valide, applique la règle d'unicité et crée le salon."""
+    result = await bot_client.bot_post(
+        "/tickets/open",
+        json={"user_id": int(user["sub"]), "type_id": body.type_id, "answers": body.answers},
+        timeout=20,
+    )
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    status = result.get("status")
+    if status == "opened":
+        return {"channel_id": result["channel_id"], "guild_id": result["guild_id"]}
+    if status == "invalid":
+        raise HTTPException(status_code=422, detail=" ".join(result.get("errors") or ["Formulaire invalide."]))
+    code, detail = _OPEN_ERRORS.get(status, (502, "Réponse inattendue du bot."))
+    raise HTTPException(status_code=code, detail=detail)
+
+
+async def _refresh_panel() -> bool:
+    result = await bot_client.bot_post("/tickets/panel/refresh", json={}, timeout=15)
+    return bool(result and result.get("ok"))
+
+
+@router.get("/admin/types")
+async def list_admin_types(user: dict = Depends(get_current_user)):
+    require_permission(user, "tickets.manage")
+    rows = await db.fetch(
+        f"SELECT {_TYPE_COLUMNS} FROM ticket_types WHERE guild_id = $1 ORDER BY position, id", _guild_id())
+    return {"types": [{"id": r["id"], "slug": r["slug"], "label": r["label"], "emoji": r["emoji"],
+                       "description": r["description"], "prefix": r["prefix"], "position": r["position"],
+                       "enabled": r["enabled"], "fields": _fields(r["fields"])} for r in rows]}
+
+
+async def _check_enabled_quota(guild: int, enabled: bool, own_id: int) -> None:
+    if not enabled:
+        return
+    others = await db.fetchval(
+        "SELECT COUNT(*) FROM ticket_types WHERE guild_id = $1 AND enabled = TRUE AND id <> $2", guild, own_id) or 0
+    if int(others) + 1 > MAX_ENABLED_TYPES:
+        raise HTTPException(status_code=422, detail=f"{MAX_ENABLED_TYPES} types actifs au maximum (liste de Discord).")
+
+
+def _fields_json(fields: list[TicketFieldIn]) -> str:
+    return json.dumps([f.model_dump() for f in fields], ensure_ascii=False)
+
+
+@router.post("/admin/types")
+async def create_type(body: TicketTypeCreate, user: dict = Depends(get_current_user)):
+    require_permission(user, "tickets.manage")
+    guild = _guild_id()
+    panel = await db.fetchrow("SELECT id FROM ticket_panels WHERE guild_id = $1 ORDER BY id LIMIT 1", guild)
+    if panel is None:
+        raise HTTPException(status_code=409, detail="Aucun panneau de tickets : applique la migration 033.")
+    if await db.fetchval("SELECT 1 FROM ticket_types WHERE slug = $1", body.slug):
+        raise HTTPException(status_code=409, detail="Ce slug existe déjà.")
+    await _check_enabled_quota(guild, body.enabled, 0)
+    row = await db.fetchrow(
+        "INSERT INTO ticket_types (panel_id, guild_id, slug, prefix, position, enabled, label, emoji, "
+        "description, welcome_message, fields) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '', $10::jsonb) "
+        "RETURNING id",
+        panel["id"], guild, body.slug, body.prefix, body.position, body.enabled, body.label, body.emoji,
+        body.description, _fields_json(body.fields),
+    )
+    return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
+
+
+@router.put("/admin/types/{type_id}")
+async def update_type(type_id: int, body: TicketTypeUpdate, user: dict = Depends(get_current_user)):
+    require_permission(user, "tickets.manage")
+    guild = _guild_id()
+    await _check_enabled_quota(guild, body.enabled, type_id)
+    row = await db.fetchrow(
+        "UPDATE ticket_types SET prefix = $3, position = $4, enabled = $5, label = $6, emoji = $7, "
+        "description = $8, fields = $9::jsonb WHERE id = $1 AND guild_id = $2 RETURNING id",
+        type_id, guild, body.prefix, body.position, body.enabled, body.label, body.emoji,
+        body.description, _fields_json(body.fields),
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Type introuvable")
+    return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
+
+
+@router.delete("/admin/types/{type_id}")
+async def delete_type(type_id: int, user: dict = Depends(get_current_user)):
+    require_permission(user, "tickets.manage")
+    if await db.fetchval("SELECT 1 FROM tickets WHERE type_id = $1 LIMIT 1", type_id):
+        raise HTTPException(status_code=409, detail="Des tickets utilisent ce type : désactive-le plutôt.")
+    row = await db.fetchrow("DELETE FROM ticket_types WHERE id = $1 AND guild_id = $2 RETURNING id",
+                            type_id, _guild_id())
+    if row is None:
+        raise HTTPException(status_code=404, detail="Type introuvable")
+    return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
+
+
+@router.post("/admin/panel/refresh")
+async def refresh_panel(user: dict = Depends(get_current_user)):
+    require_permission(user, "tickets.manage")
+    result = await bot_client.bot_post("/tickets/panel/refresh", json={}, timeout=15)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    return {"panel_refreshed": bool(result.get("ok"))}
 
 
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)
