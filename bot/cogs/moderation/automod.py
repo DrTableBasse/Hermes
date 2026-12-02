@@ -1,0 +1,155 @@
+"""Automod : supprime les infractions évidentes, journalise, prévient le membre.
+
+Au seuil de strikes, ``_escalate`` met le membre en retrait et ouvre un ticket (voir
+``utils/automod_actions.py``). Le rôle de mute peut être contourné par l'autorisation d'un autre
+rôle ; ``on_message`` supprime donc aussi les messages d'un membre muté hors de son ticket.
+"""
+import logging
+from typing import Optional
+
+import discord
+from discord.ext import commands, tasks
+
+from utils import automod_store, settings
+from utils.automod_rules import (
+    AutomodConfig, RaidTracker, SpamTracker, Violation, check_message,
+)
+from utils.embed_style import Colors, hermes_embed
+
+logger = logging.getLogger(__name__)
+
+_RULE_LABELS = {
+    "mot": "mot interdit",
+    "mentions": "trop de mentions",
+    "invitation": "invitation vers un autre serveur",
+    "spam": "messages envoyés en rafale",
+}
+
+
+class AutomodCog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self._configs: dict[int, AutomodConfig] = {}
+        self._spam = SpamTracker()
+        self._raid = RaidTracker()
+
+    async def cog_load(self):
+        self._reload_all.start()
+
+    async def cog_unload(self):
+        self._reload_all.cancel()
+
+    # ── Config ────────────────────────────────────────────────────────────────
+
+    async def get_config(self, guild_id: int) -> AutomodConfig:
+        cfg = self._configs.get(guild_id)
+        if cfg is None:
+            cfg = await self.reload_config(guild_id)
+        return cfg
+
+    async def reload_config(self, guild_id: int) -> AutomodConfig:
+        cfg = await automod_store.load_config(guild_id)
+        self._configs[guild_id] = cfg
+        return cfg
+
+    @tasks.loop(minutes=5)
+    async def _reload_all(self):
+        for guild in self.bot.guilds:
+            try:
+                await self.reload_config(guild.id)
+            except Exception:
+                logger.exception("Rechargement de la config automod impossible (guild %s)", guild.id)
+
+    @_reload_all.before_loop
+    async def _before_reload(self):
+        await self.bot.wait_until_ready()
+
+    # ── Détection ─────────────────────────────────────────────────────────────
+
+    def _is_exempt(self, member: discord.Member, channel, cfg: AutomodConfig) -> bool:
+        if member.guild_permissions.administrator:
+            return True
+        if getattr(channel, "id", None) in cfg.exempt_channel_ids:
+            return True
+        exempt_roles = set(cfg.exempt_role_ids)
+        exempt_roles.update(r.id for r in settings.get_roles(member.guild, "staff_roles"))
+        return any(r.id in exempt_roles for r in member.roles)
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.guild is None or message.author.bot:
+            return
+        cfg = await self.get_config(message.guild.id)
+        if not cfg.enabled:
+            return
+        member = message.author
+
+        # Filet de sécurité : un membre muté ne parle que dans son ticket.
+        if cfg.mute_role_id and any(r.id == cfg.mute_role_id for r in member.roles):
+            case = await automod_store.get_open_case(message.guild.id, member.id)
+            if case is None or case["ticket_channel_id"] != message.channel.id:
+                await self._delete(message)
+                return
+
+        if self._is_exempt(member, message.channel, cfg):
+            return
+
+        mentions = len(message.mentions) + len(message.role_mentions)
+        violation = check_message(cfg, message.content or "", mentions)
+        spam = self._spam.hit(member.id, cfg)
+        if violation is None and spam:
+            violation = Violation("spam", f"{cfg.spam_threshold} messages en {cfg.spam_window_seconds} s")
+        if violation is not None:
+            await self._handle_violation(message, cfg, violation)
+
+    @staticmethod
+    async def _delete(message: discord.Message) -> None:
+        try:
+            await message.delete()
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            pass
+
+    async def _handle_violation(self, message: discord.Message, cfg: AutomodConfig,
+                                violation: Violation) -> None:
+        guild, member = message.guild, message.author
+        await self._delete(message)
+        await automod_store.log_infraction(
+            guild.id, member.id, violation.rule, violation.detail, message.channel.id,
+        )
+        strikes = await automod_store.count_strikes(guild.id, member.id, cfg.strike_window_days)
+
+        label = _RULE_LABELS.get(violation.rule, violation.rule)
+        try:
+            await member.send(embed=hermes_embed(
+                title="Message supprimé",
+                description=(f"Ton message a été supprimé : {label}.\n"
+                             f"**Infraction {strikes}/{cfg.strike_threshold}** sur {cfg.strike_window_days} jours."),
+                color=Colors.ORANGE,
+            ))
+        except (discord.Forbidden, discord.HTTPException):
+            pass  # DM fermés : la suppression et l'escalade se font quand même
+
+        await self._log(guild, cfg, member, violation, strikes)
+        if strikes >= cfg.strike_threshold:
+            await self._escalate(member, cfg)
+
+    async def _log(self, guild, cfg: AutomodConfig, member, violation: Violation, strikes: int) -> None:
+        channel = guild.get_channel(cfg.log_channel_id) if cfg.log_channel_id else None
+        if channel is None:
+            return
+        try:
+            await channel.send(embed=hermes_embed(
+                title="Automod",
+                description=(f"{member.mention} — {_RULE_LABELS.get(violation.rule, violation.rule)}\n"
+                             f"{violation.detail}\nInfraction {strikes}/{cfg.strike_threshold}"),
+                color=Colors.ORANGE,
+            ))
+        except (discord.Forbidden, discord.HTTPException):
+            logger.warning("Journal automod : envoi impossible dans %s", cfg.log_channel_id)
+
+    async def _escalate(self, member: discord.Member, cfg: AutomodConfig) -> None:
+        """Rempli par la tâche d'escalade (mute + ticket)."""
+
+
+async def setup(bot):
+    await bot.add_cog(AutomodCog(bot))
