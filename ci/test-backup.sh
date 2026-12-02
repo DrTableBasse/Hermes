@@ -106,4 +106,40 @@ verify_media_archive "$o/media-big.tar.gz" || fail "archive saine : succès atte
 head -c 50000 "$o/media-big.tar.gz" > "$o/media-cut.tar.gz"
 if verify_media_archive "$o/media-cut.tar.gz" 2>/dev/null; then fail "archive tronquée : échec attendu"; fi
 
+
+# --- Copie externe et restauration ----------------------------------------------------------
+. "$LIB/offsite.sh"
+BACKUP_DIR="$T/bk"; export BACKUP_DIR
+unset RCLONE_REMOTE
+offsite_sync >/dev/null || fail "RCLONE_REMOTE absent : code 0 attendu (copie externe désactivée)"
+
+if command -v rclone >/dev/null 2>&1; then
+  mkdir -p "$BACKUP_DIR/daily"
+  for n in 01 02 03; do : > "$BACKUP_DIR/daily/db-202612$n-0330.sql.gz"; done
+  : > "$BACKUP_DIR/.last_success"
+  RCLONE_REMOTE="$T/remote"; export RCLONE_REMOTE
+  offsite_sync >/dev/null 2>&1 || fail "offsite_sync doit réussir"
+  [ "$(count "$T/remote/daily" '^db-')" = 3 ] || fail "la remote doit contenir les 3 dumps"
+  [ -e "$T/remote/.last_success" ] && fail ".last_success ne doit pas partir sur la remote"
+  rotate_keep "$BACKUP_DIR/daily" db- 2
+  offsite_sync >/dev/null 2>&1 || fail "second offsite_sync doit réussir"
+  [ "$(count "$T/remote/daily" '^db-')" = 2 ] || fail "la remote doit suivre la rotation locale"
+  rm -f "$BACKUP_DIR"/daily/db-*
+  if offsite_sync >/dev/null 2>&1; then fail "aucun dump local : offsite_sync doit refuser"; fi
+  [ "$(count "$T/remote/daily" '^db-')" = 2 ] || fail "la remote doit rester intacte quand le local est vide"
+  unset RCLONE_REMOTE
+else
+  echo "rclone absent : tests d'offsite sautés"
+fi
+
+sh backup/restore.sh db "$o/good.sql.gz" restore_test >/dev/null 2>&1 || fail "restore.sh db doit réussir"
+[ "$(psql -tAq -d restore_test -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")" = 2 ] || fail "2 tables attendues après restauration"
+[ "$(psql -tAq -d restore_test -c 'SELECT count(*) FROM a')" = 3 ] || fail "a doit avoir 3 lignes"
+if sh backup/restore.sh db "$o/good.sql.gz" restore_test >/dev/null 2>&1; then fail "base cible existante : refus attendu"; fi
+psql -q -d postgres -c 'DROP DATABASE restore_test'
+
+sh backup/restore.sh media "$o/media-2.tar.gz" "$T/restored_media" >/dev/null 2>&1 || fail "restore.sh media doit réussir"
+[ -e "$T/restored_media/x.png" ] || fail "x.png doit être restauré"
+if sh backup/restore.sh media "$o/media-2.tar.gz" "$T/restored_media" >/dev/null 2>&1; then fail "dossier non vide : refus attendu"; fi
+
 echo "OK"
