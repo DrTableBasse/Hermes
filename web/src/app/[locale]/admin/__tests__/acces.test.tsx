@@ -205,7 +205,7 @@ describe("navigation filtrée par droit", () => {
     server.getSessionUser.mockResolvedValue(me(["moderation.view", "tickets.manage", "articles.write"]))
     render(await AdminLayout({ children: <p>contenu</p> }))
     const links = within(screen.getByRole("navigation", { name: "Administration" })).getAllByRole("link")
-    expect(links.map(a => a.textContent)).toEqual(["Modération", "Tickets"])
+    expect(links.map(a => a.textContent)).toEqual(["Modération", "Automod", "Tickets"])
     expect(screen.getByRole("link", { name: "Modération" }).getAttribute("aria-current")).toBe("page")
   })
 

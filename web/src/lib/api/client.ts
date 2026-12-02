@@ -3,6 +3,9 @@
  * vers web-api (réseau Docker interne) en transmettant le cookie de session.
  */
 import type {
+  AutomodCase,
+  AutomodConfigUpdate,
+  AutomodGap,
   AccessUpdateResult,
   CommandPermissionsUpdateResult,
   DiscordPermissionsUpdateResult,
@@ -180,6 +183,13 @@ export const api = {
     stats: () => request<AdminStats>("/admin/stats"),
     commands: () => request<{ commands: Record<string, boolean> }>("/admin/commands"),
     toggleCommand: (data: CommandToggle) => request<unknown>("/admin/commands/toggle", send("POST", data)),
+    putAutomodConfig: (data: AutomodConfigUpdate) =>
+      request<{ ok: boolean; reloaded: boolean }>("/automod/config", send("PUT", data)),
+    automodCases: () => request<{ cases: AutomodCase[] }>("/automod/cases"),
+    liftAutomodCase: (id: number) => request<{ ok: boolean }>(`/automod/cases/${seg(id)}/lift`, send("POST")),
+    kickAutomodCase: (id: number) => request<{ ok: boolean }>(`/automod/cases/${seg(id)}/kick`, send("POST")),
+    automodAudit: () => request<{ gaps: AutomodGap[] }>("/automod/audit"),
+    fixAutomodAudit: () => request<{ fixed: string[] }>("/automod/audit/fix", send("POST")),
     kick: (data: ModerationAction) => request<unknown>("/admin/kick", send("POST", data)),
     ban: (data: ModerationAction) => request<unknown>("/admin/ban", send("POST", data)),
     timeout: (data: ModerationAction) => request<unknown>("/admin/timeout", send("POST", data)),

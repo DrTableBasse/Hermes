@@ -2,6 +2,9 @@ import "server-only"
 
 import type {
   AccessOverview,
+  AutomodCase,
+  AutomodConfig,
+  AutomodLogList,
   CommandPermissionsOverview,
   DiscordPermissionsOverview,
   AchievementCatalog,
@@ -227,6 +230,15 @@ export const getMyTickets = (token: string, status: TicketStatus | "all" = "all"
 /** Historique global des tickets (`/tickets`, administrateurs) ; `null` : accès refusé ou API muette. */
 export const getTickets = (token: string, status: TicketStatus | "all" = "all", page = 1, limit = 20) =>
   apiGetOrNull<TicketList>(`/tickets${query({ status, page, limit })}`, { token })
+
+/** Réglages de l'automod (`/automod/config`, droit `moderation.view`) ; `null` : accès refusé ou API muette. */
+export const getAutomodConfig = (token: string) => apiGetOrNull<AutomodConfig>("/automod/config", { token })
+
+export const getAutomodCases = (token: string) =>
+  apiGetOrNull<{ cases: AutomodCase[] }>("/automod/cases", { token })
+
+export const getAutomodLogs = (token: string, page = 1, limit = 25) =>
+  apiGetOrNull<AutomodLogList>(`/automod/logs${query({ page, limit })}`, { token })
 
 export async function getUserAchievementsAll(userId: string): Promise<AchievementWithStatus[]> {
   return (await apiGet<{ achievements: AchievementWithStatus[] }>(`/users/${seg(userId)}/achievements`))

@@ -18,7 +18,7 @@ const api = vi.hoisted(() => {
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
     "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getStaff", "getGames", "getAdminAccess",
     "getAdminRoles", "getRoleRules", "getAchievementCatalog", "getAdminChannels", "getDiscordPermissions",
-    "getCommandPermissions",
+    "getCommandPermissions", "getAutomodConfig", "getAutomodCases", "getAutomodLogs",
   ]
   return Object.fromEntries(names.map(n => [n, vi.fn()]))
 })
@@ -36,6 +36,7 @@ import ContentPage from "@/app/[locale]/admin/contenus/page"
 import StaffPage from "@/app/[locale]/admin/etat-major/page"
 import GalleryPage from "@/app/[locale]/admin/galerie/page"
 import GamesPage from "@/app/[locale]/admin/jeux/page"
+import AutomodPage from "@/app/[locale]/admin/automod/page"
 import ModerationPage from "@/app/[locale]/admin/moderation/page"
 import QuestsPage from "@/app/[locale]/admin/quetes/page"
 import RulesPage from "@/app/[locale]/admin/regles/page"
@@ -48,6 +49,7 @@ const PAGES: Array<[string, () => Promise<ReactElement>]> = [
   ["vue d’ensemble", () => AdminHome()],
   ["réglages", () => SettingsPage()],
   ["modération", () => ModerationPage()],
+  ["automod", () => AutomodPage()],
   ["commandes", () => CommandsPage()],
   ["quêtes", () => QuestsPage()],
   ["tickets", () => TicketsPage({ searchParams: Promise.resolve({}) })],
@@ -68,6 +70,7 @@ const PAGE_RIGHTS: Array<[string, string, string]> = [
   ["vue d’ensemble", "/admin", "admin.view"],
   ["réglages", "/admin/reglages", "settings.manage"],
   ["modération", "/admin/moderation", "moderation.view"],
+  ["automod", "/admin/automod", "moderation.view"],
   ["commandes", "/admin/commandes", "settings.manage"],
   ["quêtes", "/admin/quetes", "quests.manage"],
   ["tickets", "/admin/tickets", "tickets.manage"],
@@ -143,7 +146,7 @@ describe("accès à /admin", () => {
     render(await AdminLayout({ children: <p>contenu</p> }))
     expect(screen.getByText("contenu")).toBeTruthy()
     const nav = screen.getByRole("navigation", { name: "Administration" })
-    expect(nav.querySelectorAll("a")).toHaveLength(16)
+    expect(nav.querySelectorAll("a")).toHaveLength(17)
     expect(screen.getByRole("link", { name: "Jeux" }).getAttribute("aria-current")).toBe("page")
     expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBeNull()
   })

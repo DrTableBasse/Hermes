@@ -1228,3 +1228,67 @@ export interface TemplateApplyResult {
   /** Salons modifiés sur Discord dont la mémorisation a échoué (resynchronisation Staff impossible). */
   memo_failed: Snowflake[]
 }
+
+// ── Automod ──────────────────────────────────────────────────────────────────
+
+export interface AutomodConfig {
+  enabled: boolean
+  words_enabled: boolean
+  spam_enabled: boolean
+  mentions_enabled: boolean
+  invites_enabled: boolean
+  raid_enabled: boolean
+  blocked_words: string[]
+  max_mentions: number
+  spam_threshold: number
+  spam_window_seconds: number
+  strike_threshold: number
+  strike_window_days: number
+  mute_role_id: Snowflake | null
+  invite_whitelist: string[]
+  exempt_channel_ids: Snowflake[]
+  exempt_role_ids: Snowflake[]
+  log_channel_id: Snowflake | null
+  raid_threshold: number
+  raid_window_seconds: number
+  raid_account_age_days: number
+  reminder_hours: number
+}
+
+export type AutomodConfigUpdate = Partial<AutomodConfig>
+
+export interface AutomodCase {
+  id: number
+  user_id: Snowflake
+  username: string
+  ticket_channel_id: Snowflake | null
+  status: "open" | "lifted" | "kicked" | "closed"
+  opened_at: string | null
+  decided_at: string | null
+  decided_by: string | null
+  decision: string | null
+}
+
+export interface AutomodLog {
+  id: number
+  user_id: Snowflake
+  username: string
+  action: string
+  reason: string | null
+  channel_id: Snowflake | null
+  created_at: string | null
+}
+
+export interface AutomodLogList {
+  logs: AutomodLog[]
+  total: number
+  page: number
+  limit: number
+}
+
+export interface AutomodGap {
+  channel_id: Snowflake
+  name: string
+  missing: string[]
+  overridden_by: Snowflake[]
+}

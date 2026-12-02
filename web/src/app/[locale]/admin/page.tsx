@@ -12,6 +12,7 @@ import { formatNumber } from "@/lib/format"
 const SECTION_HINTS: Record<string, string> = {
   "/admin/reglages": "Salons, rôles, lien d’invitation : tout ce que Hermes lit au démarrage.",
   "/admin/moderation": "Avertir, exclure, bannir ; sanctions et journal des actions.",
+  "/admin/automod": "Détections automatiques, seuils, mots bloqués, cas à trancher.",
   "/admin/commandes": "Activer ou couper une commande slash.",
   "/admin/quetes": "Bibliothèque de quêtes et quêtes de la semaine.",
   "/admin/tickets": "Historique de tous les tickets et transcriptions.",

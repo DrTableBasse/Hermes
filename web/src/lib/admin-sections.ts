@@ -9,6 +9,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin", label: "Vue d’ensemble", permission: "admin.view" },
   { href: "/admin/reglages", label: "Réglages", permission: "settings.manage" },
   { href: "/admin/moderation", label: "Modération", permission: "moderation.view" },
+  { href: "/admin/automod", label: "Automod", permission: "moderation.view" },
   { href: "/admin/commandes", label: "Commandes", permission: "settings.manage" },
   { href: "/admin/quetes", label: "Quêtes", permission: "quests.manage" },
   { href: "/admin/tickets", label: "Tickets", permission: "tickets.manage" },
