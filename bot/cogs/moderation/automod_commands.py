@@ -33,9 +33,11 @@ _MAX_GAPS_SHOWN = 20
 
 
 class ConfirmFixView(discord.ui.View):
-    def __init__(self, guild: discord.Guild, role: discord.Role, gaps, author_id: int):
+    def __init__(self, guild: discord.Guild, role: discord.Role, gaps, author_id: int,
+                 excluded_category_ids=()):
         super().__init__(timeout=60)
         self.guild, self.role, self.gaps, self.author_id = guild, role, gaps, author_id
+        self.excluded = excluded_category_ids
 
     @discord.ui.button(label="Corriger les salons", style=discord.ButtonStyle.danger)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -43,7 +45,7 @@ class ConfirmFixView(discord.ui.View):
             return await interaction.response.send_message("Réservé à l'auteur de la commande.", ephemeral=True)
         await interaction.response.defer(ephemeral=True)
         fixed = await automod_audit.apply_mute_overwrites(self.guild, self.role, self.gaps)
-        remaining = await automod_audit.run_audit(self.guild, self.role.id)
+        remaining = await automod_audit.run_audit(self.guild, self.role.id, self.excluded)
         self.stop()
         await interaction.followup.send(
             f"{len(fixed)} salon(s) corrigé(s). Restant à signaler : {len(remaining)}.", ephemeral=True,
@@ -206,7 +208,7 @@ class AutomodCommands(commands.Cog):
         role = interaction.guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
         if role is None:
             return await interaction.followup.send("❌ Rôle de mute introuvable.", ephemeral=True)
-        gaps = await automod_audit.run_audit(interaction.guild, role.id)
+        gaps = await automod_audit.run_audit(interaction.guild, role.id, cfg.audit_excluded_category_ids)
         lines = [f"<#{g.channel_id}> — manque : {', '.join(g.missing) or '—'}"
                  + (f" — autorisé par {len(g.overridden_by)} rôle(s)" if g.overridden_by else "")
                  for g in gaps[:_MAX_GAPS_SHOWN]]
@@ -218,7 +220,7 @@ class AutomodCommands(commands.Cog):
         )
         view = None
         if corriger and any(g.missing for g in gaps):
-            view = ConfirmFixView(interaction.guild, role, gaps, interaction.user.id)
+            view = ConfirmFixView(interaction.guild, role, gaps, interaction.user.id, cfg.audit_excluded_category_ids)
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
     @automod.command(name="cas-liste", description="Cas automod ouverts")

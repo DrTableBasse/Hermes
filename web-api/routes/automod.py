@@ -25,10 +25,10 @@ DEFAULTS = {
     "spam_threshold": 6, "spam_window_seconds": 2, "strike_threshold": 5, "strike_window_days": 7,
     "mute_role_id": 777129457227923456, "invite_whitelist": [], "exempt_channel_ids": [],
     "exempt_role_ids": [], "log_channel_id": None, "raid_threshold": 8, "raid_window_seconds": 60,
-    "raid_account_age_days": 7, "reminder_hours": 24,
+    "raid_account_age_days": 7, "reminder_hours": 24, "audit_excluded_category_ids": [],
 }
 _ID_FIELDS = {"mute_role_id", "log_channel_id"}
-_ID_LIST_FIELDS = {"exempt_channel_ids", "exempt_role_ids"}
+_ID_LIST_FIELDS = {"exempt_channel_ids", "exempt_role_ids", "audit_excluded_category_ids"}
 
 
 class ConfigUpdate(BaseModel):
@@ -54,6 +54,7 @@ class ConfigUpdate(BaseModel):
     raid_window_seconds: Optional[int] = Field(None, ge=10, le=3600)
     raid_account_age_days: Optional[int] = Field(None, ge=1, le=90)
     reminder_hours: Optional[int] = Field(None, ge=1, le=168)
+    audit_excluded_category_ids: Optional[list[DiscordId]] = Field(None, max_length=100)
 
 
 def _guild_id() -> int:

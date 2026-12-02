@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Collection, Sequence
+from typing import Collection, Optional, Sequence
 
 import discord
 
@@ -30,6 +30,7 @@ class ChannelInfo:
     name: str
     # role_id -> (autorisations, refus) de la surcharge du rôle sur ce salon
     role_overwrites: dict[int, tuple[discord.Permissions, discord.Permissions]]
+    category_id: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -41,10 +42,11 @@ class AuditGap:
 
 
 def audit_mute_role(channels: Sequence[ChannelInfo], role_id: int,
-                    ticket_channel_ids: Collection[int] = ()) -> list[AuditGap]:
+                    ticket_channel_ids: Collection[int] = (),
+                    excluded_category_ids: Collection[int] = ()) -> list[AuditGap]:
     gaps: list[AuditGap] = []
     for ch in channels:
-        if ch.id in ticket_channel_ids:
+        if ch.id in ticket_channel_ids or (ch.category_id is not None and ch.category_id in excluded_category_ids):
             continue
         _, denied = ch.role_overwrites.get(role_id, (discord.Permissions.none(), discord.Permissions.none()))
         missing = tuple(p for p in REQUIRED_DENIES if not getattr(denied, p))
@@ -67,7 +69,7 @@ def channel_infos(guild: discord.Guild) -> list[ChannelInfo]:
             for target, overwrite in ch.overwrites.items()
             if isinstance(target, discord.Role)
         }
-        infos.append(ChannelInfo(ch.id, ch.name, overwrites))
+        infos.append(ChannelInfo(ch.id, ch.name, overwrites, getattr(ch, "category_id", None)))
     return infos
 
 
@@ -80,8 +82,10 @@ async def ticket_channel_ids(guild: discord.Guild) -> set[int]:
     return {ch.id for ch in guild.channels if getattr(ch, "category_id", None) == category_id}
 
 
-async def run_audit(guild: discord.Guild, role_id: int) -> list[AuditGap]:
-    return audit_mute_role(channel_infos(guild), role_id, await ticket_channel_ids(guild))
+async def run_audit(guild: discord.Guild, role_id: int,
+                    excluded_category_ids: Collection[int] = ()) -> list[AuditGap]:
+    return audit_mute_role(channel_infos(guild), role_id, await ticket_channel_ids(guild),
+                           excluded_category_ids)
 
 
 async def apply_mute_overwrites(guild: discord.Guild, role: discord.Role,

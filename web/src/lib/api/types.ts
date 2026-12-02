@@ -1253,6 +1253,7 @@ export interface AutomodConfig {
   raid_window_seconds: number
   raid_account_age_days: number
   reminder_hours: number
+  audit_excluded_category_ids: Snowflake[]
 }
 
 export type AutomodConfigUpdate = Partial<AutomodConfig>

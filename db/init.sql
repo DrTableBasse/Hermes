@@ -311,7 +311,8 @@ CREATE TABLE IF NOT EXISTS automod_config (
     raid_threshold        INTEGER DEFAULT 8,
     raid_window_seconds   INTEGER DEFAULT 60,
     raid_account_age_days INTEGER DEFAULT 7,
-    reminder_hours        INTEGER DEFAULT 24
+    reminder_hours        INTEGER DEFAULT 24,
+    audit_excluded_category_ids BIGINT[] DEFAULT '{}'
 );
 
 CREATE TABLE IF NOT EXISTS automod_cases (

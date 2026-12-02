@@ -10,7 +10,8 @@ from typing import Any, Callable, Mapping, Optional
 
 DEFAULT_MUTE_ROLE_ID = 777129457227923456
 
-_TUPLE_FIELDS = ("blocked_words", "invite_whitelist", "exempt_channel_ids", "exempt_role_ids")
+_TUPLE_FIELDS = ("blocked_words", "invite_whitelist", "exempt_channel_ids", "exempt_role_ids",
+                 "audit_excluded_category_ids")
 _INVITE_RE = re.compile(r"(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9-]+)", re.IGNORECASE)
 
 
@@ -37,6 +38,7 @@ class AutomodConfig:
     raid_window_seconds: int = 60
     raid_account_age_days: int = 7
     reminder_hours: int = 24
+    audit_excluded_category_ids: tuple[int, ...] = ()
 
     @classmethod
     def default(cls) -> "AutomodConfig":

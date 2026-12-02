@@ -111,3 +111,9 @@ def test_raid_old_accounts_ignored():
     r = RaidTracker(Clock())
     c = cfg()
     assert not any(r.record(400.0, c) for _ in range(20))
+
+
+def test_audit_excluded_categories_default_empty_and_read_from_row():
+    assert AutomodConfig.default().audit_excluded_category_ids == ()
+    c = AutomodConfig.from_row({"audit_excluded_category_ids": [900, 800]})
+    assert c.audit_excluded_category_ids == (900, 800)

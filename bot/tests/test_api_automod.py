@@ -1,4 +1,5 @@
 """API interne : routes automod (rechargement, audit, cas)."""
+import dataclasses
 import os
 import sys
 import types
@@ -41,7 +42,7 @@ def env(monkeypatch):
     bot = SimpleNamespace(get_cog=lambda n: SimpleNamespace(reload_config=reload_config) if n == "AutomodCog" else None)
 
     async def load_config(gid):
-        return AutomodConfig.default()
+        return dataclasses.replace(AutomodConfig.default(), audit_excluded_category_ids=(989815462755962890, 777116825250168852))
 
     async def get_case(i):
         return {"id": i, "status": "open"} if i == 4 else None
@@ -54,7 +55,8 @@ def env(monkeypatch):
         state.kicked.append((i, who))
         return True
 
-    async def run_audit(g, role_id):
+    async def run_audit(g, role_id, excluded=()):
+        state.audit_excluded = tuple(excluded)
         return [AuditGap(12, "annonces", ("speak",), (20,))]
 
     async def apply(g, r, gaps):
@@ -112,3 +114,11 @@ def test_kick_passes_actor_name(env):
 def test_unknown_case_is_404(env):
     assert env.http.post("/automod/cases/99/lift", json={"actor_name": "Alice"}).status_code == 404
     assert env.lifted == []
+
+
+def test_audit_and_fix_skip_the_configured_excluded_categories(env):
+    env.http.get("/automod/audit")
+    assert env.audit_excluded == (989815462755962890, 777116825250168852)
+    env.audit_excluded = None
+    env.http.post("/automod/audit/fix", json={"actor_name": "Alice"})
+    assert env.audit_excluded == (989815462755962890, 777116825250168852)

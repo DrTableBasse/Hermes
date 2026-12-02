@@ -37,7 +37,7 @@ const config: AutomodConfig = {
   raid_enabled: true, blocked_words: ["merde"], max_mentions: 10, spam_threshold: 6, spam_window_seconds: 2,
   strike_threshold: 5, strike_window_days: 7, mute_role_id: "777129457227923456", invite_whitelist: [],
   exempt_channel_ids: [], exempt_role_ids: ["50"], log_channel_id: null, raid_threshold: 8,
-  raid_window_seconds: 60, raid_account_age_days: 7, reminder_hours: 24,
+  raid_window_seconds: 60, raid_account_age_days: 7, reminder_hours: 24, audit_excluded_category_ids: [],
 }
 const openCase: AutomodCase = {
   id: 4, user_id: "7", username: "Jean", ticket_channel_id: "555", status: "open",

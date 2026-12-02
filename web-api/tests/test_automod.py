@@ -155,3 +155,16 @@ def test_audit_fix_requires_settings_permission(env, as_user):
     assert env["client"].post("/automod/audit/fix").status_code == 403
     as_user()
     assert env["client"].post("/automod/audit/fix").json() == {"fixed": ["12"]}
+
+
+def test_put_config_accepts_audit_excluded_categories(env, as_user):
+    as_user()
+    r = env["client"].put("/automod/config", json={"audit_excluded_category_ids": ["989815462755962890"]})
+    assert r.status_code == 200
+    sql, args = [(c[1], c[2]) for c in env["db"].calls if c[0] == "execute"][0]
+    assert "audit_excluded_category_ids" in sql and [989815462755962890] in args
+
+
+def test_config_defaults_include_empty_audit_exclusions(env, as_user):
+    as_user()
+    assert env["client"].get("/automod/config").json()["audit_excluded_category_ids"] == []

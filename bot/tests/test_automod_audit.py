@@ -86,3 +86,15 @@ def test_apply_skips_forbidden_channel():
     ch = Locked(1)
     guild = type("G", (), {"get_channel": lambda self, i: ch})()
     assert run(apply_mute_overwrites(guild, object(), [AuditGap(1, "x", ("speak",), ())])) == []
+
+
+def test_channels_in_excluded_categories_are_never_reported():
+    channels = [ChannelInfo(1, "invisible-a", {}, category_id=900), ChannelInfo(2, "admin-b", {}, category_id=800),
+                ChannelInfo(3, "general", {}, category_id=700), ChannelInfo(4, "sans-categorie", {})]
+    gaps = audit_mute_role(channels, MUTE, excluded_category_ids={900, 800})
+    assert [g.channel_id for g in gaps] == [3, 4]
+
+
+def test_excluded_category_channels_are_not_touched_by_a_fix_built_from_the_audit():
+    channels = [ChannelInfo(1, "invisible-a", {}, category_id=900)]
+    assert audit_mute_role(channels, MUTE, excluded_category_ids={900}) == []

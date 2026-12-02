@@ -1207,7 +1207,7 @@ async def _mute_role_and_gaps(guild: discord.Guild):
     role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
     if role is None:
         raise HTTPException(status_code=404, detail="Rôle de mute introuvable")
-    return role, await automod_audit.run_audit(guild, role.id)
+    return role, await automod_audit.run_audit(guild, role.id, cfg.audit_excluded_category_ids)
 
 
 @app.post("/automod/reload", dependencies=[Depends(_require_token)])
