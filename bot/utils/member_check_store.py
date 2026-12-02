@@ -19,10 +19,6 @@ async def get_check(check_id: int):
     return await db_manager.fetchrow("SELECT * FROM member_checks WHERE id = $1", check_id)
 
 
-async def get_check(check_id: int):
-    return await db_manager.fetchrow("SELECT * FROM member_checks WHERE id = $1", check_id)
-
-
 async def get_by_message(message_id: int):
     return await db_manager.fetchrow("SELECT * FROM member_checks WHERE message_id = $1", message_id)
 
@@ -35,13 +31,23 @@ async def was_approved(guild_id: int, user_id: int) -> bool:
     return value is not None
 
 
-async def decide(check_id: int, status: str, decided_by: str) -> None:
+async def decide(check_id: int, status: str, decided_by: str) -> bool:
+    """Tranche une vérification encore en attente ; faux si quelqu'un l'a déjà tranchée."""
     if status not in _DECISIONS:
         raise ValueError(f"Décision inconnue : {status}")
-    await db_manager.execute(
+    won = await db_manager.fetchval(
         "UPDATE member_checks SET status = $2, decided_by = $3, decided_at = NOW() "
-        "WHERE id = $1 AND status = 'pending'",
+        "WHERE id = $1 AND status = 'pending' RETURNING id",
         check_id, status, decided_by,
+    )
+    return won is not None
+
+
+async def reopen(check_id: int) -> None:
+    """Remet en attente une décision dont l'exécution a échoué (exclusion refusée)."""
+    await db_manager.execute(
+        "UPDATE member_checks SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = $1",
+        check_id,
     )
 
 

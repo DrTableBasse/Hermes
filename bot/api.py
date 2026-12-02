@@ -1300,7 +1300,7 @@ async def moderation_check_decide(check_id: int, action: str, req: ActorRequest)
     if check["status"] != "pending":
         return {"ok": False, "outcome": check["status"]}
     outcome = await member_check_actions.decide_check(_get_guild(), check, kick=action == "kick", by=req.actor_name)
-    return {"ok": outcome != "failed", "outcome": outcome}
+    return {"ok": outcome not in ("failed", "already"), "outcome": outcome}
 
 
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])

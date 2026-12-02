@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from utils.database import db_manager
 from utils.embed_style import Colors, hermes_embed
 
 _RULE_LABELS = {"mot": "mots bloqués", "spam": "spam", "mentions": "mentions", "invitation": "invitations"}
 _FIELD_LIMIT = 1024
+_PARIS = ZoneInfo("Europe/Paris")
 _STATUS_LABELS = {
     "open": "ouverts", "lifted": "mute levé", "kicked": "exclus", "closed": "clos",
     "accepted": "acceptées", "rejected": "refusées", "pending": "en attente", "approved": "approuvés",
@@ -49,8 +51,13 @@ async def release_week(week_start: date) -> None:
     await db_manager.execute("DELETE FROM moderation_reports WHERE week_start = $1", week_start)
 
 
+def _paris(day: date) -> datetime:
+    """Minuit à Paris : les colonnes sont en TIMESTAMPTZ, une date nue serait lue dans le fuseau du process."""
+    return datetime(day.year, day.month, day.day, tzinfo=_PARIS)
+
+
 async def _counts(query: str, key: str, guild_id: int, start: date, end: date) -> dict:
-    rows = await db_manager.fetch(query, guild_id, start, end)
+    rows = await db_manager.fetch(query, guild_id, _paris(start), _paris(end))
     return {r[key]: int(r["n"]) for r in rows}
 
 
@@ -63,7 +70,7 @@ async def collect_stats(guild_id: int, start: date, end: date) -> ReportStats:
     top = await db_manager.fetch(
         "SELECT l.user_id, COUNT(*) AS n FROM automod_logs l "
         "WHERE l.guild_id = $1 AND l.action = 'delete' AND l.created_at >= $2 AND l.created_at < $3 "
-        "GROUP BY l.user_id ORDER BY n DESC LIMIT 5", guild_id, start, end)
+        "GROUP BY l.user_id ORDER BY n DESC LIMIT 5", guild_id, _paris(start), _paris(end))
     cases = await _counts(
         "SELECT status, COUNT(*) AS n FROM automod_cases "
         "WHERE guild_id = $1 AND opened_at >= $2 AND opened_at < $3 GROUP BY status",

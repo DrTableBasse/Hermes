@@ -180,7 +180,7 @@ class Resp:
 
 
 def click_env(monkeypatch, *, staff=True, row=None, target="present"):
-    st = NS(decided=[], kicked=[])
+    st = NS(decided=[], kicked=[], reopened=[], taken=False, kick_error=None)
     row = {"id": 7, "user_id": 2, "status": "pending"} if row is None else row
 
     async def by_message(mid):
@@ -188,12 +188,21 @@ def click_env(monkeypatch, *, staff=True, row=None, target="present"):
 
     async def decide(i, status, by):
         st.decided.append((i, status, by))
+        return not st.taken
+
+    async def reopen(i):
+        st.reopened.append(i)
 
     monkeypatch.setattr(mc.store, "get_by_message", by_message)
     monkeypatch.setattr(mc.store, "decide", decide)
+    monkeypatch.setattr(mc.store, "reopen", reopen)
+    monkeypatch.setattr("utils.member_check_actions.store.decide", decide)
+    monkeypatch.setattr("utils.member_check_actions.store.reopen", reopen)
     monkeypatch.setattr(mc.automod_actions, "is_staff", lambda m: staff)
 
     async def kick(reason=None):
+        if st.kick_error:
+            raise st.kick_error
         st.kicked.append(reason)
 
     async def fetch_member(i):
@@ -233,3 +242,46 @@ def test_already_decided_check_is_refused(monkeypatch):
     st, inter, view = click_env(monkeypatch, row={"id": 7, "user_id": 2, "status": "approved"})
     run(view.btn_approve.callback(inter))
     assert st.decided == []
+
+
+def test_kick_is_recorded_before_the_kick_so_the_leave_event_cannot_win(monkeypatch):
+    order = []
+    st, inter, view = click_env(monkeypatch)
+    real_kick = inter.guild.get_member(2).kick
+
+    async def decide(i, status, by):
+        order.append("decide")
+        return True
+
+    async def kick(reason=None):
+        order.append("kick")
+
+    monkeypatch.setattr("utils.member_check_actions.store.decide", decide)
+    inter.guild.get_member(2).kick = kick
+    run(view.btn_kick.callback(inter))
+    assert order == ["decide", "kick"]
+
+
+def test_refused_kick_reopens_the_check(monkeypatch):
+    st, inter, view = click_env(monkeypatch)
+    st.kick_error = discord.Forbidden(NS(status=403, reason="x"), "no")
+    run(view.btn_kick.callback(inter))
+    assert st.reopened == [7] and "impossible" in inter.response.sent[0].lower()
+
+
+def test_decision_lost_to_a_concurrent_click_kicks_nobody(monkeypatch):
+    st, inter, view = click_env(monkeypatch)
+    st.taken = True
+    run(view.btn_kick.callback(inter))
+    assert st.kicked == [] and "tranché" in inter.response.sent[0]
+
+
+def test_api_error_while_looking_up_the_member_is_a_failure_not_a_crash(monkeypatch):
+    st, inter, view = click_env(monkeypatch)
+
+    async def boom(guild, uid):
+        raise discord.HTTPException(NS(status=500, reason="x"), "boom")
+
+    monkeypatch.setattr("utils.member_check_actions.automod_actions.find_member", boom)
+    run(view.btn_kick.callback(inter))
+    assert st.decided == [] and "impossible" in inter.response.sent[0].lower()

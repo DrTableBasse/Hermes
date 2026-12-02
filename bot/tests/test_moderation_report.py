@@ -62,7 +62,9 @@ def test_collect_stats_reads_every_source_for_the_window(monkeypatch):
     assert stats.cases == {"open": 1, "lifted": 2}
     assert stats.sanctions == {"warn": 3}
     assert stats.appeals == {"accepted": 1} and stats.checks == {"pending": 2}
-    assert all(c[2][1:3] == (date(2026, 11, 23), date(2026, 11, 30)) for c in db.calls)
+    paris = mr.ZoneInfo("Europe/Paris")
+    assert all(c[2][1:3] == (datetime(2026, 11, 23, tzinfo=paris), datetime(2026, 11, 30, tzinfo=paris))
+               for c in db.calls)
 
 
 def test_embed_summarises_and_stays_within_discord_limits():

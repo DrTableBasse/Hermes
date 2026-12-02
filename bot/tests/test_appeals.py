@@ -109,7 +109,13 @@ def env(monkeypatch, *, existing=None, ticket=True, opened=5):
     monkeypatch.setattr(aa.store, "open_appeal", open_appeal)
     monkeypatch.setattr(aa.automod_store, "recent_infractions", recent)
     monkeypatch.setattr(aa.warn_manager, "get_user_warns", warns)
-    channel = NS(id=77, mention="#t")
+    deleted = []
+
+    async def delete(reason=None):
+        deleted.append(reason)
+
+    st.deleted = deleted
+    channel = NS(id=77, mention="#t", delete=delete)
     tickets = Tickets((channel, 12) if ticket else None)
     bot = NS(get_cog=lambda name: tickets if name == "Tickets" else None)
     member = NS(id=2, mention="<@2>", display_name="Jean")
@@ -139,6 +145,7 @@ def test_ticket_failure_is_reported_and_nothing_is_stored(monkeypatch):
 def test_lost_race_on_the_unique_index_is_reported_as_already_open(monkeypatch):
     st, tickets, bot, guild, member = env(monkeypatch, opened=None)
     assert run(aa.open_appeal_for(bot, guild, member, "x")).status == "already"
+    assert len(st.deleted) == 1  # le salon créé pour rien ne reste pas visible du staff
 
 
 # ── décision ────────────────────────────────────────────────────────────────

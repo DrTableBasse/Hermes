@@ -47,8 +47,9 @@ class CheckView(discord.ui.View):
             return
         outcome = await decide_check(interaction.guild, row, kick=kick, by=interaction.user.display_name)
         text = {"approved": "Compte approuvé.", "kicked": "Membre exclu.",
-                "left": "Le membre est déjà parti.", "failed": "Exclusion impossible."}[outcome]
-        await interaction.response.send_message(text, ephemeral=outcome in ("left", "failed"))
+                "left": "Le membre est déjà parti.", "failed": "Exclusion impossible.",
+                "already": "Déjà tranché."}[outcome]
+        await interaction.response.send_message(text, ephemeral=outcome in ("left", "failed", "already"))
 
 
 class MemberCheckCog(commands.Cog):

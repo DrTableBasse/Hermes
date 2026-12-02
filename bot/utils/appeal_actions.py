@@ -52,6 +52,10 @@ async def open_appeal_for(bot, guild: discord.Guild, member: discord.Member, rea
         return OpenResult("failed")
     channel, _number = created
     if await store.open_appeal(guild.id, member.id, channel.id, reason) is None:
+        try:
+            await channel.delete(reason="Contestation en double")
+        except discord.HTTPException:
+            logger.warning("Salon de contestation en double non supprimé : %s", channel.id)
         return OpenResult("already")
     return OpenResult("opened", channel)
 
