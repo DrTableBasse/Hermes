@@ -207,10 +207,8 @@ def test_pas_de_ping_sur_un_retablissement_ni_sans_identifiant(monkeypatch):
 
 def test_fichier_de_logs_nettoye(monkeypatch, tmp_path):
     valeur_secrete = "-".join(["zz", "valeur", "unique", "9876543"])  # fausse valeur, construite à l'exécution
-    (tmp_path / "web-api.log").write_text(f"ok
-token=CANARI123456
-relance avec {valeur_secrete}
-", encoding="utf-8")
+    (tmp_path / "web-api.log").write_text(
+        f"ok\ntoken=CANARI123456\nrelance avec {valeur_secrete}\n", encoding="utf-8")
     monkeypatch.setenv("DISCORD_TOKEN", valeur_secrete)
     monkeypatch.setenv("ALERT_PING_USER_ID", PING)
     salon = _Salon()
