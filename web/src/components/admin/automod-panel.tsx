@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { api } from "@/lib/api/client"
-import type { AutomodCase, AutomodConfig, AutomodGap, AutomodLog } from "@/lib/api/types"
+import type { AutomodCase, AutomodConfig, AutomodGap, AutomodLog, DiscordChannel, DiscordRole } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
@@ -16,6 +16,8 @@ type Props = {
   canEdit: boolean
   /** Droit `moderation.act` : lever le mute, exclure. */
   canAct: boolean
+  roles?: DiscordRole[]
+  channels?: DiscordChannel[]
 }
 
 const SWITCHES = [
@@ -34,6 +36,8 @@ const THRESHOLDS = [
   { key: "spam_window_seconds", label: "Fenêtre de rafale (secondes)", min: 1, max: 30 },
   { key: "max_mentions", label: "Mentions maximum", min: 1, max: 50 },
   { key: "raid_threshold", label: "Comptes neufs avant alerte raid", min: 2, max: 100 },
+  { key: "raid_window_seconds", label: "Fenêtre du raid (secondes)", min: 10, max: 3600 },
+  { key: "raid_account_age_days", label: "Âge maximal d’un compte neuf (jours)", min: 1, max: 90 },
   { key: "reminder_hours", label: "Rappel de ticket (heures)", min: 1, max: 168 },
 ] as const
 
@@ -56,13 +60,19 @@ function parseWords(text: string): string[] {
 }
 
 /** Réglages, cas ouverts, audit du rôle de mute et journal de l'automod (`/automod/*`). */
-export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAct }: Props) {
+export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAct, roles = [], channels = [] }: Props) {
   const [cfg, setCfg] = useState(config)
   const [cases, setCases] = useState(initialCases)
   const [draft, setDraft] = useState<Record<ThresholdKey, string>>(
     () => Object.fromEntries(THRESHOLDS.map(t => [t.key, String(config[t.key])])) as Record<ThresholdKey, string>,
   )
   const [words, setWords] = useState(config.blocked_words.join("\n"))
+  const [muteRole, setMuteRole] = useState(config.mute_role_id ?? "")
+  const [logChannel, setLogChannel] = useState(config.log_channel_id ?? "")
+  const [exemptRoles, setExemptRoles] = useState(config.exempt_role_ids)
+  const [exemptChannels, setExemptChannels] = useState(config.exempt_channel_ids)
+  const [excludedCategories, setExcludedCategories] = useState(config.audit_excluded_category_ids)
+  const [invites, setInvites] = useState(config.invite_whitelist.join("\n"))
   const [gaps, setGaps] = useState<AutomodGap[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -92,6 +102,11 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
 
   const saveThresholds = () =>
     save(Object.fromEntries(changed.map(t => [t.key, Number(draft[t.key])])), "Seuils enregistrés.")
+
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
+    set(list.includes(id) ? list.filter(x => x !== id) : [...list, id])
+  const textChannels = channels.filter(c => c.type === "text")
+  const categories = channels.filter(c => c.type === "category")
 
   const decide = (c: AutomodCase, kind: "lift" | "kick") =>
     run(async () => {
@@ -212,6 +227,130 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
             className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             Enregistrer les mots
+          </button>
+        )}
+      </section>
+
+      <section aria-labelledby="automod-role" className={CARD}>
+        <h2 id="automod-role" className="m-0 mb-3 text-lg font-semibold">
+          Rôle de mute et journal
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <label htmlFor="automod-mute-role" className={LABEL}>Rôle attribué aux mutés</label>
+            <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={FIELD}>
+              <option value="">Aucun</option>
+              {roles.map(x => (
+                <option key={x.id} value={x.id}>{x.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor="automod-log-channel" className={LABEL}>Salon du journal</label>
+            <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={FIELD}>
+              <option value="">Aucun</option>
+              {textChannels.map(x => (
+                <option key={x.id} value={x.id}>{`#${x.name}`}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ mute_role_id: muteRole || null, log_channel_id: logChannel || null }, "Rôle et journal enregistrés.")}
+            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Enregistrer le rôle et le journal
+          </button>
+        )}
+      </section>
+
+      <section aria-labelledby="automod-exemptions" className={CARD}>
+        <h2 id="automod-exemptions" className="m-0 mb-3 text-lg font-semibold">
+          Exemptions
+        </h2>
+        <p className="m-0 mb-3 text-sm text-muted">Les rôles et salons cochés ne sont jamais contrôlés par l’automod.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+          <legend className={LABEL}>Rôles exemptés</legend>
+          {roles.map(x => (
+            <label key={x.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={exemptRoles.includes(x.id)} onChange={() => toggle(exemptRoles, setExemptRoles, x.id)} />
+              {x.name}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+          <legend className={LABEL}>Salons exemptés</legend>
+          {textChannels.map(x => (
+            <label key={x.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={exemptChannels.includes(x.id)} onChange={() => toggle(exemptChannels, setExemptChannels, x.id)} />
+              {`#${x.name}`}
+            </label>
+          ))}
+        </fieldset>
+        </div>
+        {canEdit && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ exempt_role_ids: exemptRoles, exempt_channel_ids: exemptChannels }, "Exemptions enregistrées.")}
+            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Enregistrer les exemptions
+          </button>
+        )}
+      </section>
+
+      <section aria-labelledby="automod-invitations" className={CARD}>
+        <h2 id="automod-invitations" className="m-0 mb-3 text-lg font-semibold">
+          Invitations autorisées
+        </h2>
+        <label htmlFor="automod-invites" className={LABEL}>Invitations autorisées (un code par ligne)</label>
+        <textarea
+          id="automod-invites"
+          rows={3}
+          value={invites}
+          disabled={!canEdit}
+          onChange={e => setInvites(e.target.value)}
+          className={cn(FIELD, "mt-1.5 font-mono")}
+        />
+        {canEdit && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ invite_whitelist: parseWords(invites) }, "Invitations enregistrées.")}
+            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Enregistrer les invitations
+          </button>
+        )}
+      </section>
+
+      <section aria-labelledby="automod-categories" className={CARD}>
+        <h2 id="automod-categories" className="m-0 mb-3 text-lg font-semibold">
+          Catégories exclues de l’audit
+        </h2>
+        <p className="m-0 mb-3 text-sm text-muted">L’audit et la correction du rôle de mute ne touchent jamais ces catégories.</p>
+        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+          <legend className="sr-only">Catégories</legend>
+          {categories.map(x => (
+            <label key={x.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={excludedCategories.includes(x.id)} onChange={() => toggle(excludedCategories, setExcludedCategories, x.id)} />
+              {x.name}
+            </label>
+          ))}
+        </fieldset>
+        {canEdit && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save({ audit_excluded_category_ids: excludedCategories }, "Catégories enregistrées.")}
+            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Enregistrer les catégories exclues
           </button>
         )}
       </section>

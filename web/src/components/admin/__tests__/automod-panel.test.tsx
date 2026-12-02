@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { AutomodCase, AutomodConfig, AutomodLog } from "@/lib/api/types"
+import type { AutomodCase, AutomodConfig, AutomodLog, DiscordChannel, DiscordRole } from "@/lib/api/types"
 
 const client = vi.hoisted(() => {
   class ApiError extends Error {
@@ -50,8 +50,19 @@ const log: AutomodLog = {
 
 const casesRegion = () => screen.getByRole("region", { name: "Cas ouverts" })
 
+const roles: DiscordRole[] = [
+  { id: "777129457227923456", name: "mute", color: 0 },
+  { id: "50", name: "Modérateur", color: 0 },
+]
+const channels: DiscordChannel[] = [
+  { id: "9", name: "général", type: "text", category: null },
+  { id: "8", name: "journal", type: "text", category: null },
+  { id: "900", name: "Invisible", type: "category", category: null },
+  { id: "5", name: "vocal", type: "voice", category: null },
+]
+
 const setup = (props: Partial<Parameters<typeof AutomodPanel>[0]> = {}) =>
-  render(<AutomodPanel config={config} cases={[openCase]} logs={[log]} canEdit canAct {...props} />)
+  render(<AutomodPanel config={config} cases={[openCase]} logs={[log]} canEdit canAct roles={roles} channels={channels} {...props} />)
 
 beforeEach(() => {
   a.putAutomodConfig.mockResolvedValue({ ok: true, reloaded: true })
@@ -141,5 +152,58 @@ describe("AutomodPanel", () => {
     setup({ cases: [] })
     expect(screen.getByText("mot: mot bloqué : merde")).toBeTruthy()
     expect(screen.getByText("Aucun cas ouvert.")).toBeTruthy()
+  })
+
+  it("rôle de mute et journal : « Aucun » envoie null", async () => {
+    setup()
+    expect((screen.getByLabelText("Rôle attribué aux mutés") as HTMLSelectElement).value).toBe("777129457227923456")
+    await type(screen.getByLabelText("Rôle attribué aux mutés"), "")
+    await type(screen.getByLabelText("Salon du journal"), "8")
+    await click(screen.getByRole("button", { name: "Enregistrer le rôle et le journal" }))
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ mute_role_id: null, log_channel_id: "8" })
+  })
+
+  it("le salon du journal ne propose que des salons texte", () => {
+    setup()
+    const options = Array.from((screen.getByLabelText("Salon du journal") as HTMLSelectElement).options).map(o => o.text)
+    expect(options).toEqual(["Aucun", "#général", "#journal"])
+  })
+
+  it("exemptions : cocher un rôle et un salon", async () => {
+    setup()
+    expect((screen.getByRole("checkbox", { name: "Modérateur" }) as HTMLInputElement).checked).toBe(true)
+    await click(screen.getByRole("checkbox", { name: "#journal" }))
+    await click(screen.getByRole("checkbox", { name: "Modérateur" }))
+    await click(screen.getByRole("button", { name: "Enregistrer les exemptions" }))
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ exempt_role_ids: [], exempt_channel_ids: ["8"] })
+  })
+
+  it("catégories exclues de l'audit", async () => {
+    setup()
+    await click(screen.getByRole("checkbox", { name: "Invisible" }))
+    await click(screen.getByRole("button", { name: "Enregistrer les catégories exclues" }))
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ audit_excluded_category_ids: ["900"] })
+  })
+
+  it("invitations autorisées : un code par ligne", async () => {
+    setup()
+    await type(screen.getByLabelText("Invitations autorisées (un code par ligne)"), "saucisse\n\nSAUCISSE\nabc")
+    await click(screen.getByRole("button", { name: "Enregistrer les invitations" }))
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ invite_whitelist: ["saucisse", "abc"] })
+  })
+
+  it("seuils du raid modifiables", async () => {
+    setup()
+    await type(screen.getByLabelText("Fenêtre du raid (secondes)"), "120")
+    await type(screen.getByLabelText("Âge maximal d’un compte neuf (jours)"), "3")
+    await click(screen.getByRole("button", { name: "Enregistrer les seuils" }))
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ raid_window_seconds: 120, raid_account_age_days: 3 })
+  })
+
+  it("sans droit de réglage : pas de boutons d'enregistrement des nouvelles sections", () => {
+    setup({ canEdit: false })
+    for (const name of ["Enregistrer le rôle et le journal", "Enregistrer les exemptions", "Enregistrer les catégories exclues", "Enregistrer les invitations"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull()
+    }
   })
 })
