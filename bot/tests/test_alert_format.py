@@ -1,0 +1,169 @@
+"""Module alert_format : nettoyage des secrets, logs joints, embed et ping.
+
+Copié à l'identique dans ``web-api/alert_format.py`` (le premier test le vérifie).
+"""
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+
+from utils import alert_format as af
+
+PING = "279205522970902528"
+NOW = datetime(2026, 12, 2, 1, 7, tzinfo=timezone.utc)
+
+
+def test_les_copies_sont_identiques():
+    bot = Path(__file__).resolve().parents[1] / "utils" / "alert_format.py"
+    api = Path(__file__).resolve().parents[2] / "web-api" / "alert_format.py"
+    assert bot.read_text(encoding="utf-8") == api.read_text(encoding="utf-8")
+
+
+# --- Nettoyage -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("canari, ligne", [
+    ("AbCdEf-ghIJ_klMN0pqrstuvwx", "POST https://discord.com/api/webhooks/123456789012345678/AbCdEf-ghIJ_klMN0pqrstuvwx échoué"),
+    ("GabcDe.abcdefghijklmnopqrstuvwxyz1", "login avec MTIzNDU2Nzg5MDEy" "MzQ1Njc4.GabcDe.abcdefghijklmnopqrstuvwxyz1 refusé"),
+    ("abc.def.ghi", "Authorization: Bearer abc.def.ghi"),
+    ("zzz", "Set-Cookie: sid=zzz; Path=/"),
+    ("S3cr3t", "connexion postgresql://hermes:S3cr3t!@db:5432/x refusée"),
+    ("hunter2", "password=hunter2"),
+    ("abc123xyz", '{"token": "abc123xyz"}'),
+    ("foo-bar-baz", "PGPASSWORD=foo-bar-baz"),
+    ("s3ss10n", "session: s3ss10n"),
+    ("jean.dupont@gmail.com", "compte jean.dupont@gmail.com introuvable"),
+    ("203.0.113.7", "429 pour 203.0.113.7"),
+    ("2001:db8:85a3:8d3:1319:8a2e:370:7348", "client 2001:db8:85a3:8d3:1319:8a2e:370:7348 bloqué"),
+])
+def test_les_canaris_ne_ressortent_pas(canari, ligne):
+    sortie = af.redact(ligne, env={})
+    assert canari not in sortie, sortie
+    assert sortie.strip() != ""
+
+
+def test_le_sens_de_la_ligne_est_conserve():
+    assert "db:5432/x" in af.redact("connexion postgresql://hermes:S3cr3t!@db:5432/x refusée", env={})
+    assert "429 pour" in af.redact("429 pour 203.0.113.7", env={})
+
+
+def test_ip_privees_et_horodatages_conserves():
+    for texte in ("10.0.0.5", "172.19.0.4", "192.168.1.2", "127.0.0.1", "12:34:56", "2026-12-02 02:16:29"):
+        assert af.redact(f"vu {texte} ok", env={}) == f"vu {texte} ok"
+
+
+def test_snowflake_conserve():
+    assert PING in af.redact(f"membre {PING} sanctionné", env={})
+
+
+def test_valeur_litterale_d_env_masquee_meme_sans_motif():
+    secret = "zx9/unique-valeur"
+    env = {"BETTER_AUTH_SECRET": secret}
+    for forme in (secret, quote(secret, safe="")):
+        sortie = af.redact(f"echec avec {forme} dans la trace", env=env)
+        assert "unique-valeur" not in sortie and "unique%2Dvaleur" not in sortie, sortie
+
+
+def test_valeur_trop_courte_ignoree():
+    assert af.redact("ok abc ok", env={"BOT_API_TOKEN": "abc"}) == "ok abc ok"
+
+
+def test_secret_a_cheval_sur_la_limite_de_ligne(tmp_path):
+    f = tmp_path / "bot.log"
+    f.write_text("x" * 1990 + " token=SECRETCOUPE1234\nfin\n", encoding="utf-8")
+    sortie = af.prepare_logs([str(f)], env={})
+    assert "SECRET" not in sortie and "1234" not in sortie
+    assert "fin" in sortie
+
+
+def test_read_tail_jette_la_ligne_partielle(tmp_path):
+    f = tmp_path / "x.log"
+    f.write_text("x" * 300 + " password=ABCDEFGHIJKLMNOP\nfin ok\n", encoding="utf-8")
+    sortie = af.read_tail(str(f), max_bytes=len("MNOP\nfin ok\n"))
+    assert "MNOP" not in sortie and "fin ok" in sortie
+
+
+def test_read_tail_fichier_absent(tmp_path):
+    assert af.read_tail(str(tmp_path / "absent.log")) == ""
+
+
+def test_tail_lines_respecte_les_plafonds():
+    texte = "\n".join(f"ligne {i}" for i in range(1000))
+    sortie = af.tail_lines(texte)
+    lignes = sortie.splitlines()
+    assert len(lignes) == 300 and lignes[-1] == "ligne 999" and lignes[0] == "ligne 700"
+    long = af.tail_lines("y" * 5000)
+    assert len(long.rstrip("\n")) <= 2000
+    gros = af.tail_lines("\n".join("z" * 1000 for _ in range(1000)))
+    assert len(gros.encode("utf-8")) <= 262144
+
+
+def test_prepare_logs_nettoie_les_fichiers_et_les_nomme(tmp_path):
+    a = tmp_path / "bot.log"
+    a.write_text("ok\nDISCORD_TOKEN ressorti: tok-super-secret-123\n", encoding="utf-8")
+    sortie = af.prepare_logs([str(a), str(tmp_path / "web-api.log")], env={"DISCORD_TOKEN": "tok-super-secret-123"})
+    assert "===== bot.log =====" in sortie and "super-secret" not in sortie and "ok" in sortie
+
+
+def test_prepare_logs_sans_fichier(tmp_path):
+    assert af.prepare_logs([str(tmp_path / "rien.log")], env={}) == ""
+
+
+def test_prepare_logs_ferme_en_cas_d_echec(tmp_path, monkeypatch):
+    f = tmp_path / "bot.log"
+    f.write_text("quelque chose\n", encoding="utf-8")
+
+    def boom(*a, **k):
+        raise RuntimeError("panne du nettoyage")
+    monkeypatch.setattr(af, "redact", boom)
+    assert af.prepare_logs([str(f)], env={}) is None
+
+
+# --- Embed, ping, nom de fichier ---------------------------------------------------------
+
+def test_embed_respecte_les_limites_discord():
+    e = af.build_embed("T", "d" * 10000, af.KIND_STYLE["bot_down"][0], [("n" * 400, "v" * 2000)] * 30, NOW)
+    assert len(e["description"]) <= 4096 and len(e["fields"]) == 25
+    assert len(e["fields"][0]["name"]) <= 256 and len(e["fields"][0]["value"]) <= 1024
+    assert e["footer"] == {"text": "Hermes"} and e["timestamp"].startswith("2026-12-02T01:07")
+
+
+def test_embed_valeur_vide_et_canari():
+    e = af.build_embed("T", "d", 1, [("a", ""), ("b", "token=CANARI123456")], NOW)
+    assert e["fields"][0]["value"] == "—"
+    assert "CANARI123456" not in str(e)
+
+
+def test_embed_logs_omis():
+    e = af.build_embed("T", "d", 1, [], NOW, logs_omitted=True)
+    assert any(f["name"] == "Logs" and "omis" in f["value"] for f in e["fields"])
+
+
+def test_ping_selon_le_type():
+    assert af.mention_for("bot_down", PING) == (f"<@{PING}>", {"parse": [], "users": [PING]})
+    for kind in ("bot_recovered", "web_api_recovered", "backup_ok"):
+        assert af.mention_for(kind, PING) == ("", {"parse": []})
+    for kind in ("bot_down", "bot_still_down", "web_api_down", "web_api_still_down",
+                 "errors", "api_errors", "backup_failed", "backup_stale"):
+        assert af.mention_for(kind, PING)[0] == f"<@{PING}>"
+
+
+@pytest.mark.parametrize("valeur", [None, "", "abc", "1; rm", f"{PING} 1"])
+def test_ping_id_invalide(valeur):
+    assert af.mention_for("bot_down", valeur) == ("", {"parse": []})
+
+
+def test_aucune_mention_dans_les_logs_ni_la_description():
+    assert "@everyone" in af.redact("alerte @everyone <@&123>", env={})
+    _, allowed = af.mention_for("bot_down", PING)
+    assert allowed["parse"] == [] and "roles" not in allowed and "everyone" not in allowed
+
+
+def test_styles_complets():
+    assert set(af.KIND_STYLE) == {"bot_down", "bot_still_down", "bot_recovered", "web_api_down",
+                                  "web_api_still_down", "web_api_recovered", "errors", "api_errors",
+                                  "backup_failed", "backup_stale", "backup_ok"}
+
+
+def test_log_filename():
+    assert af.log_filename("bot", NOW) == "logs-bot-20261202-0207.txt"
