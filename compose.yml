@@ -44,6 +44,40 @@ services:
       retries: 5
       start_period: 10s
 
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Pas d'env_file : seules les variables nécessaires (comme `web`, constat M10).
+    environment:
+      PGHOST: db
+      PGUSER: ${PG_USER}
+      PGPASSWORD: ${PG_PASSWORD}
+      PGDATABASE: ${PG_DB}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone.conf
+      TZ: Europe/Paris
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      KEEP_DAILY: ${KEEP_DAILY:-7}
+      KEEP_WEEKLY: ${KEEP_WEEKLY:-4}
+      KEEP_MONTHLY: ${KEEP_MONTHLY:-6}
+    volumes:
+      - media_data:/data/media:ro
+      - ./backups:/backups
+      - ./backup/config:/config:ro
+    networks:
+      - hermes
+    # Sain tant qu'une sauvegarde a réussi dans les dernières 26 h (1560 min).
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backups/.last_success -mmin -1560 2>/dev/null)\""]
+      interval: 1h
+      timeout: 10s
+      retries: 1
+      start_period: 15m
+
   web-api:
     build: ./web-api
     restart: unless-stopped

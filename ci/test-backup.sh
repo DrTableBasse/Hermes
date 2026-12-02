@@ -9,6 +9,7 @@ T=$(mktemp -d)
 LISTEN_PID=""
 trap 'kill $LISTEN_PID 2>/dev/null || true; rm -rf "$T"' EXIT
 
+step() { echo "• $*"; }
 fail() { echo "ÉCHEC : $*" >&2; exit 1; }
 count() { ls "$1" 2>/dev/null | grep -c "$2" || true; }
 
@@ -17,6 +18,7 @@ listen() {
   ( printf 'HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' \
       | nc -l -p "$1" > "$2" ) &
   LISTEN_PID=$!
+  ALERT_WEBHOOK_URL="http://127.0.0.1:$1/SECRETTOKEN"; export ALERT_WEBHOOK_URL
   sleep 1
 }
 
@@ -141,5 +143,86 @@ psql -q -d postgres -c 'DROP DATABASE restore_test'
 sh backup/restore.sh media "$o/media-2.tar.gz" "$T/restored_media" >/dev/null 2>&1 || fail "restore.sh media doit réussir"
 [ -e "$T/restored_media/x.png" ] || fail "x.png doit être restauré"
 if sh backup/restore.sh media "$o/media-2.tar.gz" "$T/restored_media" >/dev/null 2>&1; then fail "dossier non vide : refus attendu"; fi
+
+
+# --- Orchestrateur (run_once, needs_catchup, next_wait) -------------------------------------
+export TZ=UTC BACKUP_LIB="$LIB" BACKUP_SOURCE_ONLY=1 BACKUP_TIME=03:30
+. backup/run.sh
+ep() { date -u -d "$1" +%s; }
+unset RCLONE_REMOTE
+rm -rf "$MEDIA_DIR"; mkdir -p "$MEDIA_DIR"; echo image > "$MEDIA_DIR/a.png"
+
+# Mercredi, vraie vérification de restauration, aucune alerte attendue
+step "Mercredi"
+BACKUP_DIR="$T/run1"; export BACKUP_DIR
+export ALERT_WEBHOOK_URL="http://127.0.0.1:18082/SECRETTOKEN"
+listen 18082 "$T/req-wed.txt"
+export BACKUP_NOW_EPOCH=$(ep "2026-12-02 04:00:00")
+run_once >/dev/null 2>&1 || fail "run_once (mercredi) doit réussir"
+[ "$(count "$BACKUP_DIR/daily" '^db-20261202-0400')" = 1 ] || fail "un dump db- daté attendu dans daily/"
+[ "$(count "$BACKUP_DIR/daily" '^media-20261202-0400')" = 1 ] || fail "une archive media- datée attendue dans daily/"
+[ -s "$BACKUP_DIR/.last_success" ] || fail ".last_success doit être écrit"
+[ -e "$BACKUP_DIR/weekly" ] || [ -e "$BACKUP_DIR/monthly" ] && fail "ni weekly/ ni monthly/ un mercredi"
+kill $LISTEN_PID 2>/dev/null || true
+[ ! -s "$T/req-wed.txt" ] || fail "aucune alerte attendue en cas de succès un mercredi"
+
+# Les trois cas suivants testent l'orchestration, pas la restauration (déjà testée plus haut)
+verify_db_dump() { return 0; }
+
+# Dimanche : promotion hebdomadaire + message « OK »
+step "Dimanche"
+BACKUP_DIR="$T/run2"; export BACKUP_DIR
+listen 18083 "$T/req-sun.txt"
+export BACKUP_NOW_EPOCH=$(ep "2026-12-06 04:00:00")
+run_once >/dev/null 2>&1 || fail "run_once (dimanche) doit réussir"
+wait "$LISTEN_PID" 2>/dev/null || true
+[ "$(count "$BACKUP_DIR/weekly" '^db-')" = 1 ] && [ "$(count "$BACKUP_DIR/weekly" '^media-')" = 1 ] || fail "weekly/ doit contenir db- et media-"
+grep -q 'Sauvegardes Hermes OK' "$T/req-sun.txt" || fail "message OK attendu le dimanche"
+
+# 1er du mois (un mardi) : promotion mensuelle, pas d'hebdomadaire
+step "1er du mois"
+BACKUP_DIR="$T/run3"; export BACKUP_DIR
+export BACKUP_NOW_EPOCH=$(ep "2026-12-01 04:00:00")
+run_once >/dev/null 2>&1 || fail "run_once (1er du mois) doit réussir"
+[ "$(count "$BACKUP_DIR/monthly" '^db-')" = 1 ] && [ "$(count "$BACKUP_DIR/monthly" '^media-')" = 1 ] || fail "monthly/ doit contenir db- et media-"
+[ -e "$BACKUP_DIR/weekly" ] && fail "pas de weekly/ un mardi"
+
+# Échec du dump : alerte avec l'étape, retour ≠ 0, .last_success intact
+step "Échec du dump"
+BACKUP_DIR="$T/run4"; export BACKUP_DIR; mkdir -p "$BACKUP_DIR"; echo 123 > "$BACKUP_DIR/.last_success"
+listen 18084 "$T/req-fail.txt"
+export BACKUP_NOW_EPOCH=$(ep "2026-12-02 04:00:00")
+if ( PGPASSWORD=faux; export PGPASSWORD; run_once >/dev/null 2>&1 ); then fail "run_once doit échouer avec un mauvais mot de passe"; fi
+wait "$LISTEN_PID" 2>/dev/null || true
+grep -q "échec à l'étape dump-db" "$T/req-fail.txt" || fail "l'alerte doit nommer l'étape dump-db"
+[ "$(cat "$BACKUP_DIR/.last_success")" = 123 ] || fail ".last_success doit rester intact après un échec"
+unset ALERT_WEBHOOK_URL
+
+# Rotation : 9 jours de suite, 7 quotidiennes gardées
+step "Rotation :"
+BACKUP_DIR="$T/run5"; export BACKUP_DIR
+base=$(ep "2026-12-02 04:00:00"); i=0
+while [ "$i" -lt 9 ]; do
+  export BACKUP_NOW_EPOCH=$((base + i * 86400))
+  run_once >/dev/null 2>&1 || fail "run_once jour $i doit réussir"
+  i=$((i + 1))
+done
+[ "$(count "$BACKUP_DIR/daily" '^db-')" = 7 ] || fail "7 db- attendus après 9 jours"
+[ "$(count "$BACKUP_DIR/daily" '^media-')" = 7 ] || fail "7 media- attendus après 9 jours"
+
+# Rattrapage : needs_catchup (0 = une sauvegarde est due)
+step "Rattrapage"
+needs_catchup "" "$(ep '2026-12-02 04:00:00')" || fail "aucun succès connu : rattrapage attendu"
+if needs_catchup "$(ep '2026-12-02 03:30:05')" "$(ep '2026-12-02 04:00:00')"; then fail "déjà sauvegardé aujourd'hui : pas de rattrapage"; fi
+if needs_catchup "$(ep '2026-12-01 03:30:05')" "$(ep '2026-12-02 03:00:00')"; then fail "avant l'heure prévue : pas de rattrapage"; fi
+needs_catchup "$(ep '2026-12-01 03:30:05')" "$(ep '2026-12-02 04:00:00')" || fail "nuit manquée : rattrapage attendu"
+
+# Attente jusqu'à la prochaine heure prévue
+step "Attente jusqu"
+export BACKUP_NOW_EPOCH=$(ep "2026-12-02 02:00:00")
+[ "$(next_wait)" = 5400 ] || fail "02:00 → 03:30 : 5400 s attendues, obtenu $(next_wait)"
+export BACKUP_NOW_EPOCH=$(ep "2026-12-02 04:00:00")
+[ "$(next_wait)" = 84600 ] || fail "04:00 → 03:30 demain : 84600 s attendues, obtenu $(next_wait)"
+unset BACKUP_NOW_EPOCH
 
 echo "OK"

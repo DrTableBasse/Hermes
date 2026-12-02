@@ -13,7 +13,7 @@ On bascule ensuite soi-même, après avoir vérifié.
    a été refait, récupérer d'abord le fichier depuis la copie externe (`rclone copy offsite:hermes/daily/<fichier> .`).
 2. Arrêter ce qui écrit dans la base : `docker compose stop bot web-api web`.
 3. Restaurer vers une base neuve :
-   `docker compose run --rm --no-deps backup /opt/backup/restore.sh db /backups/daily/<fichier> hermes_restored`
+   `docker compose run --rm --no-deps --entrypoint /opt/backup/restore.sh backup db /backups/daily/<fichier> hermes_restored`
 4. Vérifier : `docker compose exec db psql -U "$PG_USER" -d hermes_restored -c '\dt'` et quelques `SELECT count(*)`.
 5. Basculer :
    `docker compose exec db psql -U "$PG_USER" -d postgres -c 'ALTER DATABASE hermes RENAME TO hermes_old' -c 'ALTER DATABASE hermes_restored RENAME TO hermes'`
@@ -22,7 +22,7 @@ On bascule ensuite soi-même, après avoir vérifié.
 
 ## Médias
 
-`docker compose run --rm --no-deps -v media_restored:/restore backup /opt/backup/restore.sh media /backups/daily/<archive> /restore`
+`docker compose run --rm --no-deps -v media_restored:/restore --entrypoint /opt/backup/restore.sh backup media /backups/daily/<archive> /restore`
 puis copier le contenu du volume `media_restored` dans `media_data` (le volume utilisé par `bot` et `web-api`)
 quand ceux-ci sont arrêtés.
 
