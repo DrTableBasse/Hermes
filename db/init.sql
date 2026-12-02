@@ -293,11 +293,41 @@ CREATE TABLE IF NOT EXISTS automod_config (
     enabled             BOOLEAN DEFAULT TRUE,
     blocked_words       TEXT[] DEFAULT '{}',
     max_mentions        INTEGER DEFAULT 10,
-    spam_threshold      INTEGER DEFAULT 3,
-    spam_window_seconds INTEGER DEFAULT 5,
+    spam_threshold      INTEGER DEFAULT 6,
+    spam_window_seconds INTEGER DEFAULT 2,
     log_channel_id      BIGINT,
-    updated_at          TIMESTAMPTZ DEFAULT NOW()
+    updated_at          TIMESTAMPTZ DEFAULT NOW(),
+    words_enabled         BOOLEAN DEFAULT TRUE,
+    spam_enabled          BOOLEAN DEFAULT TRUE,
+    mentions_enabled      BOOLEAN DEFAULT TRUE,
+    invites_enabled       BOOLEAN DEFAULT TRUE,
+    raid_enabled          BOOLEAN DEFAULT TRUE,
+    strike_threshold      INTEGER DEFAULT 5,
+    strike_window_days    INTEGER DEFAULT 7,
+    mute_role_id          BIGINT  DEFAULT 777129457227923456,
+    invite_whitelist      TEXT[]  DEFAULT '{}',
+    exempt_channel_ids    BIGINT[] DEFAULT '{}',
+    exempt_role_ids       BIGINT[] DEFAULT '{}',
+    raid_threshold        INTEGER DEFAULT 8,
+    raid_window_seconds   INTEGER DEFAULT 60,
+    raid_account_age_days INTEGER DEFAULT 7,
+    reminder_hours        INTEGER DEFAULT 24
 );
+
+CREATE TABLE IF NOT EXISTS automod_cases (
+    id                SERIAL PRIMARY KEY,
+    guild_id          BIGINT NOT NULL,
+    user_id           BIGINT NOT NULL,
+    ticket_channel_id BIGINT,
+    status            VARCHAR(10) NOT NULL DEFAULT 'open',  -- open | lifted | kicked | closed
+    opened_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    decided_at        TIMESTAMPTZ,
+    decided_by        VARCHAR(100),
+    decision          VARCHAR(20),
+    last_reminder_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_automod_cases_status ON automod_cases(guild_id, status);
+CREATE INDEX IF NOT EXISTS idx_automod_cases_user   ON automod_cases(user_id);
 
 CREATE TABLE IF NOT EXISTS automod_logs (
     id         SERIAL PRIMARY KEY,
