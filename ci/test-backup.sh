@@ -57,4 +57,53 @@ if out=$(alert_send "x" 2>&1); then fail "webhook injoignable : code 1 attendu";
 echo "$out" | grep -q SECRETTOKEN && fail "l'URL ne doit pas apparaître dans la sortie (échec)"
 unset ALERT_WEBHOOK_URL
 
+# --- Dump, médias, test de restauration ---------------------------------------------------
+. "$LIB/dump.sh"
+. "$LIB/verify.sh"
+psql -q -d postgres -c 'DROP DATABASE IF EXISTS backup_test' -c 'CREATE DATABASE backup_test' >/dev/null
+export PGDATABASE=backup_test
+psql -q -c 'CREATE TABLE a(i int)' -c 'INSERT INTO a SELECT generate_series(1,3)' -c 'CREATE TABLE b(i int)'
+export VERIFY_TMP="$T/verify"; mkdir -p "$VERIFY_TMP"; chmod 755 "$T" "$VERIFY_TMP"  # postgres doit pouvoir y descendre
+o="$T/dump"; mkdir -p "$o"
+
+dump_db "$o/db-1.sql.gz" || fail "dump_db doit réussir"
+gzip -t "$o/db-1.sql.gz" || fail "le dump doit être un gzip valide"
+[ "$(count "$o" '\.tmp')" = 0 ] || fail "aucun .tmp ne doit rester après un dump réussi"
+
+rm -f "$o"/*
+if ( PGHOST=hote-inexistant; export PGHOST; dump_db "$o/db-2.sql.gz" ) 2>/dev/null; then fail "hôte injoignable : échec attendu"; fi
+[ -z "$(ls -A "$o")" ] || fail "échec de dump : aucun fichier ne doit rester ($(ls "$o"))"
+if ( PGPASSWORD=faux; export PGPASSWORD; dump_db "$o/db-3.sql.gz" ) 2>/dev/null; then fail "mauvais mot de passe : échec attendu"; fi
+[ -z "$(ls -A "$o")" ] || fail "mot de passe faux : aucun fichier ne doit rester ($(ls "$o"))"
+
+MEDIA_DIR="$T/media"; export MEDIA_DIR; mkdir -p "$MEDIA_DIR"
+dump_media "$o/media-1.tar.gz" || fail "dump_media sur dossier vide doit réussir"
+tar -tzf "$o/media-1.tar.gz" >/dev/null || fail "l'archive d'un dossier vide doit être valide"
+: > "$MEDIA_DIR/x.png"
+dump_media "$o/media-2.tar.gz" || fail "dump_media doit réussir"
+tar -tzf "$o/media-2.tar.gz" | grep -q 'x.png' || fail "x.png doit être dans l'archive"
+if MEDIA_DIR="$T/absent" dump_media "$o/media-3.tar.gz" 2>/dev/null; then fail "dossier de médias absent : échec attendu"; fi
+[ -e "$o/media-3.tar.gz" ] && fail "pas d'archive au nom final après échec"
+
+dump_db "$o/good.sql.gz"
+verify_db_dump "$o/good.sql.gz" || fail "un dump sain doit se restaurer"
+[ -z "$(ls -A "$VERIFY_TMP")" ] || fail "le cluster jetable doit être supprimé (succès)"
+
+printf 'ceci n est pas du sql\n' | gzip > "$o/junk.sql.gz"
+if verify_db_dump "$o/junk.sql.gz" 2>/dev/null; then fail "un dump invalide doit échouer"; fi
+[ -z "$(ls -A "$VERIFY_TMP")" ] || fail "le cluster jetable doit être supprimé (échec)"
+
+psql -q -c 'CREATE TABLE c(i int)'
+if verify_db_dump "$o/good.sql.gz" 2>/dev/null; then fail "table ajoutée depuis le dump : échec attendu"; fi
+psql -q -c 'DROP TABLE c'
+
+pg_dump --no-owner --no-acl --schema-only | gzip > "$o/schema.sql.gz"
+if verify_db_dump "$o/schema.sql.gz" 2>/dev/null; then fail "table vivante non vide restaurée vide : échec attendu"; fi
+
+head -c 100000 /dev/urandom > "$MEDIA_DIR/big.bin"
+dump_media "$o/media-big.tar.gz"
+verify_media_archive "$o/media-big.tar.gz" || fail "archive saine : succès attendu"
+head -c 50000 "$o/media-big.tar.gz" > "$o/media-cut.tar.gz"
+if verify_media_archive "$o/media-cut.tar.gz" 2>/dev/null; then fail "archive tronquée : échec attendu"; fi
+
 echo "OK"
