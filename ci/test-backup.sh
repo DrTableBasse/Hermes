@@ -162,6 +162,8 @@ run_once >/dev/null 2>&1 || fail "run_once (mercredi) doit réussir"
 [ "$(count "$BACKUP_DIR/daily" '^db-20261202-0400')" = 1 ] || fail "un dump db- daté attendu dans daily/"
 [ "$(count "$BACKUP_DIR/daily" '^media-20261202-0400')" = 1 ] || fail "une archive media- datée attendue dans daily/"
 [ -s "$BACKUP_DIR/.last_success" ] || fail ".last_success doit être écrit"
+[ "$(stat -c %a "$BACKUP_DIR"/daily/db-*.sql.gz)" = 600 ] || fail "le dump ne doit être lisible que par son propriétaire (600)"
+[ "$(stat -c %a "$BACKUP_DIR/daily")" = 700 ] || fail "daily/ ne doit être accessible qu'à son propriétaire (700)"
 [ -e "$BACKUP_DIR/weekly" ] || [ -e "$BACKUP_DIR/monthly" ] && fail "ni weekly/ ni monthly/ un mercredi"
 kill $LISTEN_PID 2>/dev/null || true
 [ ! -s "$T/req-wed.txt" ] || fail "aucune alerte attendue en cas de succès un mercredi"

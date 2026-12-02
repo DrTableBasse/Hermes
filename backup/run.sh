@@ -5,6 +5,8 @@
 # ALERT_WEBHOOK_URL, RCLONE_REMOTE. BACKUP_ONCE=1 : une seule sauvegarde puis sortie.
 # BACKUP_NOW_EPOCH et BACKUP_SOURCE_ONLY n'existent que pour les tests.
 set -u
+# Les dumps contiennent des données de membres et des sessions : lisibles par leur seul propriétaire.
+umask 077
 
 _lib=${BACKUP_LIB:-$(cd "$(dirname "$0")" && pwd)/lib}
 for _f in alert rotate dump verify offsite; do . "$_lib/$_f.sh"; done
