@@ -59,16 +59,27 @@ class State(Obj):
 
 
 def setup_env(monkeypatch, member=None, existing=None):
-    st = State(cases={}, created=0, next_id=1, channel=FakeChannel(), closed=[], warns=[])
+    st = State(fetchable=True, create_fails=None, cases={}, created=0, next_id=1, channel=FakeChannel(), closed=[], warns=[])
     member = member or FakeMember()
     role = Obj(id=MUTE)
     guild = Obj(id=1, get_role=lambda i: role if i == MUTE else None,
                 get_member=lambda i: member if i == member.id else None,
                 get_channel=lambda i: st.channel if i == 555 else None)
+
+    async def fetch_member(i):
+        if i == member.id and st.fetchable:
+            return member
+        raise discord.NotFound(Obj(status=404, reason="x"), "gone")
+
+    guild.fetch_member = fetch_member
     member.guild = guild
 
     async def create_ticket_channel(g, m, subject, description, *, extra_embeds=(), view=None):
         await asyncio.sleep(0)
+        if st.create_fails == "none":
+            return None
+        if st.create_fails == "raise":
+            raise discord.HTTPException(Obj(status=500, reason="boom"), "boom")
         st.created += 1
         st.last = Obj(subject=subject, embeds=list(extra_embeds), view=view)
         return st.channel, 3
@@ -164,6 +175,7 @@ def test_kick_case_when_member_left_guild(monkeypatch):
     st, bot, guild, member = setup_env(monkeypatch)
     run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
     guild.get_member = lambda i: None
+    st.fetchable = False
     assert run(aa.kick_case(bot, guild, 1, "Alice")) is True
 
 
@@ -184,3 +196,34 @@ def test_buttons_refused_to_non_staff(monkeypatch):
 
     run(scenario())
     assert sent and sent[0].get("ephemeral") is True and st.closed == []
+
+
+def test_failed_ticket_creation_releases_the_mute(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.create_fails = "none"
+    assert run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default())) is None
+    assert member.roles_added == [MUTE] and member.roles_removed == [MUTE]
+    assert st.cases == {}
+
+
+def test_ticket_creation_exception_releases_the_mute_and_does_not_raise(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.create_fails = "raise"
+    assert run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default())) is None
+    assert member.roles_removed == [MUTE] and st.cases == {}
+
+
+def test_lift_finds_member_missing_from_cache_by_fetching(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    guild.get_member = lambda i: None
+    assert run(aa.lift_case(bot, guild, 1, "Alice")) is True
+    assert member.roles_removed == [MUTE]
+
+
+def test_kick_finds_member_missing_from_cache_by_fetching(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    guild.get_member = lambda i: None
+    assert run(aa.kick_case(bot, guild, 1, "Alice")) is True
+    assert member.kicked is True

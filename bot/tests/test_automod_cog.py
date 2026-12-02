@@ -215,3 +215,11 @@ def test_unmuted_member_voice_untouched(monkeypatch):
     member.guild = Obj(id=1)
     run(cog.on_voice_state_update(member, Obj(channel=None), Obj(channel=Obj(id=5))))
     assert member.edits == []
+
+
+def test_muted_admin_is_not_policed_by_the_safety_net(monkeypatch):
+    cog, calls = make_cog(monkeypatch)
+    admin = FakeMember(admin=True, roles=[Obj(id=AutomodConfig.default().mute_role_id)])
+    msg = FakeMessage("coucou", admin, channel_id=100)
+    run(cog.on_message(msg))
+    assert not msg.deleted

@@ -18,8 +18,12 @@ class Obj:
         self.__dict__.update(kw)
 
 
+async def find(guild, user_id):
+    return guild.get_member(user_id)
+
+
 def make(monkeypatch, cases, channel=True, member=True):
-    state = Obj(alerts=[], touched=[], closed=[])
+    state = Obj(alerts=[], touched=[], closed=[], released=[])
 
     async def due(hours):
         return cases
@@ -37,6 +41,12 @@ def make(monkeypatch, cases, channel=True, member=True):
     monkeypatch.setattr(automod_store, "touch_reminder", touch)
     monkeypatch.setattr(automod_store, "close_case", close)
     monkeypatch.setattr(am, "send_alert", alert)
+
+    async def release(guild, member, cfg):
+        state.released.append(member.mention)
+
+    monkeypatch.setattr(am.automod_actions, "release_mute", release)
+    monkeypatch.setattr(am.automod_actions, "find_member", find)
     guild = Obj(id=1,
                 get_channel=lambda i: Obj(mention="<#555>") if channel else None,
                 get_member=lambda i: Obj(mention="<@7>") if member else None)
@@ -98,3 +108,9 @@ def test_raid_ignores_old_accounts(monkeypatch):
 
     run(scenario())
     assert st.alerts == []
+
+
+def test_deleted_ticket_channel_releases_the_mute_before_closing(monkeypatch):
+    cog, guild, st = make(monkeypatch, [CASE], channel=False)
+    run(cog._process_reminders(guild, AutomodConfig.default()))
+    assert st.released == ["<@7>"] and st.closed == [(4, "closed")]

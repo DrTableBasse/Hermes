@@ -54,6 +54,28 @@ def _dossier_embed(member, rows) -> discord.Embed:
     )
 
 
+async def find_member(guild: discord.Guild, user_id: int) -> Optional[discord.Member]:
+    """Membre du serveur (cache, puis API) ; ``None`` seulement s'il est vraiment parti."""
+    member = guild.get_member(user_id)
+    if member is not None:
+        return member
+    try:
+        return await guild.fetch_member(user_id)
+    except discord.NotFound:
+        return None
+
+
+async def release_mute(guild: discord.Guild, member: discord.Member, cfg: AutomodConfig) -> None:
+    """Retire le rôle de mute et le micro serveur ; chaque échec est toléré (journalisé)."""
+    role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
+    if role is not None:
+        try:
+            await member.remove_roles(role, reason="Automod : mute levé")
+        except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+            logger.warning("Rôle de mute non retiré de %s", member.id)
+    await _set_voice_mute(member, False)
+
+
 async def open_case_for_member(bot, guild: discord.Guild, member: discord.Member,
                                cfg: AutomodConfig) -> Optional[int]:
     """Mute le membre et ouvre le ticket de dossier ; ``None`` si un cas est déjà ouvert."""
@@ -72,21 +94,27 @@ async def open_case_for_member(bot, guild: discord.Guild, member: discord.Member
         tickets = bot.get_cog("Tickets")
         if tickets is None:
             logger.error("Cog Tickets absent : cas automod non ouvert pour %s", member.id)
+            await release_mute(guild, member, cfg)
             return None
-        rows = await automod_store.recent_infractions(guild.id, member.id, cfg.strike_window_days)
-        result = await tickets.create_ticket_channel(
-            guild, member,
-            f"Automod — {len(rows)} infractions en {cfg.strike_window_days} j",
-            "Le seuil d'infractions de l'automod est atteint. Le staff examine le dossier ci-dessous ; "
-            "tu peux t'expliquer dans ce salon.",
-            extra_embeds=[_dossier_embed(member, rows)],
-            view=CaseView(bot),
-        )
-        if result is None:
-            logger.error("Ticket automod non créé pour %s", member.id)
+        try:
+            rows = await automod_store.recent_infractions(guild.id, member.id, cfg.strike_window_days)
+            result = await tickets.create_ticket_channel(
+                guild, member,
+                f"Automod — {len(rows)} infractions en {cfg.strike_window_days} j",
+                "Le seuil d'infractions de l'automod est atteint. Le staff examine le dossier ci-dessous ; "
+                "tu peux t'expliquer dans ce salon.",
+                extra_embeds=[_dossier_embed(member, rows)],
+                view=CaseView(bot),
+            )
+            if result is None:
+                raise RuntimeError("ticket non créé")
+            channel, _ = result
+            case_id = await automod_store.open_case(guild.id, member.id, channel.id)
+        except Exception:
+            # Pas de cas = personne ne pourrait lever le mute : on le retire plutôt que de laisser un orphelin.
+            logger.exception("Ouverture du cas automod impossible pour %s : mute retiré", member.id)
+            await release_mute(guild, member, cfg)
             return None
-        channel, _ = result
-        case_id = await automod_store.open_case(guild.id, member.id, channel.id)
         try:
             await member.send(embed=hermes_embed(
                 title="Tu as été mis en retrait",
@@ -104,7 +132,7 @@ async def _open_case(guild: discord.Guild, case_id: int):
     case = await automod_store.get_case(case_id)
     if case is None or case["status"] != "open":
         return None
-    return case, guild.get_member(case["user_id"])
+    return case, await find_member(guild, case["user_id"])
 
 
 async def lift_case(bot, guild: discord.Guild, case_id: int, moderator: str) -> bool:
@@ -113,14 +141,7 @@ async def lift_case(bot, guild: discord.Guild, case_id: int, moderator: str) -> 
         return False
     case, member = found
     if member is not None:
-        cfg = await automod_store.load_config(guild.id)
-        role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
-        if role is not None:
-            try:
-                await member.remove_roles(role, reason=f"Automod : mute levé par {moderator}")
-            except (discord.Forbidden, discord.NotFound, discord.HTTPException):
-                logger.warning("Rôle de mute non retiré de %s", member.id)
-        await _set_voice_mute(member, False)
+        await release_mute(guild, member, await automod_store.load_config(guild.id))
     await automod_store.close_case(case_id, moderator, "lifted")
     channel = guild.get_channel(case["ticket_channel_id"]) if case["ticket_channel_id"] else None
     if channel is not None:

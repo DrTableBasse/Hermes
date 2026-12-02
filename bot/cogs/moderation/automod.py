@@ -91,10 +91,13 @@ class AutomodCog(commands.Cog):
             if case["guild_id"] != guild.id:
                 continue
             channel = guild.get_channel(case["ticket_channel_id"]) if case["ticket_channel_id"] else None
+            member = await automod_actions.find_member(guild, case["user_id"])
             if channel is None:
+                # Ticket fermé sans décision : le mute ne doit pas rester sans cas ni voie de sortie.
+                if member is not None:
+                    await automod_actions.release_mute(guild, member, cfg)
                 await automod_store.close_case(case["id"], "automod", "closed")
                 continue
-            member = guild.get_member(case["user_id"])
             if member is None:
                 await automod_store.close_case(case["id"], "automod", "closed")
                 await send_alert(guild, f"Cas automod fermé : le membre est parti du serveur ({channel.mention}).")
@@ -137,8 +140,9 @@ class AutomodCog(commands.Cog):
             return
         member = message.author
 
-        # Filet de sécurité : un membre muté ne parle que dans son ticket.
-        if cfg.mute_role_id and any(r.id == cfg.mute_role_id for r in member.roles):
+        # Filet de sécurité : un membre muté ne parle que dans son ticket (jamais un admin ni le staff).
+        if (cfg.mute_role_id and any(r.id == cfg.mute_role_id for r in member.roles)
+                and not self._is_exempt(member, None, cfg)):
             case = await automod_store.get_open_case(message.guild.id, member.id)
             if case is None or case["ticket_channel_id"] != message.channel.id:
                 await self._delete(message)
