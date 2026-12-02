@@ -76,6 +76,8 @@ _DEFS = [
        env="ADMIN_LOG_CHANNEL_ID", channel_name="logs-admin", channel_type="text"),
     _s("alert_channel", "Alertes de santé (bot et site en panne)", G_LOGS, "channel",
        channel_name="alertes", channel_type="text"),
+    _s("mod_report_channel", "Rapport hebdomadaire de modération", G_LOGS, "channel",
+       channel_name="rapport-moderation", channel_type="text"),
     _s("bump_channel", "Salon du bump", G_BUMP, "channel", default="1068608173310754886",
        env="BUMP_CHANNEL_ID", channel_name="bump", channel_type="text"),
     _s("bump_log_channel", "Journal du bump", G_BUMP, "channel", default="777124592552116234",
