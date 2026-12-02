@@ -18,7 +18,10 @@ services:
       - hermes
 
   bot:
-    build: ./bot
+    build:
+      context: ./bot
+      args:
+        GIT_SHA: ${GIT_SHA:-inconnue}
     restart: unless-stopped
     depends_on:
       db:
@@ -46,7 +49,10 @@ services:
       start_period: 10s
 
   backup:
-    build: ./backup
+    build:
+      context: ./backup
+      args:
+        GIT_SHA: ${GIT_SHA:-inconnue}
     restart: unless-stopped
     depends_on:
       db:
@@ -58,6 +64,7 @@ services:
       PGPASSWORD: ${PG_PASSWORD}
       PGDATABASE: ${PG_DB}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_PING_USER_ID: ${ALERT_PING_USER_ID:-}
       RCLONE_REMOTE: ${RCLONE_REMOTE:-}
       RCLONE_CONFIG: /config/rclone.conf
       TZ: Europe/Paris
@@ -81,7 +88,10 @@ services:
       start_period: 15m
 
   web-api:
-    build: ./web-api
+    build:
+      context: ./web-api
+      args:
+        GIT_SHA: ${GIT_SHA:-inconnue}
     restart: unless-stopped
     depends_on:
       db:

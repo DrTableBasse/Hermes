@@ -11,6 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Version déployée, affichée dans les alertes (passée au build par le déploiement).
+ARG GIT_SHA=inconnue
+ENV GIT_SHA=$GIT_SHA
 ENV LOG_DIR=/app/logs
 RUN mkdir -p /app/logs \
     && adduser --disabled-password --gecos "" appuser \

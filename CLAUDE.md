@@ -82,4 +82,8 @@ Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql
 
 Le service `backup` (`backup/`) sauvegarde chaque nuit à 03:30 (Europe/Paris) la base et les médias dans `./backups/` (`daily/`, `weekly/`, `monthly/`, rotation 7/4/6), teste la restauration dans un cluster jetable et alerte sur le webhook `ALERT_WEBHOOK_URL` en cas d'échec. Copie hors serveur facultative par rclone (`RCLONE_REMOTE`, config dans `backup/config/rclone.conf`, non versionnée). Restauration : `docs/ops/restauration.md`. Tests : `ci/test-backup.sh` (job CI `backup:test`).
 
+### Alertes (embed, ping, logs)
+
+Toutes les alertes (bot, web-api, sauvegarde) partent dans un seul salon, en **embed** (titre, couleur, champs Service / Détecté à / Version…). Les alertes graves pinguent `ALERT_PING_USER_ID` (seul ID autorisé dans `allowed_mentions`) ; les « rétabli » et la sauvegarde réussie ne pinguent pas. Un fichier `logs-<service>-AAAAMMJJ-HHMM.txt` (≈300 dernières lignes) est joint : **tout est nettoyé avant envoi** (`alert_format.redact` côté Python, `redact_stream` côté `backup/lib/alert.sh`) et, si le nettoyage échoue, l'embed part sans fichier (« Logs : omis »). `bot/utils/alert_format.py` et `web-api/alert_format.py` sont identiques (test d'identité). Les logs fichier (`bot.log`, `web-api.log`, `backup.log`) vivent dans le volume partagé `logs_data` (`LOG_DIR`). `GIT_SHA` (affiché dans le champ Version) est passé au build : `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build`.
+
 Attention : `ci/compose-config.sh` fait `cp .env.example .env` et écrase le `.env` racine ; ne le lancer en local qu'avec un `.env` sauvegardé (ou utiliser `docker compose --env-file .env.example config -q`).
