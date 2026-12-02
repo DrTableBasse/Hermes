@@ -3,6 +3,10 @@
  * vers web-api (réseau Docker interne) en transmettant le cookie de session.
  */
 import type {
+  AdminTicketType,
+  OpenedTicket,
+  TicketTypeInput,
+  TicketTypeWriteResult,
   AutomodCase,
   AutomodConfigUpdate,
   ModerationReport,
@@ -181,6 +185,14 @@ export const api = {
     },
   },
   admin: {
+    ticketTypes: () => request<{ types: AdminTicketType[] }>("/tickets/admin/types"),
+    createTicketType: (data: TicketTypeInput) =>
+      request<TicketTypeWriteResult>("/tickets/admin/types", send("POST", data)),
+    updateTicketType: (id: number, data: TicketTypeInput) =>
+      request<TicketTypeWriteResult>(`/tickets/admin/types/${seg(id)}`, send("PUT", data)),
+    deleteTicketType: (id: number) =>
+      request<TicketTypeWriteResult>(`/tickets/admin/types/${seg(id)}`, send("DELETE")),
+    refreshTicketPanel: () => request<{ panel_refreshed: boolean }>("/tickets/admin/panel/refresh", send("POST")),
     stats: () => request<AdminStats>("/admin/stats"),
     commands: () => request<{ commands: Record<string, boolean> }>("/admin/commands"),
     toggleCommand: (data: CommandToggle) => request<unknown>("/admin/commands/toggle", send("POST", data)),
@@ -298,6 +310,8 @@ export const api = {
     updateMyProfile: (data: StaffProfileInput) => request<Ok>("/staff/me", send("PUT", data)),
   },
   tickets: {
+    open: (typeId: number, answers: string[]) =>
+      request<OpenedTicket>("/tickets/open", send("POST", { type_id: typeId, answers })),
     list: (status: "all" | "open" | "closed" = "all", page = 1, limit = 20) =>
       request<TicketList>(`/tickets${query({ status, page, limit })}`),
   },

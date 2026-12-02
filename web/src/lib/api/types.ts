@@ -628,6 +628,52 @@ export interface TicketList {
   limit: number
 }
 
+/** Champ d'un formulaire de ticket (5 au plus par type). */
+export interface TicketTypeField {
+  label: string
+  required: boolean
+  long: boolean
+  placeholder: string | null
+}
+
+/** Type de ticket proposé aux membres (panneau Discord et page `/tickets`). */
+export interface PublicTicketType {
+  id: number
+  slug: string
+  label: string
+  emoji: string
+  description: string
+  fields: TicketTypeField[]
+}
+
+/** Type vu par l'administration, avec ses réglages. */
+export interface AdminTicketType extends PublicTicketType {
+  prefix: string
+  position: number
+  enabled: boolean
+}
+
+export interface TicketTypeInput {
+  slug?: string
+  label: string
+  emoji: string
+  description: string
+  prefix: string
+  position: number
+  enabled: boolean
+  fields: TicketTypeField[]
+}
+
+export interface OpenedTicket {
+  channel_id: string
+  guild_id: string
+}
+
+export interface TicketTypeWriteResult {
+  id: number
+  panel_refreshed: boolean
+}
+
 // ── Administration ───────────────────────────────────────────────────────────
 
 export interface AdminStats {

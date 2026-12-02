@@ -55,6 +55,8 @@ import type {
   StreakEntry,
   Tag,
   TicketList,
+  PublicTicketType,
+  AdminTicketType,
   TicketStatus,
   UserStats,
   VoiceEntry,
@@ -239,6 +241,14 @@ export const getAutomodConfig = (token: string) => apiGetOrNull<AutomodConfig>("
 
 export const getAutomodCases = (token: string) =>
   apiGetOrNull<{ cases: AutomodCase[] }>("/automod/cases", { token })
+
+/** Types de tickets actifs (`/tickets/types`) ; `null` : session absente ou API muette. */
+export const getTicketTypes = (token: string) =>
+  apiGetOrNull<{ types: PublicTicketType[] }>("/tickets/types", { token })
+
+/** Tous les types, désactivés compris (`/tickets/admin/types`, droit `tickets.manage`). */
+export const getAdminTicketTypes = (token: string) =>
+  apiGetOrNull<{ types: AdminTicketType[] }>("/tickets/admin/types", { token })
 
 export const getModerationReport = (token: string) => apiGetOrNull<ModerationReport>("/modsuite/report", { token })
 

@@ -66,6 +66,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "ticket add", group: "staff", staff: true, comment: "Ajoute un membre au ticket. Plus on est de fous." },
   { name: "ticket remove", group: "staff", staff: true, comment: "Retire un membre du ticket. Moins on est de fous." },
   { name: "ticket list", group: "staff", staff: true, comment: "La liste des tickets ouverts. Je les compte, vous les fermez." },
+  { name: "ticket panneau", group: "staff", staff: true, comment: "Publie ou met à jour le panneau d’ouverture de tickets." },
   { name: "automod statut", group: "staff", staff: true, comment: "L’état de l’automod en un coup d’œil. Le videur fait son rapport." },
   { name: "automod detection", group: "staff", staff: true, comment: "Active ou coupe une détection. Le videur choisit ses cibles." },
   { name: "automod seuils", group: "staff", staff: true, comment: "Règle les seuils : infractions, fenêtre, rafale, mentions." },

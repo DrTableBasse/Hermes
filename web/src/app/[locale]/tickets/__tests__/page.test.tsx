@@ -7,7 +7,15 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (cookieJar.has(name) ? { value: cookieJar.get(name) } : undefined) }),
 }))
 
-const api = vi.hoisted(() => ({ getSessionUser: vi.fn(), getTickets: vi.fn(), getMyTickets: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getSessionUser: vi.fn(),
+  getTickets: vi.fn(),
+  getMyTickets: vi.fn(),
+  getTicketTypes: vi.fn(),
+}))
+vi.mock("@/components/tickets/new-ticket-form", () => ({
+  NewTicketForm: ({ types }: { types: { label: string }[] }) => <div data-testid="form">{types.map(t => t.label).join(",")}</div>,
+}))
 vi.mock("@/lib/api/server", () => api)
 
 import TicketsPage from "@/app/[locale]/tickets/page"
@@ -36,6 +44,7 @@ beforeEach(() => {
     page: 1,
     limit: 20,
   })
+  api.getTicketTypes.mockResolvedValue({ types: [{ id: 1, label: "Support" }, { id: 2, label: "Autre" }] })
   api.getTickets.mockResolvedValue({ tickets: [ticket(9, { username: "Zoé" })], total: 1, page: 1, limit: 20 })
 })
 
@@ -121,5 +130,26 @@ describe("page /tickets", () => {
     render(await run({ status: "open" }))
     expect(screen.getByRole("status").textContent).toMatch(/aucun ticket/)
     expect(screen.getByRole("link", { name: "Ouverts" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("propose d'ouvrir un ticket avec les types actifs, lus avec la session", async () => {
+    render(await run())
+    expect(screen.getByRole("heading", { name: "Ouvrir un ticket" })).toBeTruthy()
+    expect(screen.getByTestId("form").textContent).toBe("Support,Autre")
+    expect(api.getTicketTypes).toHaveBeenCalledWith("tok")
+  })
+
+  it("types illisibles : message, pas de formulaire, l'historique reste affiché", async () => {
+    api.getTicketTypes.mockResolvedValue(null)
+    render(await run())
+    expect(screen.queryByTestId("form")).toBeNull()
+    expect(screen.getByText(/types de tickets sont injoignables/)).toBeTruthy()
+    expect(screen.getByRole("table")).toBeTruthy()
+  })
+
+  it("vue globale d'un administrateur : pas de formulaire d'ouverture", async () => {
+    api.getSessionUser.mockResolvedValue({ user_id: "1", is_admin: true, is_redacteur: false })
+    render(await run({ scope: "all" }))
+    expect(screen.queryByTestId("form")).toBeNull()
   })
 })

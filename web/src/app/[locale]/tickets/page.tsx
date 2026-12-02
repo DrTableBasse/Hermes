@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { NewTicketForm } from "@/components/tickets/new-ticket-form"
 import { RankPagination } from "@/components/members/rank-pagination"
 import { Chip } from "@/components/ui/chip"
 import { SectionHeading } from "@/components/ui/section-heading"
-import { getMyTickets, getSessionUser, getTickets } from "@/lib/api/server"
+import { getMyTickets, getSessionUser, getTicketTypes, getTickets } from "@/lib/api/server"
 import { seg } from "@/lib/api/query"
 import type { TicketStatus } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -67,6 +68,9 @@ export default async function TicketsPage({
         : await getMyTickets(token, status, page, LIMIT)
       : null
 
+  // Ouvrir un ticket : seulement pour ses propres tickets (pas dans la vue globale d'administration).
+  const types = token && me && scope === "mine" ? await getTicketTypes(token) : undefined
+
   return (
     <main className="relative pt-10 pb-24">
       <div className="relative mx-auto max-w-[1100px] px-6">
@@ -75,6 +79,20 @@ export default async function TicketsPage({
           title={scope === "all" ? "Tous les tickets" : "Mes tickets"}
           sub={data ? `${formatNumber(data.total)} ticket${data.total > 1 ? "s" : ""}` : undefined}
         />
+        {me && scope === "mine" && (
+          <section aria-labelledby="open-ticket" className="mt-8 rounded-[20px] border border-line bg-[rgb(19_22_42/0.92)] p-6">
+            <h2 id="open-ticket" className="m-0 mb-4 text-lg font-semibold">
+              Ouvrir un ticket
+            </h2>
+            {types ? (
+              <NewTicketForm types={types.types} />
+            ) : (
+              <p className="m-0 text-sm text-muted" role="status">
+                Les types de tickets sont injoignables pour l’instant. Réessaie dans un moment.
+              </p>
+            )}
+          </section>
+        )}
         {!me ? (
           <Note>Ton espace est injoignable pour l’instant. Reviens dans un moment.</Note>
         ) : !data ? (
