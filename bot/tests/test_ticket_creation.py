@@ -113,3 +113,31 @@ def test_channel_name_uses_the_given_prefix_and_defaults_to_ticket(monkeypatch):
     run(cog.create_ticket_channel(guild, member, "S", "D", prefix="contestation"))
     assert category.created[0]["name"] == "ticket-jean-dupont"
     assert category.created[1]["name"] == "contestation-jean-dupont"
+
+
+def test_answers_become_embed_fields_and_are_stored_with_the_type(monkeypatch):
+    import json
+    category = FakeCategory()
+    cog, guild, member, db = _setup(monkeypatch, category)
+    answers = [("Sujet", "Mon rang"), ("Description", "Il est faux"), ("Lien", "")]
+    run(cog.create_ticket_channel(guild, member, "Support — Mon rang", "d",
+                                  prefix="support", type_id=3, answers=answers))
+    sent = category.channel.sent[0]
+    names = [f.name for f in sent["embeds"][0].fields]
+    assert "Sujet" in names and "Description" in names and "Lien" not in names  # réponse vide omise
+    values = {f.name: f.value for f in sent["embeds"][0].fields}
+    assert values["Description"] == "Il est faux"
+    query, args = next(x for x in db.executed if "INSERT INTO tickets" in x[0])
+    assert 3 in args and json.loads(args[-1]) == [["Sujet", "Mon rang"], ["Description", "Il est faux"], ["Lien", ""]]
+    mentions = sent["allowed_mentions"]
+    assert mentions.everyone is False and mentions.roles is False
+
+
+def test_answer_text_cannot_ping_anyone_through_the_welcome_message(monkeypatch):
+    category = FakeCategory()
+    cog, guild, member, _ = _setup(monkeypatch, category)
+    run(cog.create_ticket_channel(guild, member, "S", "d", type_id=1,
+                                  answers=[("Sujet", "@everyone <@&123>")]))
+    sent = category.channel.sent[0]
+    assert sent["content"] == member.mention
+    assert sent["allowed_mentions"].everyone is False

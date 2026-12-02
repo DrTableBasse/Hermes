@@ -6,6 +6,7 @@ Contrôle staff : /ticket close | /ticket add | /ticket remove | /ticket list
 
 import io
 import html
+import json
 import asyncio
 import logging
 import unicodedata
@@ -165,6 +166,8 @@ class Tickets(commands.Cog):
         extra_embeds: Sequence[discord.Embed] = (),
         view: Optional[discord.ui.View] = None,
         prefix: str = "ticket",
+        type_id: Optional[int] = None,
+        answers: Optional[Sequence[tuple[str, str]]] = None,
     ) -> Optional[tuple[discord.TextChannel, int]]:
         """Crée le salon et la ligne ``tickets`` d'un membre, sans interaction.
 
@@ -206,9 +209,10 @@ class Tickets(commands.Cog):
             return None
 
         await db_manager.execute(
-            "INSERT INTO tickets (guild_id, channel_id, user_id, ticket_number, subject) "
-            "VALUES ($1, $2, $3, $4, $5)",
-            guild.id, channel.id, member.id, ticket_num, subject[:200],
+            "INSERT INTO tickets (guild_id, channel_id, user_id, ticket_number, subject, type_id, answers) "
+            "VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)",
+            guild.id, channel.id, member.id, ticket_num, subject[:200], type_id,
+            json.dumps([list(a) for a in answers], ensure_ascii=False) if answers is not None else None,
         )
 
         welcome = discord.Embed(
@@ -217,12 +221,19 @@ class Tickets(commands.Cog):
             timestamp=discord.utils.utcnow(),
         )
         welcome.add_field(name="👤 Ouvert par", value=member.mention, inline=True)
-        welcome.add_field(name="📋 Sujet", value=subject, inline=True)
-        welcome.add_field(name="📝 Description", value=description, inline=False)
+        if answers is None:
+            welcome.add_field(name="📋 Sujet", value=subject, inline=True)
+            welcome.add_field(name="📝 Description", value=description, inline=False)
+        else:
+            for label, value in answers:
+                if value:  # une réponse facultative laissée vide n'est pas affichée
+                    welcome.add_field(name=label[:256], value=value[:1024], inline=False)
         welcome.set_thumbnail(url=member.display_avatar.url)
         welcome.set_footer(text=f"Ticket #{ticket_num:04d} • Le staff vous répondra dès que possible")
+        # Seul le membre est notifié : le texte saisi (réponses) ne peut mentionner personne d'autre.
         await channel.send(content=member.mention, embeds=[welcome, *extra_embeds],
-                           view=view if view is not None else TicketControlView())
+                           view=view if view is not None else TicketControlView(),
+                           allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False))
 
         trans_ch = guild.get_channel(TICKET_TRANSCRIPT_ID)
         if trans_ch:
