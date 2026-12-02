@@ -18,7 +18,7 @@ const api = vi.hoisted(() => {
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
     "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getStaff", "getGames", "getAdminAccess",
     "getAdminRoles", "getRoleRules", "getAchievementCatalog", "getAdminChannels", "getDiscordPermissions",
-    "getCommandPermissions", "getAutomodConfig", "getAutomodCases", "getAutomodLogs",
+    "getCommandPermissions", "getAutomodConfig", "getAutomodCases", "getAutomodLogs", "getModerationReport", "getModerationAppeals", "getMemberChecks",
   ]
   return Object.fromEntries(names.map(n => [n, vi.fn()]))
 })

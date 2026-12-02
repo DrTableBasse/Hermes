@@ -1252,6 +1252,57 @@ async def automod_case_kick(case_id: int, req: ActorRequest):
     return await _automod_decide(case_id, req.actor_name, kick=True)
 
 
+# ── Modération (rapport, vérification des nouveaux, contestations) ───────────
+
+@app.get("/moderation/report", dependencies=[Depends(_require_token)])
+async def moderation_report_route():
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from utils import moderation_report
+    end = datetime.now(ZoneInfo("Europe/Paris")).date() + timedelta(days=1)
+    guild = _get_guild()
+    stats = await moderation_report.collect_stats(guild.id, end - timedelta(days=7), end)
+
+    def name_of(user_id: int) -> str:
+        member = guild.get_member(user_id)
+        return member.display_name if member is not None else str(user_id)
+
+    return {
+        "week_start": stats.week_start.isoformat(), "week_end": stats.week_end.isoformat(),
+        "infractions": stats.infractions,
+        "top_members": [{"user_id": str(u), "name": name_of(u), "count": n} for u, n in stats.top_members],
+        "cases": stats.cases, "sanctions": stats.sanctions, "appeals": stats.appeals, "checks": stats.checks,
+    }
+
+
+@app.post("/moderation/appeals/{appeal_id}/{action}", dependencies=[Depends(_require_token)])
+async def moderation_appeal_decide(appeal_id: int, action: str, req: ActorRequest):
+    from utils import appeal_actions, appeal_store
+    if action not in ("accept", "reject"):
+        raise HTTPException(status_code=404, detail="Action inconnue")
+    appeal = await appeal_store.get_appeal(appeal_id)
+    if appeal is None:
+        raise HTTPException(status_code=404, detail="Contestation introuvable")
+    ok = await appeal_actions.decide_appeal(_get_bot(), _get_guild(), appeal,
+                                            accept=action == "accept", by=req.actor_name)
+    return {"ok": ok}
+
+
+@app.post("/moderation/checks/{check_id}/{action}", dependencies=[Depends(_require_token)])
+async def moderation_check_decide(check_id: int, action: str, req: ActorRequest):
+    from utils import member_check_actions, member_check_store
+    if action not in ("approve", "kick"):
+        raise HTTPException(status_code=404, detail="Action inconnue")
+    check = await member_check_store.get_check(check_id)
+    if check is None:
+        raise HTTPException(status_code=404, detail="Vérification introuvable")
+    if check["status"] != "pending":
+        return {"ok": False, "outcome": check["status"]}
+    outcome = await member_check_actions.decide_check(_get_guild(), check, kick=action == "kick", by=req.actor_name)
+    return {"ok": outcome != "failed", "outcome": outcome}
+
+
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):

@@ -1270,6 +1270,40 @@ export interface AutomodCase {
   decision: string | null
 }
 
+export interface ModerationReport {
+  week_start: string
+  week_end: string
+  infractions: Record<string, number>
+  top_members: { user_id: Snowflake; name: string; count: number }[]
+  cases: Record<string, number>
+  sanctions: Record<string, number>
+  appeals: Record<string, number>
+  checks: Record<string, number>
+}
+
+export interface ModerationAppeal {
+  id: number
+  user_id: Snowflake
+  username: string
+  ticket_channel_id: Snowflake | null
+  status: "open" | "accepted" | "rejected"
+  reason: string
+  opened_at: string | null
+  decided_at: string | null
+  decided_by: string | null
+}
+
+export interface MemberCheck {
+  id: number
+  user_id: Snowflake
+  username: string
+  reasons: string[]
+  status: "pending" | "approved" | "kicked" | "left"
+  created_at: string | null
+  decided_at: string | null
+  decided_by: string | null
+}
+
 export interface AutomodLog {
   id: number
   user_id: Snowflake

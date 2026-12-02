@@ -25,6 +25,14 @@ async def get_open(guild_id: int, user_id: int):
     )
 
 
+async def get_appeal(appeal_id: int):
+    return await db_manager.fetchrow("SELECT * FROM appeals WHERE id = $1", appeal_id)
+
+
+async def get_appeal(appeal_id: int):
+    return await db_manager.fetchrow("SELECT * FROM appeals WHERE id = $1", appeal_id)
+
+
 async def get_by_channel(ticket_channel_id: int):
     return await db_manager.fetchrow(
         "SELECT * FROM appeals WHERE ticket_channel_id = $1 ORDER BY id DESC LIMIT 1",

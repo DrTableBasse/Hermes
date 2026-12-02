@@ -5,6 +5,7 @@
 import type {
   AutomodCase,
   AutomodConfigUpdate,
+  ModerationReport,
   AutomodGap,
   AccessUpdateResult,
   CommandPermissionsUpdateResult,
@@ -188,6 +189,11 @@ export const api = {
     automodCases: () => request<{ cases: AutomodCase[] }>("/automod/cases"),
     liftAutomodCase: (id: number) => request<{ ok: boolean }>(`/automod/cases/${seg(id)}/lift`, send("POST")),
     kickAutomodCase: (id: number) => request<{ ok: boolean }>(`/automod/cases/${seg(id)}/kick`, send("POST")),
+    moderationReport: () => request<ModerationReport>("/modsuite/report"),
+    decideAppeal: (id: number, action: "accept" | "reject") =>
+      request<{ ok: boolean }>(`/modsuite/appeals/${seg(id)}/${action}`, send("POST")),
+    decideMemberCheck: (id: number, action: "approve" | "kick") =>
+      request<{ ok: boolean; outcome?: string }>(`/modsuite/checks/${seg(id)}/${action}`, send("POST")),
     automodAudit: () => request<{ gaps: AutomodGap[] }>("/automod/audit"),
     fixAutomodAudit: () => request<{ fixed: string[] }>("/automod/audit/fix", send("POST")),
     kick: (data: ModerationAction) => request<unknown>("/admin/kick", send("POST", data)),

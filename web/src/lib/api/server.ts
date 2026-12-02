@@ -5,6 +5,9 @@ import type {
   AutomodCase,
   AutomodConfig,
   AutomodLogList,
+  MemberCheck,
+  ModerationAppeal,
+  ModerationReport,
   CommandPermissionsOverview,
   DiscordPermissionsOverview,
   AchievementCatalog,
@@ -236,6 +239,14 @@ export const getAutomodConfig = (token: string) => apiGetOrNull<AutomodConfig>("
 
 export const getAutomodCases = (token: string) =>
   apiGetOrNull<{ cases: AutomodCase[] }>("/automod/cases", { token })
+
+export const getModerationReport = (token: string) => apiGetOrNull<ModerationReport>("/modsuite/report", { token })
+
+export const getModerationAppeals = (token: string) =>
+  apiGetOrNull<{ appeals: ModerationAppeal[] }>("/modsuite/appeals", { token })
+
+export const getMemberChecks = (token: string) =>
+  apiGetOrNull<{ checks: MemberCheck[] }>("/modsuite/checks", { token })
 
 export const getAutomodLogs = (token: string, page = 1, limit = 25) =>
   apiGetOrNull<AutomodLogList>(`/automod/logs${query({ page, limit })}`, { token })

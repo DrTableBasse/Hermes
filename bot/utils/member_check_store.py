@@ -15,6 +15,14 @@ async def create_check(guild_id: int, user_id: int, reasons: Sequence[str], mess
     )
 
 
+async def get_check(check_id: int):
+    return await db_manager.fetchrow("SELECT * FROM member_checks WHERE id = $1", check_id)
+
+
+async def get_check(check_id: int):
+    return await db_manager.fetchrow("SELECT * FROM member_checks WHERE id = $1", check_id)
+
+
 async def get_by_message(message_id: int):
     return await db_manager.fetchrow("SELECT * FROM member_checks WHERE message_id = $1", message_id)
 

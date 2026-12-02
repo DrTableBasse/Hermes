@@ -8,6 +8,7 @@ from discord.ext import commands
 from utils import automod_actions, automod_store
 from utils import member_check_rules as rules
 from utils import member_check_store as store
+from utils.member_check_actions import decide_check
 from utils.embed_style import Colors, hermes_embed
 
 logger = logging.getLogger(__name__)
@@ -34,34 +35,20 @@ class CheckView(discord.ui.View):
 
     @discord.ui.button(label="Approuver", style=discord.ButtonStyle.success, custom_id="check:approve")
     async def btn_approve(self, interaction: discord.Interaction, button: discord.ui.Button):
-        row = await self._guard(interaction)
-        if row is None:
-            return
-        await store.decide(row["id"], "approved", interaction.user.display_name)
-        await interaction.response.send_message("Compte approuvé.", ephemeral=True)
+        await self._decide(interaction, kick=False)
 
     @discord.ui.button(label="Exclure", style=discord.ButtonStyle.danger, custom_id="check:kick")
     async def btn_kick(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._decide(interaction, kick=True)
+
+    async def _decide(self, interaction: discord.Interaction, *, kick: bool):
         row = await self._guard(interaction)
         if row is None:
             return
-        member = interaction.guild.get_member(row["user_id"])
-        if member is None:
-            try:
-                member = await interaction.guild.fetch_member(row["user_id"])
-            except (discord.NotFound, discord.HTTPException):
-                member = None
-        if member is None:
-            await store.decide(row["id"], "left", interaction.user.display_name)
-            await interaction.response.send_message("Le membre est déjà parti.", ephemeral=True)
-            return
-        try:
-            await member.kick(reason=f"Vérification des nouveaux ({interaction.user.display_name})")
-        except (discord.Forbidden, discord.HTTPException):
-            await interaction.response.send_message("Exclusion impossible.", ephemeral=True)
-            return
-        await store.decide(row["id"], "kicked", interaction.user.display_name)
-        await interaction.response.send_message("Membre exclu.", ephemeral=True)
+        outcome = await decide_check(interaction.guild, row, kick=kick, by=interaction.user.display_name)
+        text = {"approved": "Compte approuvé.", "kicked": "Membre exclu.",
+                "left": "Le membre est déjà parti.", "failed": "Exclusion impossible."}[outcome]
+        await interaction.response.send_message(text, ephemeral=outcome in ("left", "failed"))
 
 
 class MemberCheckCog(commands.Cog):
