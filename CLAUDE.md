@@ -108,3 +108,14 @@ Design et décisions : `docs/superpowers/specs/2026-12-02-moderation-suite-desig
 - **Vérification des nouveaux** (`cogs/moderation/member_check.py`) : un compte plus jeune que `raid_account_age_days` est signalé dans le salon du journal automod avec les boutons Approuver / Exclure (staff). Aucune restriction automatique. Sans salon de journal réglé, rien n'est signalé.
 - **Contestation** (`cogs/moderation/appeals.py`, `utils/appeal_actions.py`) : `/contester` (réservé aux membres ayant un avertissement, une infraction automod récente, un cas ouvert ou une sanction du staff) ouvre un ticket avec le dossier ; Accepter lève le mute automod ouvert et remet le compteur de strikes à zéro (`count_strikes` lit `appeals`) ; si la levée échoue, la contestation redevient ouverte, Refuser prévient le membre. Les avertissements manuels ne sont jamais effacés automatiquement.
 
+
+---
+
+## Panneau de tickets
+
+Design et plan : `docs/superpowers/specs/2026-12-03-ticket-panel-design.md`. Migration `033_ticket_types.sql` (colonnes `slug`, `prefix`, `position`, `enabled`, `fields` sur `ticket_types`, `answers` sur `tickets`, 5 types de départ ; n'est pas dans `init.sql`, les tables tickets viennent des migrations 003-012).
+
+- **Panneau Discord** (`cogs/system/ticket_panel.py`) : un message permanent (ligne `ticket_panels`) avec une liste déroulante (vue persistante, `custom_id` `ticket_panel_select`) ; chaque type ouvre un formulaire de 5 champs au plus (`ticket_types.fields`). `/ticket panneau [salon]` (admin) publie ou met à jour le message ; le salon est mémorisé.
+- **Types** : édités sur `/admin/tickets` (droit `tickets.manage`) ; web-api écrit en base puis appelle `POST /tickets/panel/refresh` du bot (un échec n'annule pas l'écriture, le site le signale). 25 types actifs au plus (limite de Discord). Un type référencé par des tickets ne se supprime pas : on le désactive.
+- **Site** : `/tickets` propose le même formulaire (`GET /tickets/types`, `POST /tickets/open` limité à 3/min, l'identité vient de la session) ; le bot crée le salon via `POST /tickets/open` (interne).
+- **Règle** : un seul ticket de panneau ouvert par membre (`type_id IS NOT NULL`) ; les tickets automod et contestation ne comptent pas. Verrou par membre contre la double création.
