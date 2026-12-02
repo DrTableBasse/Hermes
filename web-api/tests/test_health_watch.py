@@ -97,9 +97,11 @@ def test_base_illisible_donne_inconnu_et_non_panne(monkeypatch, fake_db):
 
 def test_trois_pannes_un_message_puis_retablissement():
     sent = []
+    kinds = []
 
-    async def send(text):
+    async def send(text, kind):
         sent.append(text)
+        kinds.append(kind)
 
     async def scenario():
         tracker = DownTracker(threshold=3)
@@ -109,12 +111,13 @@ def test_trois_pannes_un_message_puis_retablissement():
     assert len(sent) == 2
     assert "le bot ne répond plus" in sent[0] and "21:04" in sent[0]
     assert "rétabli" in sent[1]
+    assert kinds == ["bot_down", "bot_recovered"]
 
 
 def test_etat_inconnu_ne_compte_pas_comme_un_echec():
     sent = []
 
-    async def send(text):
+    async def send(text, kind):
         sent.append(text)
 
     async def scenario():
