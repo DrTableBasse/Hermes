@@ -98,3 +98,13 @@ Réglages : table `automod_config` (une ligne par serveur), modifiés par `/auto
 
 Piège Discord : les autorisations de rôle l'emportent sur les refus. Un salon où un autre rôle (ex. `Membre`) autorise l'écriture rend le rôle `mute` inopérant ; `/automod audit` (ou le bouton du site) liste ces salons et `corriger` pose les refus manquants. Le filet de `on_message` supprime de toute façon les messages d'un membre muté hors de son ticket. Migration `028_automod.sql` : à appliquer avec `db/migrate.sh`.
 
+---
+
+## Modération (suite de l'automod)
+
+Design et décisions : `docs/superpowers/specs/2026-12-02-moderation-suite-design.md`. Migration `031_moderation_suite.sql` (tables `moderation_reports`, `member_checks`, `appeals`).
+
+- **Rapport hebdo** (`cogs/moderation/mod_report.py`, `utils/moderation_report.py`) : lundi 09:00 Europe/Paris, couvre les 7 jours précédents, un seul envoi par semaine (`moderation_reports`), rattrapé dans la semaine si le bot était arrêté. Salon : réglage `mod_report_channel`, sinon le salon du journal automod. `/moderation rapport` le génère à la demande.
+- **Vérification des nouveaux** (`cogs/moderation/member_check.py`) : un compte plus jeune que `raid_account_age_days` est signalé dans le salon du journal automod avec les boutons Approuver / Exclure (staff). Aucune restriction automatique. Sans salon de journal réglé, rien n'est signalé.
+- **Contestation** (`cogs/moderation/appeals.py`, `utils/appeal_actions.py`) : `/contester` ouvre un ticket avec le dossier ; Accepter lève le mute automod ouvert et remet le compteur de strikes à zéro (`count_strikes` lit `appeals`), Refuser prévient le membre. Les avertissements manuels ne sont jamais effacés automatiquement.
+

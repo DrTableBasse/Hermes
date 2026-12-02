@@ -85,7 +85,10 @@ async def count_strikes(guild_id: int, user_id: int, window_days: int) -> int:
           AND l.created_at > GREATEST(
                 NOW() - make_interval(days => $3),
                 COALESCE((SELECT MAX(c.decided_at) FROM automod_cases c
-                          WHERE c.guild_id = $1 AND c.user_id = $2), '-infinity'::timestamptz))
+                          WHERE c.guild_id = $1 AND c.user_id = $2), '-infinity'::timestamptz),
+                COALESCE((SELECT MAX(a.decided_at) FROM appeals a
+                          WHERE a.guild_id = $1 AND a.user_id = $2 AND a.status = 'accepted'),
+                         '-infinity'::timestamptz))
         """,
         guild_id, user_id, window_days,
     )
