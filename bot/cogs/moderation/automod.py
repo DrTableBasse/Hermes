@@ -182,8 +182,7 @@ class AutomodCog(commands.Cog):
             try:
                 await member.send(embed=hermes_embed(
                     title="Message supprimé",
-                    description=(f"Ton message a été supprimé : {label}.
-"
+                    description=(f"Ton message a été supprimé : {label}.\n"
                                  f"**Infraction {strikes}/{cfg.strike_threshold}** sur {cfg.strike_window_days} jours."),
                     color=Colors.ORANGE,
                 ))
