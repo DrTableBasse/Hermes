@@ -1194,6 +1194,64 @@ async def settings_reload():
     return {"ok": True}
 
 
+# ── Automod : appelé par web-api (page d'administration) ─────────────────────
+
+def _automod_gap_payload(gap) -> dict:
+    return {"channel_id": str(gap.channel_id), "name": gap.name, "missing": list(gap.missing),
+            "overridden_by": [str(r) for r in gap.overridden_by]}
+
+
+async def _mute_role_and_gaps(guild: discord.Guild):
+    from utils import automod_audit, automod_store
+    cfg = await automod_store.load_config(guild.id)
+    role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
+    if role is None:
+        raise HTTPException(status_code=404, detail="Rôle de mute introuvable")
+    return role, await automod_audit.run_audit(guild, role.id)
+
+
+@app.post("/automod/reload", dependencies=[Depends(_require_token)])
+async def automod_reload():
+    guild = _get_guild()
+    cog = _get_bot().get_cog("AutomodCog")
+    if cog is not None:
+        await cog.reload_config(guild.id)
+    return {"ok": True}
+
+
+@app.get("/automod/audit", dependencies=[Depends(_require_token)])
+async def automod_audit_route():
+    _, gaps = await _mute_role_and_gaps(_get_guild())
+    return {"gaps": [_automod_gap_payload(g) for g in gaps]}
+
+
+@app.post("/automod/audit/fix", dependencies=[Depends(_require_token)])
+async def automod_audit_fix(req: ActorRequest):
+    from utils import automod_audit
+    guild = _get_guild()
+    role, gaps = await _mute_role_and_gaps(guild)
+    fixed = await automod_audit.apply_mute_overwrites(guild, role, gaps)
+    return {"fixed": [str(c) for c in fixed]}
+
+
+async def _automod_decide(case_id: int, actor_name: str, kick: bool) -> dict:
+    from utils import automod_actions, automod_store
+    if await automod_store.get_case(case_id) is None:
+        raise HTTPException(status_code=404, detail="Cas introuvable")
+    action = automod_actions.kick_case if kick else automod_actions.lift_case
+    return {"ok": await action(_get_bot(), _get_guild(), case_id, actor_name)}
+
+
+@app.post("/automod/cases/{case_id}/lift", dependencies=[Depends(_require_token)])
+async def automod_case_lift(case_id: int, req: ActorRequest):
+    return await _automod_decide(case_id, req.actor_name, kick=False)
+
+
+@app.post("/automod/cases/{case_id}/kick", dependencies=[Depends(_require_token)])
+async def automod_case_kick(case_id: int, req: ActorRequest):
+    return await _automod_decide(case_id, req.actor_name, kick=True)
+
+
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):
