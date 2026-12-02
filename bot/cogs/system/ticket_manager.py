@@ -14,6 +14,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 from datetime import datetime
+from typing import Optional, Sequence
 
 from utils import settings
 from utils.database import db_manager
@@ -154,14 +155,25 @@ class Tickets(commands.Cog):
                 )
         await interaction.response.send_modal(NewTicketModal())
 
-    async def _create_ticket(self, interaction: discord.Interaction, sujet: str, description: str):
-        guild = interaction.guild
+    async def create_ticket_channel(
+        self,
+        guild: discord.Guild,
+        member: discord.Member,
+        subject: str,
+        description: str,
+        *,
+        extra_embeds: Sequence[discord.Embed] = (),
+        view: Optional[discord.ui.View] = None,
+    ) -> Optional[tuple[discord.TextChannel, int]]:
+        """Crée le salon et la ligne ``tickets`` d'un membre, sans interaction.
 
+        Le membre garde l'écriture dans son salon (surcharge de membre : elle l'emporte sur un
+        rôle de mute). Renvoie ``(salon, numéro)``, ou ``None`` si la catégorie est introuvable
+        ou si Discord refuse la création.
+        """
         category = guild.get_channel(settings.get_int('ticket_category', DEFAULT_TICKET_CATEGORY_ID))
         if not category:
-            return await interaction.followup.send(
-                "❌ Catégorie de tickets introuvable. Contactez un administrateur.", ephemeral=True
-            )
+            return None
 
         ticket_num = (
             await db_manager.fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id = $1", guild.id) or 0
@@ -169,7 +181,7 @@ class Tickets(commands.Cog):
 
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
-            interaction.user: discord.PermissionOverwrite(
+            member: discord.PermissionOverwrite(
                 read_messages=True, send_messages=True, attach_files=True
             ),
             guild.me: discord.PermissionOverwrite(
@@ -183,35 +195,33 @@ class Tickets(commands.Cog):
                     read_messages=True, send_messages=True
                 )
 
-        channel_name = f"ticket-{_slug(interaction.user.display_name)}"
         try:
             channel = await category.create_text_channel(
-                name=channel_name,
+                name=f"ticket-{_slug(member.display_name)}",
                 overwrites=overwrites,
-                topic=f"Ticket de {interaction.user} | {sujet[:80]}",
+                topic=f"Ticket de {member} | {subject[:80]}",
             )
         except discord.Forbidden:
-            return await interaction.followup.send(
-                "❌ Je n'ai pas la permission de créer des salons dans cette catégorie.", ephemeral=True
-            )
+            return None
 
         await db_manager.execute(
             "INSERT INTO tickets (guild_id, channel_id, user_id, ticket_number, subject) "
             "VALUES ($1, $2, $3, $4, $5)",
-            guild.id, channel.id, interaction.user.id, ticket_num, sujet[:200],
+            guild.id, channel.id, member.id, ticket_num, subject[:200],
         )
 
         welcome = discord.Embed(
-            title=f"🎫 Ticket #{ticket_num:04d} — {sujet}",
+            title=f"🎫 Ticket #{ticket_num:04d} — {subject}",
             color=0x5865F2,
             timestamp=discord.utils.utcnow(),
         )
-        welcome.add_field(name="👤 Ouvert par", value=interaction.user.mention, inline=True)
-        welcome.add_field(name="📋 Sujet", value=sujet, inline=True)
+        welcome.add_field(name="👤 Ouvert par", value=member.mention, inline=True)
+        welcome.add_field(name="📋 Sujet", value=subject, inline=True)
         welcome.add_field(name="📝 Description", value=description, inline=False)
-        welcome.set_thumbnail(url=interaction.user.display_avatar.url)
+        welcome.set_thumbnail(url=member.display_avatar.url)
         welcome.set_footer(text=f"Ticket #{ticket_num:04d} • Le staff vous répondra dès que possible")
-        await channel.send(content=interaction.user.mention, embed=welcome, view=TicketControlView())
+        await channel.send(content=member.mention, embeds=[welcome, *extra_embeds],
+                           view=view if view is not None else TicketControlView())
 
         trans_ch = guild.get_channel(TICKET_TRANSCRIPT_ID)
         if trans_ch:
@@ -220,12 +230,22 @@ class Tickets(commands.Cog):
                 color=discord.Color.green(),
                 timestamp=discord.utils.utcnow(),
             )
-            log_e.add_field(name="Utilisateur", value=f"{interaction.user.mention} (`{interaction.user.id}`)")
+            log_e.add_field(name="Utilisateur", value=f"{member.mention} (`{member.id}`)")
             log_e.add_field(name="Salon", value=channel.mention)
-            log_e.add_field(name="Sujet", value=sujet)
+            log_e.add_field(name="Sujet", value=subject)
             log_e.add_field(name="Description", value=description[:500], inline=False)
             await trans_ch.send(embed=log_e)
 
+        return channel, ticket_num
+
+    async def _create_ticket(self, interaction: discord.Interaction, sujet: str, description: str):
+        result = await self.create_ticket_channel(interaction.guild, interaction.user, sujet, description)
+        if result is None:
+            return await interaction.followup.send(
+                "❌ Catégorie de tickets introuvable ou création refusée. Contactez un administrateur.",
+                ephemeral=True,
+            )
+        channel, _ = result
         await interaction.followup.send(f"✅ Votre ticket a été créé : {channel.mention}", ephemeral=True)
 
     # ── Fermeture ─────────────────────────────────────────────────────────────
