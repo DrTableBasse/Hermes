@@ -50,7 +50,8 @@ class ModerationReportCog(commands.Cog):
             channel = await self._find_channel(guild)
             if channel is None:
                 logger.warning("Rapport de modération : aucun salon (réglage mod_report_channel)")
-                raise LookupError("aucun salon")
+                await moderation_report.release_week(start)
+                return
             stats = await moderation_report.collect_stats(guild.id, start, end)
             await channel.send(embed=moderation_report.build_embed(stats), allowed_mentions=NO_PING)
         except Exception:
