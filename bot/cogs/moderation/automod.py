@@ -10,7 +10,7 @@ from typing import Optional
 import discord
 from discord.ext import commands, tasks
 
-from utils import automod_store, settings
+from utils import automod_actions, automod_store, settings
 from utils.automod_rules import (
     AutomodConfig, RaidTracker, SpamTracker, Violation, check_message,
 )
@@ -34,6 +34,7 @@ class AutomodCog(commands.Cog):
         self._raid = RaidTracker()
 
     async def cog_load(self):
+        self.bot.add_view(automod_actions.CaseView(self.bot))
         self._reload_all.start()
 
     async def cog_unload(self):
@@ -148,7 +149,20 @@ class AutomodCog(commands.Cog):
             logger.warning("Journal automod : envoi impossible dans %s", cfg.log_channel_id)
 
     async def _escalate(self, member: discord.Member, cfg: AutomodConfig) -> None:
-        """Rempli par la tâche d'escalade (mute + ticket)."""
+        """Seuil de strikes atteint : mute + ticket de dossier (un seul cas à la fois)."""
+        await automod_actions.open_case_for_member(self.bot, member.guild, member, cfg)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member: discord.Member, before, after):
+        """Un membre muté qui rejoint un vocal voit son micro coupé côté serveur."""
+        if after.channel is None or before.channel is not None:
+            return
+        cfg = await self.get_config(member.guild.id)
+        if cfg.mute_role_id and any(r.id == cfg.mute_role_id for r in member.roles):
+            try:
+                await member.edit(mute=True)
+            except (discord.Forbidden, discord.NotFound, discord.HTTPException):
+                logger.warning("Micro serveur impossible pour %s", member.id)
 
 
 async def setup(bot):

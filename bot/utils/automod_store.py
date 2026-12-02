@@ -88,6 +88,13 @@ async def get_case(case_id: int):
     return await db_manager.fetchrow("SELECT * FROM automod_cases WHERE id = $1", case_id)
 
 
+async def get_case_by_channel(ticket_channel_id: int):
+    return await db_manager.fetchrow(
+        "SELECT * FROM automod_cases WHERE ticket_channel_id = $1 ORDER BY id DESC LIMIT 1",
+        ticket_channel_id,
+    )
+
+
 async def list_cases(guild_id: int, only_open: bool = True, limit: int = 50):
     return await db_manager.fetch(
         "SELECT * FROM automod_cases WHERE guild_id = $1 AND ($2 = FALSE OR status = 'open') "

@@ -1,0 +1,186 @@
+"""Escalade automod : mute, ticket, dossier ; lever le mute, expulser, boutons du ticket."""
+import asyncio
+import os
+import sys
+
+import discord
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from utils import automod_actions as aa  # noqa: E402
+from utils import automod_store  # noqa: E402
+from utils.automod_rules import AutomodConfig  # noqa: E402
+
+run = asyncio.run
+MUTE = AutomodConfig.default().mute_role_id
+
+
+class Obj:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class FakeMember(Obj):
+    def __init__(self, id_=7, dm_forbidden=False, kick_gone=False):
+        super().__init__(id=id_, mention=f"<@{id_}>", display_name="Jean", voice=None, roles_added=[],
+                         roles_removed=[], kicked=False, dms=[], edits=[])
+        self.dm_forbidden, self.kick_gone = dm_forbidden, kick_gone
+
+    async def add_roles(self, role, reason=None):
+        self.roles_added.append(role.id)
+
+    async def remove_roles(self, role, reason=None):
+        self.roles_removed.append(role.id)
+
+    async def edit(self, **kw):
+        self.edits.append(kw)
+
+    async def kick(self, reason=None):
+        if self.kick_gone:
+            raise discord.NotFound(Obj(status=404, reason="x"), "gone")
+        self.kicked = True
+
+    async def send(self, **kw):
+        if self.dm_forbidden:
+            raise discord.Forbidden(Obj(status=403, reason="x"), "closed")
+        self.dms.append(kw)
+
+
+class FakeChannel(Obj):
+    def __init__(self):
+        super().__init__(id=555, mention="<#555>", sent=[])
+
+    async def send(self, *a, **kw):
+        self.sent.append((a, kw))
+
+
+class State(Obj):
+    pass
+
+
+def setup_env(monkeypatch, member=None, existing=None):
+    st = State(cases={}, created=0, next_id=1, channel=FakeChannel(), closed=[], warns=[])
+    member = member or FakeMember()
+    role = Obj(id=MUTE)
+    guild = Obj(id=1, get_role=lambda i: role if i == MUTE else None,
+                get_member=lambda i: member if i == member.id else None,
+                get_channel=lambda i: st.channel if i == 555 else None)
+    member.guild = guild
+
+    async def create_ticket_channel(g, m, subject, description, *, extra_embeds=(), view=None):
+        await asyncio.sleep(0)
+        st.created += 1
+        st.last = Obj(subject=subject, embeds=list(extra_embeds), view=view)
+        return st.channel, 3
+
+    bot = Obj(get_cog=lambda name: Obj(create_ticket_channel=create_ticket_channel))
+
+    async def get_open_case(g, u):
+        return next((c for c in st.cases.values() if c["user_id"] == u and c["status"] == "open"), None)
+
+    async def open_case(g, u, ch):
+        i = st.next_id
+        st.next_id += 1
+        st.cases[i] = {"id": i, "guild_id": g, "user_id": u, "ticket_channel_id": ch, "status": "open"}
+        return i
+
+    async def get_case(i):
+        return st.cases.get(i)
+
+    async def get_case_by_channel(ch):
+        return next((c for c in st.cases.values() if c["ticket_channel_id"] == ch), None)
+
+    async def close_case(i, by, decision):
+        st.cases[i]["status"] = decision
+        st.closed.append((i, by, decision))
+
+    async def recent(*a, **k):
+        return [{"reason": "mot: mot bloqué : x", "channel_id": 9, "created_at": None}] * 5
+
+    monkeypatch.setattr(automod_store, "get_open_case", get_open_case)
+    monkeypatch.setattr(automod_store, "open_case", open_case)
+    monkeypatch.setattr(automod_store, "get_case", get_case)
+    monkeypatch.setattr(automod_store, "get_case_by_channel", get_case_by_channel)
+    monkeypatch.setattr(automod_store, "close_case", close_case)
+    monkeypatch.setattr(automod_store, "recent_infractions", recent)
+
+    async def load_config(g):
+        return AutomodConfig.default()
+
+    monkeypatch.setattr(automod_store, "load_config", load_config)
+    return st, bot, guild, member
+
+
+def test_concurrent_escalations_open_a_single_case_and_ticket(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+
+    async def scenario():
+        cfg = AutomodConfig.default()
+        return await asyncio.gather(*[aa.open_case_for_member(bot, guild, member, cfg) for _ in range(20)])
+
+    results = run(scenario())
+    assert st.created == 1 and len(st.cases) == 1
+    assert [r for r in results if r is not None] == [1]
+    assert member.roles_added == [MUTE]
+
+
+def test_escalation_survives_closed_dms_and_dossier_lists_infractions(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch, FakeMember(dm_forbidden=True))
+    case_id = run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert case_id == 1 and st.cases[1]["ticket_channel_id"] == 555
+    assert "mot bloqué" in st.last.embeds[0].description
+    assert isinstance(st.last.view, aa.CaseView)
+
+
+def test_voice_member_is_server_muted_on_escalation(monkeypatch):
+    member = FakeMember()
+    member.voice = Obj(channel=Obj(id=1))
+    st, bot, guild, member = setup_env(monkeypatch, member)
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert {"mute": True} in member.edits
+
+
+def test_lift_case_removes_role_and_closes(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert run(aa.lift_case(bot, guild, 1, "Alice")) is True
+    assert member.roles_removed == [MUTE] and st.closed == [(1, "Alice", "lifted")]
+    assert run(aa.lift_case(bot, guild, 1, "Alice")) is False  # déjà décidé
+
+
+def test_lift_unknown_case_is_false(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    assert run(aa.lift_case(bot, guild, 99, "Alice")) is False
+
+
+def test_kick_case_with_member_already_gone(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch, FakeMember(kick_gone=True))
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert run(aa.kick_case(bot, guild, 1, "Alice")) is True
+    assert st.closed == [(1, "Alice", "kicked")]
+
+
+def test_kick_case_when_member_left_guild(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    guild.get_member = lambda i: None
+    assert run(aa.kick_case(bot, guild, 1, "Alice")) is True
+
+
+def test_buttons_refused_to_non_staff(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    monkeypatch.setattr(aa.settings, "get_roles", lambda g, k: [])
+    sent = []
+
+    async def send_message(*a, **kw):
+        sent.append(kw)
+
+    async def scenario():
+        view = aa.CaseView(bot)
+        user = Obj(id=9, display_name="Intrus", guild=guild, roles=[], guild_permissions=Obj(administrator=False))
+        inter = Obj(user=user, guild=guild, channel=Obj(id=555), client=bot,
+                    response=Obj(send_message=send_message))
+        await view.btn_lift.callback(inter)
+
+    run(scenario())
+    assert sent and sent[0].get("ephemeral") is True and st.closed == []

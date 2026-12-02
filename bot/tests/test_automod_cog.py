@@ -177,3 +177,41 @@ def test_delete_failure_is_tolerated(monkeypatch):
     msg.delete = boom
     run(cog.on_message(msg))
     assert len(calls.logged) == 1
+
+
+def test_escalate_opens_case_through_actions(monkeypatch):
+    from utils import automod_actions
+    seen = []
+
+    async def fake_open(bot, guild, member, cfg):
+        seen.append((guild.id, member.id))
+        return 1
+
+    monkeypatch.setattr(automod_actions, "open_case_for_member", fake_open)
+    cog = am.AutomodCog(Obj())
+    member = FakeMember()
+    run(cog._escalate(member, AutomodConfig.default()))
+    assert seen == [(1, 7)]
+
+
+def test_muted_member_joining_voice_is_server_muted(monkeypatch):
+    cog, calls = make_cog(monkeypatch)
+    member = FakeMember(roles=[Obj(id=AutomodConfig.default().mute_role_id)])
+    member.edits = []
+
+    async def edit(**kw):
+        member.edits.append(kw)
+
+    member.edit = edit
+    member.guild = Obj(id=1)
+    run(cog.on_voice_state_update(member, Obj(channel=None), Obj(channel=Obj(id=5))))
+    assert member.edits == [{"mute": True}]
+
+
+def test_unmuted_member_voice_untouched(monkeypatch):
+    cog, calls = make_cog(monkeypatch)
+    member = FakeMember()
+    member.edits = []
+    member.guild = Obj(id=1)
+    run(cog.on_voice_state_update(member, Obj(channel=None), Obj(channel=Obj(id=5))))
+    assert member.edits == []
