@@ -16,7 +16,7 @@ from fastapi import Path as FastApiPath
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from cogs.fun.game_manager import GameRefused
 from config import BOT_API_PORT, BOT_API_TOKEN
@@ -1305,6 +1305,52 @@ async def moderation_check_decide(check_id: int, action: str, req: ActorRequest)
         return {"ok": False, "outcome": check["status"]}
     outcome = await member_check_actions.decide_check(_get_guild(), check, kick=action == "kick", by=req.actor_name)
     return {"ok": outcome not in ("failed", "already"), "outcome": outcome}
+
+
+class OpenTicketRequest(BaseModel):
+    user_id: int
+    type_id: int
+    answers: list[str] = Field(max_length=5)
+
+    @field_validator("answers")
+    @classmethod
+    def _answers_length(cls, value: list[str]) -> list[str]:
+        if any(len(a) > 1000 for a in value):
+            raise ValueError("Réponse trop longue")
+        return value
+
+
+@app.post("/tickets/open", dependencies=[Depends(_require_token)])
+async def tickets_open(req: OpenTicketRequest):
+    """Ouvre un ticket de panneau pour un membre (demandé par le site) : même logique que le formulaire Discord."""
+    from utils import automod_actions, ticket_types
+    guild = _get_guild()
+    try:
+        member = await automod_actions.find_member(guild, req.user_id)
+    except discord.HTTPException:
+        logging.getLogger(__name__).exception("Membre %s introuvable (erreur API)", req.user_id)
+        return {"status": "failed", "channel_id": None, "guild_id": str(guild.id), "errors": []}
+    if member is None:
+        return {"status": "not_member", "channel_id": None, "guild_id": str(guild.id), "errors": []}
+    result = await ticket_types.create_ticket_from_type(_get_bot(), guild, member, req.type_id, req.answers)
+    return {
+        "status": result.status,
+        "channel_id": str(result.channel.id) if result.channel is not None else None,
+        "guild_id": str(guild.id),
+        "errors": result.errors,
+    }
+
+
+@app.post("/tickets/panel/refresh", dependencies=[Depends(_require_token)])
+async def tickets_panel_refresh():
+    """Met à jour le message du panneau (types modifiés depuis le site)."""
+    from cogs.system import ticket_panel
+    try:
+        message = await ticket_panel.publish_panel(_get_bot(), _get_guild())
+    except discord.HTTPException:
+        logging.getLogger(__name__).exception("Panneau de tickets non mis à jour")
+        return {"ok": False, "updated": False}
+    return {"ok": True, "updated": message is not None}
 
 
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
