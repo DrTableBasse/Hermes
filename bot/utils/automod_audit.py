@@ -88,6 +88,47 @@ async def run_audit(guild: discord.Guild, role_id: int,
                            excluded_category_ids)
 
 
+async def lock_member(guild: discord.Guild, member: discord.Member, gaps: Sequence[AuditGap]) -> list[int]:
+    """Refuse au membre lui-même l'écriture et la voix là où un autre rôle les autorise.
+
+    Une surcharge de membre l'emporte sur toutes les surcharges de rôle ; aucun droit de rôle n'est
+    modifié. Un salon où le membre a déjà une surcharge propre n'est pas touché. Renvoie les salons verrouillés.
+    """
+    locked: list[int] = []
+    for gap in gaps:
+        if not gap.overridden_by:
+            continue
+        channel = guild.get_channel(gap.channel_id)
+        if channel is None:
+            continue
+        overwrite = channel.overwrites_for(member)
+        if not overwrite.is_empty():
+            continue
+        overwrite.update(**{p: False for p in REQUIRED_DENIES})
+        try:
+            await channel.set_permissions(member, overwrite=overwrite, reason="Automod : membre muté")
+        except (discord.Forbidden, discord.HTTPException):
+            logger.warning("Verrou du membre impossible sur %s", gap.channel_id)
+            continue
+        locked.append(gap.channel_id)
+    return locked
+
+
+async def unlock_member(guild: discord.Guild, member: discord.Member, channel_ids: Sequence[int]) -> None:
+    """Retire les surcharges posées par ``lock_member`` (et seulement celles-là)."""
+    for channel_id in channel_ids:
+        channel = guild.get_channel(channel_id)
+        if channel is None:
+            continue
+        overwrite = channel.overwrites_for(member)
+        if not all(getattr(overwrite, p) is False for p in REQUIRED_DENIES):
+            continue  # modifiée à la main depuis : on la laisse
+        try:
+            await channel.set_permissions(member, overwrite=None, reason="Automod : mute levé")
+        except (discord.Forbidden, discord.HTTPException):
+            logger.warning("Verrou du membre non retiré sur %s", channel_id)
+
+
 async def apply_mute_overwrites(guild: discord.Guild, role: discord.Role,
                                 gaps: Sequence[AuditGap]) -> list[int]:
     """Refuse au rôle exactement les droits manquants ; les autres surcharges restent intactes."""

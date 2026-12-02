@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Optional
+from typing import Optional, Sequence
 
 import discord
 
-from utils import automod_store, settings
+from utils import automod_audit, automod_store, settings
 from utils.automod_rules import AutomodConfig
 from utils.database import warn_manager
 from utils.embed_style import Colors, hermes_embed
@@ -65,8 +65,10 @@ async def find_member(guild: discord.Guild, user_id: int) -> Optional[discord.Me
         return None
 
 
-async def release_mute(guild: discord.Guild, member: discord.Member, cfg: AutomodConfig) -> None:
-    """Retire le rôle de mute et le micro serveur ; chaque échec est toléré (journalisé)."""
+async def release_mute(guild: discord.Guild, member: discord.Member, cfg: AutomodConfig,
+                       locked_channel_ids: Sequence[int] = ()) -> None:
+    """Retire le rôle de mute, le micro serveur et les verrous de salons ; chaque échec est toléré."""
+    await automod_audit.unlock_member(guild, member, locked_channel_ids)
     role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
     if role is not None:
         try:
@@ -90,11 +92,18 @@ async def open_case_for_member(bot, guild: discord.Guild, member: discord.Member
             except (discord.Forbidden, discord.HTTPException):
                 logger.warning("Rôle de mute non posé sur %s", member.id)
         await _set_voice_mute(member, True)
+        locked: list[int] = []
+        if role is not None:
+            try:
+                gaps = await automod_audit.run_audit(guild, role.id, cfg.audit_excluded_category_ids)
+                locked = await automod_audit.lock_member(guild, member, gaps)
+            except Exception:
+                logger.exception("Verrous de salons impossibles pour %s", member.id)
 
         tickets = bot.get_cog("Tickets")
         if tickets is None:
             logger.error("Cog Tickets absent : cas automod non ouvert pour %s", member.id)
-            await release_mute(guild, member, cfg)
+            await release_mute(guild, member, cfg, locked)
             return None
         try:
             rows = await automod_store.recent_infractions(guild.id, member.id, cfg.strike_window_days)
@@ -109,11 +118,11 @@ async def open_case_for_member(bot, guild: discord.Guild, member: discord.Member
             if result is None:
                 raise RuntimeError("ticket non créé")
             channel, _ = result
-            case_id = await automod_store.open_case(guild.id, member.id, channel.id)
+            case_id = await automod_store.open_case(guild.id, member.id, channel.id, locked)
         except Exception:
             # Pas de cas = personne ne pourrait lever le mute : on le retire plutôt que de laisser un orphelin.
             logger.exception("Ouverture du cas automod impossible pour %s : mute retiré", member.id)
-            await release_mute(guild, member, cfg)
+            await release_mute(guild, member, cfg, locked)
             return None
         try:
             await member.send(embed=hermes_embed(
@@ -141,7 +150,8 @@ async def lift_case(bot, guild: discord.Guild, case_id: int, moderator: str) -> 
         return False
     case, member = found
     if member is not None:
-        await release_mute(guild, member, await automod_store.load_config(guild.id))
+        await release_mute(guild, member, await automod_store.load_config(guild.id),
+                           case["locked_channel_ids"] or ())
     await automod_store.close_case(case_id, moderator, "lifted")
     channel = guild.get_channel(case["ticket_channel_id"]) if case["ticket_channel_id"] else None
     if channel is not None:
@@ -158,6 +168,7 @@ async def kick_case(bot, guild: discord.Guild, case_id: int, moderator: str) -> 
         return False
     case, member = found
     if member is not None:
+        await automod_audit.unlock_member(guild, member, case["locked_channel_ids"] or ())
         try:
             await member.kick(reason=f"Automod : décision de {moderator}")
         except discord.NotFound:

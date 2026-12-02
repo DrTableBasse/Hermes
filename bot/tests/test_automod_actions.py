@@ -8,7 +8,7 @@ import discord
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils import automod_actions as aa  # noqa: E402
-from utils import automod_store  # noqa: E402
+from utils import automod_audit, automod_store  # noqa: E402
 from utils.automod_rules import AutomodConfig  # noqa: E402
 
 run = asyncio.run
@@ -54,17 +54,31 @@ class FakeChannel(Obj):
         self.sent.append((a, kw))
 
 
+class LockChannel:
+    def __init__(self, id_):
+        self.id = id_
+        self.existing = discord.PermissionOverwrite()
+        self.calls = []
+
+    def overwrites_for(self, target):
+        return self.existing
+
+    async def set_permissions(self, target, *, overwrite, reason=None):
+        self.calls.append(overwrite)
+        self.existing = overwrite if overwrite is not None else discord.PermissionOverwrite()
+
+
 class State(Obj):
     pass
 
 
 def setup_env(monkeypatch, member=None, existing=None):
-    st = State(fetchable=True, create_fails=None, cases={}, created=0, next_id=1, channel=FakeChannel(), closed=[], warns=[])
+    st = State(gaps=[], lock_channel=LockChannel(12), fetchable=True, create_fails=None, cases={}, created=0, next_id=1, channel=FakeChannel(), closed=[], warns=[])
     member = member or FakeMember()
     role = Obj(id=MUTE)
     guild = Obj(id=1, get_role=lambda i: role if i == MUTE else None,
                 get_member=lambda i: member if i == member.id else None,
-                get_channel=lambda i: st.channel if i == 555 else None)
+                get_channel=lambda i: st.channel if i == 555 else (st.lock_channel if i == 12 else None))
 
     async def fetch_member(i):
         if i == member.id and st.fetchable:
@@ -89,10 +103,11 @@ def setup_env(monkeypatch, member=None, existing=None):
     async def get_open_case(g, u):
         return next((c for c in st.cases.values() if c["user_id"] == u and c["status"] == "open"), None)
 
-    async def open_case(g, u, ch):
+    async def open_case(g, u, ch, locked=()):
         i = st.next_id
         st.next_id += 1
-        st.cases[i] = {"id": i, "guild_id": g, "user_id": u, "ticket_channel_id": ch, "status": "open"}
+        st.cases[i] = {"id": i, "guild_id": g, "user_id": u, "ticket_channel_id": ch, "status": "open",
+                       "locked_channel_ids": list(locked)}
         return i
 
     async def get_case(i):
@@ -119,6 +134,11 @@ def setup_env(monkeypatch, member=None, existing=None):
         return AutomodConfig.default()
 
     monkeypatch.setattr(automod_store, "load_config", load_config)
+
+    async def run_audit(g, role_id, excluded=()):
+        return st.gaps
+
+    monkeypatch.setattr(automod_audit, "run_audit", run_audit)
     return st, bot, guild, member
 
 
@@ -227,3 +247,35 @@ def test_kick_finds_member_missing_from_cache_by_fetching(monkeypatch):
     guild.get_member = lambda i: None
     assert run(aa.kick_case(bot, guild, 1, "Alice")) is True
     assert member.kicked is True
+
+
+def test_member_is_locked_out_of_channels_where_another_role_allows_writing(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.gaps = [automod_audit.AuditGap(12, "annonce", (), (20,)), automod_audit.AuditGap(13, "x", ("speak",), ())]
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert st.cases[1]["locked_channel_ids"] == [12]
+    assert st.lock_channel.existing.send_messages is False
+
+
+def test_lift_removes_the_member_lock(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.gaps = [automod_audit.AuditGap(12, "annonce", (), (20,))]
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    run(aa.lift_case(bot, guild, 1, "Alice"))
+    assert st.lock_channel.existing.is_empty()
+
+
+def test_failed_ticket_creation_also_removes_the_lock(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.gaps = [automod_audit.AuditGap(12, "annonce", (), (20,))]
+    st.create_fails = "none"
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    assert st.lock_channel.existing.is_empty() and st.cases == {}
+
+
+def test_kick_removes_the_lock_before_kicking(monkeypatch):
+    st, bot, guild, member = setup_env(monkeypatch)
+    st.gaps = [automod_audit.AuditGap(12, "annonce", (), (20,))]
+    run(aa.open_case_for_member(bot, guild, member, AutomodConfig.default()))
+    run(aa.kick_case(bot, guild, 1, "Alice"))
+    assert st.lock_channel.existing.is_empty() and member.kicked is True

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import fields
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from utils.automod_rules import AutomodConfig
 from utils.database import db_manager
@@ -102,11 +102,12 @@ async def recent_infractions(guild_id: int, user_id: int, window_days: int, limi
     )
 
 
-async def open_case(guild_id: int, user_id: int, ticket_channel_id: int) -> int:
+async def open_case(guild_id: int, user_id: int, ticket_channel_id: int,
+                    locked_channel_ids: Sequence[int] = ()) -> int:
     return await db_manager.fetchval(
-        "INSERT INTO automod_cases (guild_id, user_id, ticket_channel_id) "
-        "VALUES ($1, $2, $3) RETURNING id",
-        guild_id, user_id, ticket_channel_id,
+        "INSERT INTO automod_cases (guild_id, user_id, ticket_channel_id, locked_channel_ids) "
+        "VALUES ($1, $2, $3, $4) RETURNING id",
+        guild_id, user_id, ticket_channel_id, list(locked_channel_ids),
     )
 
 

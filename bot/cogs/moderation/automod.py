@@ -97,7 +97,8 @@ class AutomodCog(commands.Cog):
             if channel is None:
                 # Ticket fermé sans décision : le mute ne doit pas rester sans cas ni voie de sortie.
                 if member is not None:
-                    await automod_actions.release_mute(guild, member, cfg)
+                    await automod_actions.release_mute(guild, member, cfg,
+                                                       case["locked_channel_ids"] or ())
                 await automod_store.close_case(case["id"], "automod", "closed")
                 continue
             if member is None:

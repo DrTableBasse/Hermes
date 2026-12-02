@@ -42,8 +42,9 @@ def make(monkeypatch, cases, channel=True, member=True):
     monkeypatch.setattr(automod_store, "close_case", close)
     monkeypatch.setattr(am, "send_alert", alert)
 
-    async def release(guild, member, cfg):
+    async def release(guild, member, cfg, locked=()):
         state.released.append(member.mention)
+        state.released_locks = list(locked)
 
     monkeypatch.setattr(am.automod_actions, "release_mute", release)
     monkeypatch.setattr(am.automod_actions, "find_member", find)
@@ -55,7 +56,7 @@ def make(monkeypatch, cases, channel=True, member=True):
     return cog, guild, state
 
 
-CASE = {"id": 4, "guild_id": 1, "user_id": 7, "ticket_channel_id": 555}
+CASE = {"id": 4, "guild_id": 1, "user_id": 7, "ticket_channel_id": 555, "locked_channel_ids": [12]}
 
 
 def test_due_case_gets_alert_and_reminder_touched(monkeypatch):
@@ -113,4 +114,4 @@ def test_raid_ignores_old_accounts(monkeypatch):
 def test_deleted_ticket_channel_releases_the_mute_before_closing(monkeypatch):
     cog, guild, st = make(monkeypatch, [CASE], channel=False)
     run(cog._process_reminders(guild, AutomodConfig.default()))
-    assert st.released == ["<@7>"] and st.closed == [(4, "closed")]
+    assert st.released == ["<@7>"] and st.closed == [(4, "closed")] and st.released_locks == [12]

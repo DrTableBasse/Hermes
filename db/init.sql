@@ -325,7 +325,8 @@ CREATE TABLE IF NOT EXISTS automod_cases (
     decided_at        TIMESTAMPTZ,
     decided_by        VARCHAR(100),
     decision          VARCHAR(20),
-    last_reminder_at  TIMESTAMPTZ
+    last_reminder_at  TIMESTAMPTZ,
+    locked_channel_ids BIGINT[] DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_automod_cases_status ON automod_cases(guild_id, status);
 CREATE INDEX IF NOT EXISTS idx_automod_cases_user   ON automod_cases(user_id);

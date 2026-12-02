@@ -84,7 +84,7 @@ def test_close_case_rejects_unknown_decision(db):
 def test_open_case_returns_id(db):
     db.val = 12
     assert run(automod_store.open_case(1, 2, 3)) == 12
-    assert db.calls[0][2] == (1, 2, 3)
+    assert db.calls[0][2] == (1, 2, 3, [])
 
 
 def test_get_open_case_filters_on_open(db):
@@ -130,3 +130,9 @@ def test_array_ops_reject_unknown_columns(db):
     with pytest.raises(ValueError):
         run(automod_store.array_add(1, "enabled; DROP TABLE x", 1))
     assert db.calls == []
+
+
+def test_open_case_stores_locked_channels(db):
+    db.val = 5
+    run(automod_store.open_case(1, 2, 3, [10, 11]))
+    assert db.calls[0][2] == (1, 2, 3, [10, 11]) and "locked_channel_ids" in db.calls[0][1]
