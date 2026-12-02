@@ -21,7 +21,7 @@ import database as db
 import health_watch
 import push_jobs
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
-from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push
+from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod
 
 
 @asynccontextmanager
@@ -91,6 +91,7 @@ app.include_router(achievements.router)
 app.include_router(channels.router)
 app.include_router(permissions_admin.router)
 app.include_router(lfg.router)
+app.include_router(automod.router)
 app.include_router(push.router)
 app.mount("/media", MediaFiles(directory="/app/media"), name="media")
 
