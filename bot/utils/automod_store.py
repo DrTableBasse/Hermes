@@ -34,6 +34,39 @@ async def save_config(guild_id: int, **changes: Any) -> None:
     )
 
 
+_ARRAY_TYPES = {
+    "blocked_words": "text", "invite_whitelist": "text",
+    "exempt_channel_ids": "bigint", "exempt_role_ids": "bigint", "audit_excluded_category_ids": "bigint",
+}
+
+
+def _array_type(column: str) -> str:
+    if column not in _ARRAY_TYPES:
+        raise ValueError(f"Colonne de liste inconnue : {column}")
+    return _ARRAY_TYPES[column]
+
+
+async def array_add(guild_id: int, column: str, value: Any) -> None:
+    """Ajoute une valeur à une liste en une seule instruction (pas de lecture puis écriture)."""
+    t = _array_type(column)
+    await db_manager.execute(
+        f"INSERT INTO automod_config (guild_id, {column}) VALUES ($1, ARRAY[$2::{t}]) "
+        f"ON CONFLICT (guild_id) DO UPDATE SET {column} = CASE "
+        f"WHEN $2::{t} = ANY(COALESCE(automod_config.{column}, '{{}}')) THEN automod_config.{column} "
+        f"ELSE array_append(COALESCE(automod_config.{column}, '{{}}'), $2::{t}) END, updated_at = NOW()",
+        guild_id, value,
+    )
+
+
+async def array_remove(guild_id: int, column: str, value: Any) -> None:
+    t = _array_type(column)
+    await db_manager.execute(
+        f"UPDATE automod_config SET {column} = array_remove({column}, $2::{t}), updated_at = NOW() "
+        f"WHERE guild_id = $1",
+        guild_id, value,
+    )
+
+
 async def log_infraction(guild_id: int, user_id: int, rule: str, reason: str,
                          channel_id: Optional[int]) -> None:
     await db_manager.execute(

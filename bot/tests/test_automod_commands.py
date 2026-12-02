@@ -34,8 +34,20 @@ def env(monkeypatch):
     async def reload_config(gid):
         state.reloaded.append(gid)
 
+    async def array_add(gid, column, value):
+        state.saved.append((gid, ("add", column, value)))
+        current = list(getattr(state.cfg, column))
+        if value not in current:
+            state.cfg = dataclasses.replace(state.cfg, **{column: tuple(current + [value])})
+
+    async def array_remove(gid, column, value):
+        state.saved.append((gid, ("remove", column, value)))
+        state.cfg = dataclasses.replace(state.cfg, **{column: tuple(v for v in getattr(state.cfg, column) if v != value)})
+
     monkeypatch.setattr(automod_store, "load_config", load_config)
     monkeypatch.setattr(automod_store, "save_config", save_config)
+    monkeypatch.setattr(automod_store, "array_add", array_add)
+    monkeypatch.setattr(automod_store, "array_remove", array_remove)
     bot = Obj(get_cog=lambda n: Obj(reload_config=reload_config) if n == "AutomodCog" else None)
     return state, ac.AutomodCommands(bot)
 
@@ -89,3 +101,15 @@ def test_thresholds_out_of_bounds_rejected(env):
     with pytest.raises(ValueError):
         run(cmds.apply_thresholds(1, window_days=400))
     assert state.saved == []
+
+
+def test_word_and_exemption_edits_use_atomic_array_operations(env):
+    state, cmds = env
+    run(cmds.apply_word(1, "zut", add=True))
+    run(cmds.apply_exemption(1, "role", 50, add=True))
+    run(cmds.apply_exemption(1, "salon", 100, add=True))
+    run(cmds.apply_exemption(1, "salon", 100, add=False))
+    ops = [s for _, s in state.saved if isinstance(s, tuple)]
+    assert ("add", "blocked_words", "zut") in ops and ("add", "exempt_role_ids", 50) in ops
+    assert ("remove", "exempt_channel_ids", 100) in ops
+    assert not any(isinstance(s, dict) and ("blocked_words" in s or "exempt_role_ids" in s) for _, s in state.saved)

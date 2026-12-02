@@ -168,3 +168,20 @@ def test_put_config_accepts_audit_excluded_categories(env, as_user):
 def test_config_defaults_include_empty_audit_exclusions(env, as_user):
     as_user()
     assert env["client"].get("/automod/config").json()["audit_excluded_category_ids"] == []
+
+
+def test_put_config_can_clear_log_channel_and_mute_role(env, as_user):
+    as_user()
+    r = env["client"].put("/automod/config", json={"log_channel_id": None, "mute_role_id": None})
+    assert r.status_code == 200
+    sql, args = [(c[1], c[2]) for c in env["db"].calls if c[0] == "execute"][0]
+    assert "log_channel_id" in sql and "mute_role_id" in sql
+    assert args[1:] == (None, None) or list(args[1:]) == [None, None]
+
+
+def test_put_config_explicit_null_on_a_non_nullable_field_is_ignored(env, as_user):
+    as_user()
+    r = env["client"].put("/automod/config", json={"strike_threshold": None, "words_enabled": False})
+    assert r.status_code == 200
+    sql = [c[1] for c in env["db"].calls if c[0] == "execute"][0]
+    assert "strike_threshold" not in sql and "words_enabled" in sql

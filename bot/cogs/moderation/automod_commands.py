@@ -69,32 +69,35 @@ class AutomodCommands(commands.Cog):
             raise ValueError(f"Détection inconnue : {name}")
         await self._save(guild_id, **{DETECTIONS[name]: enabled})
 
+    async def _reload(self, guild_id: int) -> None:
+        cog = self.bot.get_cog("AutomodCog")
+        if cog is not None:
+            await cog.reload_config(guild_id)
+
     async def apply_word(self, guild_id: int, word: str, *, add: bool) -> bool:
         cfg = await automod_store.load_config(guild_id)
         word = word.strip()
-        words = list(cfg.blocked_words)
-        known = next((w for w in words if w.casefold() == word.casefold()), None)
+        known = next((w for w in cfg.blocked_words if w.casefold() == word.casefold()), None)
         if add:
             if known is not None or not word:
                 return False
-            if len(words) >= _MAX_WORDS:
+            if len(cfg.blocked_words) >= _MAX_WORDS:
                 raise ValueError(f"Maximum {_MAX_WORDS} mots bloqués.")
-            words.append(word[:64])
+            await automod_store.array_add(guild_id, "blocked_words", word[:64])
         else:
             if known is None:
                 return False
-            words.remove(known)
-        await self._save(guild_id, blocked_words=tuple(words))
+            await automod_store.array_remove(guild_id, "blocked_words", known)
+        await self._reload(guild_id)
         return True
 
     async def apply_exemption(self, guild_id: int, kind: str, target_id: int, *, add: bool) -> None:
         column = {"salon": "exempt_channel_ids", "role": "exempt_role_ids"}.get(kind)
         if column is None:
             raise ValueError(f"Type d'exemption inconnu : {kind}")
-        cfg = await automod_store.load_config(guild_id)
-        ids = set(getattr(cfg, column))
-        ids.add(target_id) if add else ids.discard(target_id)
-        await self._save(guild_id, **{column: tuple(sorted(ids))})
+        op = automod_store.array_add if add else automod_store.array_remove
+        await op(guild_id, column, target_id)
+        await self._reload(guild_id)
 
     async def apply_thresholds(self, guild_id: int, **given: Optional[int]) -> dict:
         changes = {}

@@ -5,6 +5,7 @@ Au seuil de strikes, ``_escalate`` met le membre en retrait et ouvre un ticket (
 rôle ; ``on_message`` supprime donc aussi les messages d'un membre muté hors de son ticket.
 """
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -34,6 +35,7 @@ class AutomodCog(commands.Cog):
         self._configs: dict[int, AutomodConfig] = {}
         self._spam = SpamTracker()
         self._raid = RaidTracker()
+        self._last_dm: dict[int, float] = {}
 
     async def cog_load(self):
         self.bot.add_view(automod_actions.CaseView(self.bot))
@@ -176,19 +178,29 @@ class AutomodCog(commands.Cog):
         strikes = await automod_store.count_strikes(guild.id, member.id, cfg.strike_window_days)
 
         label = _RULE_LABELS.get(violation.rule, violation.rule)
-        try:
-            await member.send(embed=hermes_embed(
-                title="Message supprimé",
-                description=(f"Ton message a été supprimé : {label}.\n"
-                             f"**Infraction {strikes}/{cfg.strike_threshold}** sur {cfg.strike_window_days} jours."),
-                color=Colors.ORANGE,
-            ))
-        except (discord.Forbidden, discord.HTTPException):
-            pass  # DM fermés : la suppression et l'escalade se font quand même
+        if self._dm_due(member.id):
+            try:
+                await member.send(embed=hermes_embed(
+                    title="Message supprimé",
+                    description=(f"Ton message a été supprimé : {label}.
+"
+                                 f"**Infraction {strikes}/{cfg.strike_threshold}** sur {cfg.strike_window_days} jours."),
+                    color=Colors.ORANGE,
+                ))
+            except (discord.Forbidden, discord.HTTPException):
+                pass  # DM fermés : la suppression et l'escalade se font quand même
 
         await self._log(guild, cfg, member, violation, strikes)
         if strikes >= cfg.strike_threshold:
             await self._escalate(member, cfg)
+
+    def _dm_due(self, user_id: int) -> bool:
+        """Un seul DM par membre toutes les 30 s : une rafale ne le noie pas sous les messages."""
+        now = time.monotonic()
+        if now - self._last_dm.get(user_id, -1e9) < 30:
+            return False
+        self._last_dm[user_id] = now
+        return True
 
     async def _log(self, guild, cfg: AutomodConfig, member, violation: Violation, strikes: int) -> None:
         channel = guild.get_channel(cfg.log_channel_id) if cfg.log_channel_id else None

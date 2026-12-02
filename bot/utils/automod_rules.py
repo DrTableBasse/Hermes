@@ -67,7 +67,10 @@ class Violation:
 
 def _normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+    # Retire aussi les caractères de mise en forme (espace de largeur nulle, trait d'union conditionnel…).
+    return "".join(
+        c for c in decomposed if not unicodedata.combining(c) and unicodedata.category(c) != "Cf"
+    ).casefold()
 
 
 def invite_codes(content: str) -> list[str]:

@@ -111,3 +111,22 @@ def test_save_config_rejects_unknown_column(db):
     with pytest.raises(ValueError):
         run(automod_store.save_config(1, **{"bad_col; DROP TABLE x": 1}))
     assert db.calls == []
+
+
+def test_array_add_is_one_atomic_statement_and_skips_known_values(db):
+    run(automod_store.array_add(1, "blocked_words", "zut"))
+    kind, sql, args = db.calls[0]
+    assert kind == "execute" and "array_append" in sql and "ON CONFLICT (guild_id) DO UPDATE" in sql
+    assert "ANY" in sql and args == (1, "zut")
+
+
+def test_array_remove_is_atomic(db):
+    run(automod_store.array_remove(1, "exempt_role_ids", 50))
+    _, sql, args = db.calls[0]
+    assert "array_remove" in sql and args == (1, 50)
+
+
+def test_array_ops_reject_unknown_columns(db):
+    with pytest.raises(ValueError):
+        run(automod_store.array_add(1, "enabled; DROP TABLE x", 1))
+    assert db.calls == []

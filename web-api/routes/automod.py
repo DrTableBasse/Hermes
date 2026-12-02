@@ -28,6 +28,7 @@ DEFAULTS = {
     "raid_account_age_days": 7, "reminder_hours": 24, "audit_excluded_category_ids": [],
 }
 _ID_FIELDS = {"mute_role_id", "log_channel_id"}
+_NULLABLE = {"mute_role_id", "log_channel_id"}  # un null explicite les vide ; ailleurs il est ignoré
 _ID_LIST_FIELDS = {"exempt_channel_ids", "exempt_role_ids", "audit_excluded_category_ids"}
 
 
@@ -96,11 +97,11 @@ async def get_config(user: dict = Depends(get_current_user)):
 @router.put("/config")
 async def put_config(body: ConfigUpdate, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
-    changes = body.model_dump(exclude_none=True)
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k in _NULLABLE}
     if changes:
         names = list(changes)  # noms issus du modèle, jamais de la requête
         values = [
-            int(v) if k in _ID_FIELDS else [int(i) for i in v] if k in _ID_LIST_FIELDS else v
+            (int(v) if v is not None else None) if k in _ID_FIELDS else [int(i) for i in v] if k in _ID_LIST_FIELDS else v
             for k, v in changes.items()
         ]
         placeholders = ", ".join(f"${i + 2}" for i in range(len(names)))

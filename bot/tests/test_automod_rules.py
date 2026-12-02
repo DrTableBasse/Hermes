@@ -117,3 +117,9 @@ def test_audit_excluded_categories_default_empty_and_read_from_row():
     assert AutomodConfig.default().audit_excluded_category_ids == ()
     c = AutomodConfig.from_row({"audit_excluded_category_ids": [900, 800]})
     assert c.audit_excluded_category_ids == (900, 800)
+
+
+def test_zero_width_characters_do_not_hide_a_blocked_word():
+    c = cfg(blocked_words=("merde",))
+    assert check_message(c, "mer​de", 0).rule == "mot"
+    assert check_message(c, "m­eSrde".replace("S", ""), 0).rule == "mot"  # trait d'union conditionnel

@@ -223,3 +223,12 @@ def test_muted_admin_is_not_policed_by_the_safety_net(monkeypatch):
     msg = FakeMessage("coucou", admin, channel_id=100)
     run(cog.on_message(msg))
     assert not msg.deleted
+
+
+def test_spam_burst_sends_a_single_dm(monkeypatch):
+    cog, calls = make_cog(monkeypatch)
+    member = FakeMember()
+    for _ in range(12):
+        run(cog.on_message(FakeMessage("salut", member)))
+    assert len(calls.logged) == 7  # un strike par message au-delà du seuil
+    assert len(member.dms) == 1
