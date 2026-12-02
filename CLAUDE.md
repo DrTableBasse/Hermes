@@ -75,3 +75,11 @@ Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql
 - **Slash commands are guild-scoped** — synced to `GUILD_ID` only, not globally
 - **Root-level v1 code** (`main.py`, `cogs/`, `utils/`) is legacy; don't extend it
 - **web-api is Docker-internal** — never expose it directly; all public traffic goes through the Next.js proxy at `/api/proxy/[...path]`
+
+---
+
+## Sauvegardes
+
+Le service `backup` (`backup/`) sauvegarde chaque nuit à 03:30 (Europe/Paris) la base et les médias dans `./backups/` (`daily/`, `weekly/`, `monthly/`, rotation 7/4/6), teste la restauration dans un cluster jetable et alerte sur le webhook `ALERT_WEBHOOK_URL` en cas d'échec. Copie hors serveur facultative par rclone (`RCLONE_REMOTE`, config dans `backup/config/rclone.conf`, non versionnée). Restauration : `docs/ops/restauration.md`. Tests : `ci/test-backup.sh` (job CI `backup:test`).
+
+Attention : `ci/compose-config.sh` fait `cp .env.example .env` et écrase le `.env` racine ; ne le lancer en local qu'avec un `.env` sauvegardé (ou utiliser `docker compose --env-file .env.example config -q`).
