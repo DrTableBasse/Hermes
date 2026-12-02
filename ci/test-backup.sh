@@ -227,4 +227,113 @@ export BACKUP_NOW_EPOCH=$(ep "2026-12-02 04:00:00")
 [ "$(next_wait)" = 84600 ] || fail "04:00 → 03:30 demain : 84600 s attendues, obtenu $(next_wait)"
 unset BACKUP_NOW_EPOCH
 
+
+# --- Alertes enrichies : nettoyage, embed, ping, fichier de logs ----------------------------
+FAUX_SECRET="zx9-unique-$(echo valeur)"  # construit à l'exécution : pas de secret en clair dans le dépôt
+step "Nettoyage shell (redact_stream)"
+. "$LIB/alert.sh"
+cat > "$T/corpus.txt" <<'IN'
+POST https://discord.com/api/webhooks/123456789012345678/AbCdEf-ghIJ_klMN0pqrstuvwx échoué
+Authorization: Bearer abc.def.ghi
+Set-Cookie: sid=zzz; Path=/
+connexion postgresql://hermes:S3cr3t!@db:5432/x refusée
+password=hunter2
+{"token": "abc123xyz"}
+PGPASSWORD=foo-bar-baz
+session: s3ss10n
+compte jean.dupont@gmail.com introuvable
+429 pour 203.0.113.7
+vu 172.19.0.4 et 10.0.0.5 et 192.168.1.2 ok
+fuite avec la valeur zx9-unique-valeur ici
+IN
+printf 'login avec %s%s.GabcDe.abcdefghijklmnopqrstuvwxyz1 refusé\n' MTIzNDU2Nzg5MDEy MzQ1Njc4 >> "$T/corpus.txt"
+PGPASSWORD="$FAUX_SECRET" redact_stream < "$T/corpus.txt" > "$T/corpus.red" || fail "redact_stream doit réussir"
+for canari in AbCdEf-ghIJ abcdefghijklmnopqrstuvwxyz1 abc.def.ghi zzz S3cr3t hunter2 abc123xyz foo-bar-baz \
+              s3ss10n jean.dupont 203.0.113.7 zx9-unique-valeur; do
+  grep -q -- "$canari" "$T/corpus.red" && fail "le canari $canari ne doit pas ressortir : $(cat "$T/corpus.red")"
+done
+for garde in 172.19.0.4 10.0.0.5 192.168.1.2 'db:5432/x'; do
+  grep -q -- "$garde" "$T/corpus.red" || fail "$garde doit rester lisible"
+done
+[ "$(wc -l < "$T/corpus.red")" = 13 ] || fail "le nettoyage ne doit ni ajouter ni retirer de lignes"
+
+# Capture d'une requête : capture <port> <fichier> <commande...> ; renvoie le code de la commande
+capture() {
+  _p=$1; _f=$2; shift 2
+  listen "$_p" "$_f"
+  ALERT_WEBHOOK_URL="http://127.0.0.1:$_p/SECRETTOKEN"; export ALERT_WEBHOOK_URL
+  "$@" >/dev/null 2>&1; _rc=$?
+  kill $LISTEN_PID 2>/dev/null || true
+  return $_rc
+}
+sans_ligne_de_requete() { tail -n +2 "$1"; }   # la 1re ligne contient le chemin de l'URL factice
+
+step "Embed et ping (sans fichier)"
+export ALERT_PING_USER_ID=279205522970902528
+capture 18090 "$T/e1.txt" alert_embed backup_failed "Titre échec" "Description" || fail "alert_embed (échec) doit réussir"
+grep -q '"content":"<@279205522970902528>"' "$T/e1.txt" || fail "le ping doit figurer dans le contenu"
+grep -q '"users":\["279205522970902528"\]' "$T/e1.txt" || fail "seul l'ID configuré doit être autorisé"
+grep -q '"parse":\[\]' "$T/e1.txt" || fail "parse doit rester vide"
+grep -q '"title":"Titre échec"' "$T/e1.txt" && grep -q '"name":"Service","value":"backup"' "$T/e1.txt" || fail "embed attendu (titre et champ Service)"
+capture 18091 "$T/e2.txt" alert_embed backup_ok "Tout va bien" "RAS" || fail "alert_embed (ok) doit réussir"
+grep -q '<@' "$T/e2.txt" && fail "pas de ping sur backup_ok"
+export ALERT_PING_USER_ID=abc
+capture 18092 "$T/e3.txt" alert_embed backup_failed "Titre" "Description" || fail "alert_embed (ID invalide) doit réussir"
+grep -q '<@' "$T/e3.txt" && fail "ID invalide : aucun ping"
+export ALERT_PING_USER_ID=279205522970902528
+
+if command -v curl >/dev/null 2>&1; then
+  step "Fichier de logs joint (multipart)"
+  printf 'ligne utile\ntoken=CANARI123456\nfuite zx9-unique-valeur fin\n' > "$T/run.log"
+  ( PGPASSWORD="$FAUX_SECRET"; export PGPASSWORD
+    capture 18093 "$T/e4.txt" alert_embed backup_failed "Titre" "Description" "$T/run.log" ) || fail "alert_embed avec fichier doit réussir"
+  grep -qi 'multipart/form-data' "$T/e4.txt" || fail "la requête doit être multipart"
+  grep -q 'filename="logs-backup-' "$T/e4.txt" || fail "le fichier doit s'appeler logs-backup-…"
+  grep -q 'ligne utile' "$T/e4.txt" || fail "les logs doivent être joints"
+  grep -q '"content":"<@279205522970902528>"' "$T/e4.txt" || fail "le ping doit figurer aussi avec un fichier"
+  sans_ligne_de_requete "$T/e4.txt" | grep -q 'CANARI123456\|zx9-unique-valeur\|SECRETTOKEN' && fail "aucun secret ni URL dans la requête"
+
+  step "Nettoyage en échec : embed seul"
+  redact_stream() { return 1; }
+  capture 18094 "$T/e5.txt" alert_embed backup_failed "Titre" "Description" "$T/run.log" || fail "alert_embed doit partir même sans nettoyage"
+  . "$LIB/alert.sh"
+  grep -q 'filename=' "$T/e5.txt" && fail "pas de fichier si le nettoyage échoue"
+  grep -q 'omis' "$T/e5.txt" || fail "l'embed doit dire que les logs sont omis"
+  sans_ligne_de_requete "$T/e5.txt" | grep -q 'CANARI123456' && fail "aucun secret même si le nettoyage échoue"
+else
+  echo "curl absent : tests multipart sautés"
+fi
+
+
+# --- run_once : journal de l'exécution joint à l'alerte -------------------------------------
+step "run_once : échec avec journal joint"
+export LOG_DIR="$T/logs"
+BACKUP_DIR="$T/run6"; export BACKUP_DIR
+if ( PGPASSWORD=faux; export PGPASSWORD; capture 18095 "$T/f1.txt" run_once ); then fail "run_once doit échouer avec un mauvais mot de passe"; fi
+grep -q "échec à l'étape dump-db" "$T/f1.txt" || fail "le titre de l'alerte doit nommer l'étape dump-db"
+grep -q '"content":"<@279205522970902528>"' "$T/f1.txt" || fail "un échec de sauvegarde pingue l'utilisateur d'alerte"
+[ -s "$LOG_DIR/backup.log" ] || fail "backup.log doit exister"
+grep -q 'pg_dump' "$LOG_DIR/backup.log" || fail "backup.log doit contenir l'erreur de pg_dump"
+if command -v curl >/dev/null 2>&1; then
+  grep -qi 'multipart/form-data' "$T/f1.txt" || fail "l'alerte doit joindre un fichier"
+  grep -q 'filename="logs-backup-' "$T/f1.txt" || fail "le fichier doit s'appeler logs-backup-…"
+  grep -q 'pg_dump' "$T/f1.txt" || fail "le fichier joint doit contenir l'erreur de pg_dump"
+  sans_ligne_de_requete "$T/f1.txt" | grep -q 'SECRETTOKEN' && fail "l'URL du webhook ne doit pas apparaître"
+fi
+
+step "run_once : dossier de logs non inscriptible"
+echo contenu > "$T/fichier"
+LOG_DIR="$T/fichier/sous"; export LOG_DIR
+BACKUP_DIR="$T/run7"; export BACKUP_DIR
+if ( PGPASSWORD=faux; export PGPASSWORD; capture 18096 "$T/f2.txt" run_once ); then fail "run_once doit échouer"; fi
+grep -q "échec à l'étape dump-db" "$T/f2.txt" || fail "l'alerte doit partir même si le dossier de logs n'est pas inscriptible"
+
+step "run_once : backup.log est borné"
+LOG_DIR="$T/logs"; export LOG_DIR
+yes "ligne de test de rotation du journal de sauvegarde" | head -c 1300000 > "$LOG_DIR/backup.log"
+BACKUP_DIR="$T/run8"; export BACKUP_DIR
+unset ALERT_WEBHOOK_URL
+run_once >/dev/null 2>&1 || fail "run_once doit réussir"
+[ "$(wc -l < "$LOG_DIR/backup.log")" -le 2100 ] || fail "backup.log doit être ramené à ~2000 lignes"
+
 echo "OK"

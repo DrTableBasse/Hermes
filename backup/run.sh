@@ -15,14 +15,44 @@ for _f in alert rotate dump verify offsite; do . "$_lib/$_f.sh"; done
 clock_fmt() { date -d "@${2:-${BACKUP_NOW_EPOCH:-$(date +%s)}}" "+$1"; }
 log() { echo "$(clock_fmt '%Y-%m-%d %H:%M:%S') $*"; }
 
+# Journal : ${LOG_DIR:-/logs}/backup.log (volume partagé) ; repli sur un fichier temporaire si le dossier
+# n'est pas inscriptible, pour qu'une alerte parte quand même.
+_pick_log_file() {
+  _ld=${LOG_DIR:-/logs}
+  if mkdir -p "$_ld" 2>/dev/null && [ -w "$_ld" ]; then echo "$_ld/backup.log"; else mktemp; fi
+}
+
+# Ramène le journal à ses 2000 dernières lignes quand il dépasse 1 Mo.
+_trim_log() {
+  [ "$(wc -c < "$1")" -gt 1048576 ] || return 0
+  tail -n 2000 "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# Échec d'une étape : alerte (embed, ping) avec le segment du journal de CETTE exécution en pièce jointe.
 _step_fail() {
   log "échec à l'étape $1" >&2
-  alert_send "⚠️ Sauvegarde Hermes : échec à l'étape $1" >/dev/null 2>&1 || true
+  _seg=$(mktemp)
+  tail -n +$((_log_before + 1)) "$_log_file" > "$_seg" 2>/dev/null
+  alert_embed backup_failed "⚠️ Sauvegarde Hermes : échec à l'étape $1" \
+    "Étape en cause : $1. Les dernières lignes du journal de l'exécution sont jointes." "$_seg" >/dev/null 2>&1 || true
+  rm -f "$_seg"
 }
 
 # run_once : une sauvegarde complète. 0 = tout est bon ; ≠ 0 = une étape a échoué (alerte envoyée).
-# .last_success n'est écrit qu'après dump + archive + test de restauration réussis.
+# Les sorties des étapes (dont l'erreur de pg_dump) vont dans le journal, puis sur la sortie standard.
 run_once() {
+  _log_file=$(_pick_log_file)
+  : >> "$_log_file"
+  _log_before=$(wc -l < "$_log_file" | tr -d ' ')
+  _run_steps >> "$_log_file" 2>&1
+  _rc=$?
+  tail -n +$((_log_before + 1)) "$_log_file"
+  _trim_log "$_log_file"
+  return "$_rc"
+}
+
+# Corps de run_once. .last_success n'est écrit qu'après dump + archive + test de restauration réussis.
+_run_steps() {
   _dir=${BACKUP_DIR:-/backups}
   _stamp=$(clock_fmt %Y%m%d-%H%M)
   _db="$_dir/daily/db-$_stamp.sql.gz"
@@ -48,7 +78,7 @@ run_once() {
   log "copie externe"
   offsite_sync || { _step_fail offsite; _ok=1; }
   if [ "$_ok" = 0 ] && [ "$(clock_fmt %u)" = 7 ]; then
-    alert_send "✅ Sauvegardes Hermes OK ($(du -sh "$_dir" | cut -f1))" >/dev/null 2>&1 || true
+    alert_embed backup_ok "✅ Sauvegardes Hermes OK" "Taille totale des sauvegardes : $(du -sh "$_dir" | cut -f1)" >/dev/null 2>&1 || true
   fi
   log "sauvegarde terminée"
   return "$_ok"
@@ -75,7 +105,9 @@ main() {
   _dir=${BACKUP_DIR:-/backups}
   _last=$(cat "$_dir/.last_success" 2>/dev/null || true)
   if [ -n "$_last" ] && [ $(($(clock_fmt %s) - _last)) -gt 93600 ]; then
-    alert_send "⚠️ Sauvegarde Hermes : aucune sauvegarde réussie depuis plus de 26 h" >/dev/null 2>&1 || true
+    alert_embed backup_stale "⚠️ Sauvegarde Hermes : aucune sauvegarde réussie depuis plus de 26 h" \
+      "Le conteneur vient de démarrer et la dernière sauvegarde réussie date de plus de 26 h : une nuit a été manquée. Un rattrapage va être lancé." \
+      "${LOG_DIR:-/logs}/backup.log" >/dev/null 2>&1 || true
   fi
   needs_catchup "$_last" "$(clock_fmt %s)" && { run_once || true; }
   while true; do
