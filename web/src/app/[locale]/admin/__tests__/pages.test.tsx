@@ -10,7 +10,7 @@ const api = vi.hoisted(() => {
   const names = [
     "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getDiscordChannels",
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
-    "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getStaff", "getGames",
+    "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getAdminTicketTypes", "getStaff", "getGames",
   ]
   return Object.fromEntries(names.map(n => [n, vi.fn()]))
 })
@@ -182,6 +182,7 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
   })
 
   it("tickets : historique global avec membre et transcription ; API muette → erreur", async () => {
+    api.getAdminTicketTypes.mockResolvedValue({ types: [] })
     api.getTickets.mockResolvedValue({
       tickets: [{ id: 9, ticket_number: 9, user_id: "2", username: "Zoé", subject: null, status: "open",
         created_at: null, closed_at: null, has_transcript: true }],
@@ -195,6 +196,22 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     api.getTickets.mockResolvedValue(null)
     render(await TicketsPage({ searchParams: Promise.resolve({}) }))
     expect(screen.getByText(/injoignable/)).toBeTruthy()
+  })
+
+  it("tickets : éditeur des types sous l'historique ; types illisibles → message, historique conservé", async () => {
+    api.getTickets.mockResolvedValue({ tickets: [], total: 0, page: 1, limit: 20 })
+    api.getAdminTicketTypes.mockResolvedValue({ types: [{
+      id: 1, slug: "support", label: "Support", emoji: "🛠️", description: "", prefix: "support", position: 1,
+      enabled: true, fields: [{ label: "Sujet", required: true, long: false, placeholder: null }],
+    }] })
+    render(await TicketsPage({ searchParams: Promise.resolve({}) }))
+    expect(api.getAdminTicketTypes).toHaveBeenCalledWith("tok")
+    expect(screen.getByRole("heading", { name: "Types de tickets" })).toBeTruthy()
+    expect(screen.getByRole("group", { name: "Type Support" })).toBeTruthy()
+    cleanup()
+    api.getAdminTicketTypes.mockResolvedValue(null)
+    render(await TicketsPage({ searchParams: Promise.resolve({}) }))
+    expect(screen.getByText(/types de tickets sont injoignables/)).toBeTruthy()
   })
 
   it("analytique : indicateurs ; API muette → erreur", async () => {

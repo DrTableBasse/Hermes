@@ -16,7 +16,7 @@ const api = vi.hoisted(() => {
   const names = [
     "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getDiscordChannels",
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
-    "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getStaff", "getGames", "getAdminAccess",
+    "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getAdminTicketTypes", "getStaff", "getGames", "getAdminAccess",
     "getAdminRoles", "getRoleRules", "getAchievementCatalog", "getAdminChannels", "getDiscordPermissions",
     "getCommandPermissions", "getAutomodConfig", "getAutomodCases", "getAutomodLogs", "getModerationReport", "getModerationAppeals", "getMemberChecks",
   ]

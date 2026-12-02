@@ -1,11 +1,12 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
+import { TicketTypesEditor } from "@/components/admin/ticket-types-editor"
 import { RankPagination } from "@/components/members/rank-pagination"
 import { Chip } from "@/components/ui/chip"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { seg } from "@/lib/api/query"
-import { getTickets } from "@/lib/api/server"
+import { getAdminTicketTypes, getTickets } from "@/lib/api/server"
 import type { TicketStatus } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatDate, formatNumber } from "@/lib/format"
@@ -38,7 +39,10 @@ export default async function AdminTicketsPage({
   const sp = await searchParams
   const status: Filter = FILTERS.find(f => f.key === firstParam(sp.status))?.key ?? "all"
   const page = parsePage(firstParam(sp.page))
-  const data = await getTickets(gate.token, status, page, LIMIT)
+  const [data, ticketTypes] = await Promise.all([
+    getTickets(gate.token, status, page, LIMIT),
+    getAdminTicketTypes(gate.token),
+  ])
 
   return (
     <div className="grid gap-6">
@@ -122,6 +126,16 @@ export default async function AdminTicketsPage({
           label="Pagination des tickets"
         />
       )}
+      <section aria-labelledby="ticket-types" className="grid gap-4">
+        <h2 id="ticket-types" className="m-0 text-xl font-semibold">
+          Types de tickets
+        </h2>
+        <p className="m-0 text-sm text-muted">
+          Ces types alimentent la liste déroulante du panneau Discord et le formulaire du site. Un type désactivé
+          disparaît des deux sans être supprimé.
+        </p>
+        <TicketTypesEditor types={ticketTypes ? ticketTypes.types : null} />
+      </section>
     </div>
   )
 }
