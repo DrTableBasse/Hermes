@@ -114,6 +114,7 @@ async def open_case_for_member(bot, guild: discord.Guild, member: discord.Member
                 "tu peux t'expliquer dans ce salon.",
                 extra_embeds=[_dossier_embed(member, rows)],
                 view=CaseView(bot),
+                prefix="automod",
             )
             if result is None:
                 raise RuntimeError("ticket non créé")

@@ -104,3 +104,12 @@ def test_forbidden_returns_none(monkeypatch):
     cog, guild, member, db = _setup(monkeypatch, FakeCategory(forbidden=True))
     assert run(cog.create_ticket_channel(guild, member, "S", "D")) is None
     assert db.executed == []
+
+
+def test_channel_name_uses_the_given_prefix_and_defaults_to_ticket(monkeypatch):
+    category = FakeCategory()
+    cog, guild, member, _ = _setup(monkeypatch, category)
+    run(cog.create_ticket_channel(guild, member, "S", "D"))
+    run(cog.create_ticket_channel(guild, member, "S", "D", prefix="contestation"))
+    assert category.created[0]["name"] == "ticket-jean-dupont"
+    assert category.created[1]["name"] == "contestation-jean-dupont"

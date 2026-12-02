@@ -164,6 +164,7 @@ class Tickets(commands.Cog):
         *,
         extra_embeds: Sequence[discord.Embed] = (),
         view: Optional[discord.ui.View] = None,
+        prefix: str = "ticket",
     ) -> Optional[tuple[discord.TextChannel, int]]:
         """Crée le salon et la ligne ``tickets`` d'un membre, sans interaction.
 
@@ -197,7 +198,7 @@ class Tickets(commands.Cog):
 
         try:
             channel = await category.create_text_channel(
-                name=f"ticket-{_slug(member.display_name)}",
+                name=f"{prefix}-{_slug(member.display_name)}",
                 overwrites=overwrites,
                 topic=f"Ticket de {member} | {subject[:80]}",
             )

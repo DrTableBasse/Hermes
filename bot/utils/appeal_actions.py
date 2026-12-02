@@ -62,6 +62,7 @@ async def open_appeal_for(bot, guild: discord.Guild, member: discord.Member, rea
     created = await tickets.create_ticket_channel(
         guild, member, "Contestation", reason,
         extra_embeds=[await _dossier(guild.id, member)], view=AppealView(bot),
+        prefix="contestation",
     )
     if created is None:
         return OpenResult("failed")

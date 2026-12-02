@@ -88,14 +88,14 @@ def setup_env(monkeypatch, member=None, existing=None):
     guild.fetch_member = fetch_member
     member.guild = guild
 
-    async def create_ticket_channel(g, m, subject, description, *, extra_embeds=(), view=None):
+    async def create_ticket_channel(g, m, subject, description, *, extra_embeds=(), view=None, prefix="ticket"):
         await asyncio.sleep(0)
         if st.create_fails == "none":
             return None
         if st.create_fails == "raise":
             raise discord.HTTPException(Obj(status=500, reason="boom"), "boom")
         st.created += 1
-        st.last = Obj(subject=subject, embeds=list(extra_embeds), view=view)
+        st.last = Obj(subject=subject, embeds=list(extra_embeds), view=view, prefix=prefix)
         return st.channel, 3
 
     bot = Obj(get_cog=lambda name: Obj(create_ticket_channel=create_ticket_channel))
@@ -161,6 +161,7 @@ def test_escalation_survives_closed_dms_and_dossier_lists_infractions(monkeypatc
     assert case_id == 1 and st.cases[1]["ticket_channel_id"] == 555
     assert "mot bloqué" in st.last.embeds[0].description
     assert isinstance(st.last.view, aa.CaseView)
+    assert st.last.prefix == "automod"
 
 
 def test_voice_member_is_server_muted_on_escalation(monkeypatch):

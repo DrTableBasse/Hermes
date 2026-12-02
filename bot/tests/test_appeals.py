@@ -132,6 +132,7 @@ def test_opening_creates_the_ticket_with_the_dossier_and_staff_buttons(monkeypat
     result = run(aa.open_appeal_for(bot, guild, member, "Je conteste"))
     assert result.status == "opened" and st.opened == [(1, 2, 77, "Je conteste")]
     assert isinstance(tickets.kwargs["view"], aa.AppealView) and tickets.kwargs["extra_embeds"]
+    assert tickets.kwargs["prefix"] == "contestation"
 
 
 def test_second_appeal_while_one_is_open_is_refused(monkeypatch):
