@@ -41,6 +41,7 @@
 | **Expulsion & Bannissement** | Sanctions permanentes | `/kick`, `/ban` |
 | **Mute/Unmute** | Contrôle vocal des utilisateurs | `/mute`, `/unmute` |
 | **Nettoyage** | Suppression de messages | `/clear` |
+| **Automod** | Suppression automatique des infractions, mute et ticket au 5ᵉ strike | `/automod …` |
 | **Règlement** | Affichage des règles du serveur | `/reglement` |
 
 ### 🎤 Gestion Vocale Intelligente

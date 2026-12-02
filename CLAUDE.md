@@ -87,3 +87,14 @@ Le service `backup` (`backup/`) sauvegarde chaque nuit à 03:30 (Europe/Paris) l
 Toutes les alertes (bot, web-api, sauvegarde) partent dans un seul salon, en **embed** (titre, couleur, champs Service / Détecté à / Version…). Les alertes graves pinguent `ALERT_PING_USER_ID` (seul ID autorisé dans `allowed_mentions`) ; les « rétabli » et la sauvegarde réussie ne pinguent pas. Un fichier `logs-<service>-AAAAMMJJ-HHMM.txt` (≈300 dernières lignes) est joint : **tout est nettoyé avant envoi** (`alert_format.redact` côté Python, `redact_stream` côté `backup/lib/alert.sh`) et, si le nettoyage échoue, l'embed part sans fichier (« Logs : omis »). `bot/utils/alert_format.py` et `web-api/alert_format.py` sont identiques (test d'identité). Les logs fichier (`bot.log`, `web-api.log`, `backup.log`) vivent dans le volume partagé `logs_data` (`LOG_DIR`). `GIT_SHA` (affiché dans le champ Version) est passé au build : `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build`.
 
 Attention : `ci/compose-config.sh` fait `cp .env.example .env` et écrase le `.env` racine ; ne le lancer en local qu'avec un `.env` sauvegardé (ou utiliser `docker compose --env-file .env.example config -q`).
+
+---
+
+## Automod
+
+`bot/cogs/moderation/automod.py` supprime les infractions (mots bloqués, spam en rafale, mentions de masse, invitations externes), les journalise dans `automod_logs` et prévient le membre par DM (« infraction N/5 »). Au 5ᵉ strike sur 7 jours glissants, `bot/utils/automod_actions.py` pose le rôle `mute` (id par défaut `777129457227923456`, réglable), coupe le micro serveur et ouvre un ticket avec le dossier ; le staff tranche par les boutons du ticket (`Lever le mute`, `Avertir`, `Exclure`), `/automod cas-lever` ou la page `/admin/automod`. Le mute ne s'expire jamais seul ; rappel dans le salon d'alertes toutes les 24 h. Anti-raid : alerte staff seulement.
+
+Réglages : table `automod_config` (une ligne par serveur), modifiés par `/automod …` (bot) ou la page du site (`web-api` écrit en base puis appelle `POST /automod/reload` du bot). Droits : lecture `moderation.view`, lever/exclure `moderation.act`, réglages et correction du rôle `settings.manage`.
+
+Piège Discord : les autorisations de rôle l'emportent sur les refus. Un salon où un autre rôle (ex. `Membre`) autorise l'écriture rend le rôle `mute` inopérant ; `/automod audit` (ou le bouton du site) liste ces salons et `corriger` pose les refus manquants. Le filet de `on_message` supprime de toute façon les messages d'un membre muté hors de son ticket. Migration `028_automod.sql` : à appliquer avec `db/migrate.sh`.
+
