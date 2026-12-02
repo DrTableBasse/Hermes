@@ -5,6 +5,7 @@ Au seuil de strikes, ``_escalate`` met le membre en retrait et ouvre un ticket (
 rôle ; ``on_message`` supprime donc aussi les messages d'un membre muté hors de son ticket.
 """
 import logging
+from datetime import datetime, timezone
 from typing import Optional
 
 import discord
@@ -15,6 +16,7 @@ from utils.automod_rules import (
     AutomodConfig, RaidTracker, SpamTracker, Violation, check_message,
 )
 from utils.embed_style import Colors, hermes_embed
+from utils.health_alerts import send_alert
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +38,11 @@ class AutomodCog(commands.Cog):
     async def cog_load(self):
         self.bot.add_view(automod_actions.CaseView(self.bot))
         self._reload_all.start()
+        self._remind_cases.start()
 
     async def cog_unload(self):
         self._reload_all.cancel()
+        self._remind_cases.cancel()
 
     # ── Config ────────────────────────────────────────────────────────────────
 
@@ -64,6 +68,54 @@ class AutomodCog(commands.Cog):
     @_reload_all.before_loop
     async def _before_reload(self):
         await self.bot.wait_until_ready()
+
+    # ── Rappels et anti-raid ──────────────────────────────────────────────────
+
+    @tasks.loop(minutes=10)
+    async def _remind_cases(self):
+        for guild in self.bot.guilds:
+            try:
+                cfg = await self.get_config(guild.id)
+                if cfg.enabled:
+                    await self._process_reminders(guild, cfg)
+            except Exception:
+                logger.exception("Rappels automod impossibles (guild %s)", guild.id)
+
+    @_remind_cases.before_loop
+    async def _before_remind(self):
+        await self.bot.wait_until_ready()
+
+    async def _process_reminders(self, guild: discord.Guild, cfg: AutomodConfig) -> None:
+        """Un rappel par cas sans décision ; ticket supprimé ou membre parti : le cas se ferme."""
+        for case in await automod_store.cases_due_reminder(cfg.reminder_hours):
+            if case["guild_id"] != guild.id:
+                continue
+            channel = guild.get_channel(case["ticket_channel_id"]) if case["ticket_channel_id"] else None
+            if channel is None:
+                await automod_store.close_case(case["id"], "automod", "closed")
+                continue
+            member = guild.get_member(case["user_id"])
+            if member is None:
+                await automod_store.close_case(case["id"], "automod", "closed")
+                await send_alert(guild, f"Cas automod fermé : le membre est parti du serveur ({channel.mention}).")
+                continue
+            await send_alert(
+                guild,
+                f"⏰ Cas automod sans décision depuis plus de {cfg.reminder_hours} h : "
+                f"{member.mention} — {channel.mention}",
+            )
+            await automod_store.touch_reminder(case["id"])
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member: discord.Member):
+        cfg = await self.get_config(member.guild.id)
+        age_days = (datetime.now(timezone.utc) - member.created_at).total_seconds() / 86400
+        if self._raid.record(age_days, cfg):
+            await send_alert(
+                member.guild,
+                f"🚨 Afflux de comptes neufs : {cfg.raid_threshold} comptes de moins de "
+                f"{cfg.raid_account_age_days} jours en {cfg.raid_window_seconds} s.",
+            )
 
     # ── Détection ─────────────────────────────────────────────────────────────
 
