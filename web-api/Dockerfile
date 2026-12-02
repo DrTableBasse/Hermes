@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/media \
+ENV LOG_DIR=/app/logs
+RUN mkdir -p /app/media /app/logs \
     && adduser --disabled-password --gecos "" appuser \
     && chown -R appuser:appuser /app
 USER appuser

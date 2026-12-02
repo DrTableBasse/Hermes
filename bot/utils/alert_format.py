@@ -178,3 +178,59 @@ def mention_for(kind: str, user_id: Optional[str]) -> tuple:
     if ping and re.fullmatch(r"\d{15,25}", uid):
         return f"<@{uid}>", {"parse": [], "users": [uid]}
     return "", {"parse": []}
+
+
+# --- Logs fichier (volume partagé entre bot, web-api et backup) ---------------------------------
+
+_LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+
+class _NoHealthProbes(logging.Filter):
+    """Écarte les sondes ``GET /health`` d'uvicorn : toutes les 15 s, elles noieraient le fichier."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not (record.name == "uvicorn.access" and "GET /health" in record.getMessage())
+
+
+def setup_file_logging(service: str, directory: Optional[str] = None) -> Optional[str]:
+    """Écrit les logs du service dans ``<dossier>/<service>.log`` (5 Mo × 3) et renvoie le chemin.
+
+    ``directory`` vaut ``LOG_DIR`` par défaut ; sans dossier configuré ou s'il n'est pas inscriptible,
+    renvoie ``None`` sans lever (l'alerte partira sans fichier). Idempotent. Le handler est posé sur le
+    logger racine et sur ceux d'uvicorn (qui ne propagent pas). Si le logger racine n'avait aucun
+    handler, une sortie console (avertissements et plus) remplace celle que Python donnait par défaut.
+    """
+    directory = directory or os.getenv("LOG_DIR")
+    if not directory:
+        return None
+    path = os.path.join(directory, f"{service}.log")
+    name = f"alert-file:{path}"
+    root = logging.getLogger()
+    if any(h.get_name() == name for h in root.handlers):
+        return path
+    try:
+        os.makedirs(directory, exist_ok=True)
+        handler = logging.handlers.RotatingFileHandler(path, maxBytes=5 * 1024 * 1024, backupCount=3,
+                                                       encoding="utf-8")
+    except OSError as e:
+        logging.getLogger(__name__).warning("Logs fichier désactivés (%s) : %s", directory, type(e).__name__)
+        return None
+    handler.set_name(name)
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter(_LOG_FORMAT))
+    handler.addFilter(_NoHealthProbes())
+    if not root.handlers:
+        console = logging.StreamHandler()
+        console.set_name("alert-console")
+        console.setLevel(logging.WARNING)
+        console.setFormatter(logging.Formatter(_LOG_FORMAT))
+        root.addHandler(console)
+    if root.getEffectiveLevel() > logging.INFO:
+        root.setLevel(logging.INFO)
+    root.addHandler(handler)
+    for logger_name in _UVICORN_LOGGERS:
+        uvicorn_logger = logging.getLogger(logger_name)
+        if not uvicorn_logger.propagate:
+            uvicorn_logger.addHandler(handler)
+    return path

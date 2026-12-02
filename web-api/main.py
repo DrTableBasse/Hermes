@@ -13,6 +13,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Logs dans le volume partagé (lus par le bot pour joindre les derniers logs aux alertes).
+from alert_format import setup_file_logging
+setup_file_logging("web-api")
+
 import database as db
 import health_watch
 import push_jobs

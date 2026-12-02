@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 load_dotenv()
 
+# Logs dans le volume partagé (lus par web-api pour joindre les derniers logs aux alertes).
+from utils.alert_format import setup_file_logging
+setup_file_logging("bot")
+
 from config import validate_config, BOT_API_PORT
 from utils.constants import cogs_names
 from utils import runtime  # noqa: F401 — fixe STARTED_AT au démarrage du processus

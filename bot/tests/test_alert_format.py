@@ -167,3 +167,84 @@ def test_styles_complets():
 
 def test_log_filename():
     assert af.log_filename("bot", NOW) == "logs-bot-20261202-0207.txt"
+
+
+# --- Logs fichier (volume partagé) ---------------------------------------------------------
+
+import logging
+import subprocess
+import sys
+
+UVICORN = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+
+@pytest.fixture
+def propre():
+    """Retire les handlers posés par ``setup_file_logging`` et rétablit le niveau du logger racine."""
+    root = logging.getLogger()
+    niveau = root.level
+    propagations = {n: logging.getLogger(n).propagate for n in UVICORN}
+    yield
+    for lg in [root] + [logging.getLogger(n) for n in UVICORN]:
+        for h in list(lg.handlers):
+            if (h.get_name() or "").startswith("alert-"):
+                lg.removeHandler(h)
+                h.close()
+    root.setLevel(niveau)
+    for n, p in propagations.items():
+        logging.getLogger(n).propagate = p
+
+
+def _contenu(dossier, nom):
+    for h in logging.getLogger().handlers:
+        h.flush()
+    return (dossier / nom).read_text(encoding="utf-8")
+
+
+def test_les_logs_vont_dans_le_fichier_du_service(tmp_path, propre):
+    chemin = af.setup_file_logging("t", str(tmp_path))
+    assert chemin == str(tmp_path / "t.log")
+    logging.getLogger("t.x").info("bonjour le fichier")
+    assert "bonjour le fichier" in _contenu(tmp_path, "t.log")
+
+
+def test_idempotent(tmp_path, propre):
+    af.setup_file_logging("t", str(tmp_path))
+    af.setup_file_logging("t", str(tmp_path))
+    logging.getLogger("t.x").warning("une seule fois")
+    assert _contenu(tmp_path, "t.log").count("une seule fois") == 1
+
+
+def test_les_loggers_uvicorn_sont_ecrits_et_les_sondes_de_sante_filtrees(tmp_path, propre):
+    for n in UVICORN:
+        logging.getLogger(n).propagate = False  # comme la configuration par défaut d'uvicorn
+    af.setup_file_logging("t", str(tmp_path))
+    logging.getLogger("uvicorn.error").error("erreur uvicorn")
+    logging.getLogger("uvicorn.access").info('172.19.0.5:1 - "GET /health HTTP/1.1" 200')
+    logging.getLogger("uvicorn.access").info('172.19.0.5:1 - "GET /api/proxy/x HTTP/1.1" 500')
+    texte = _contenu(tmp_path, "t.log")
+    assert "erreur uvicorn" in texte and "GET /api/proxy/x" in texte
+    assert "GET /health" not in texte
+
+
+def test_dossier_inscriptible_refuse_ne_leve_pas(tmp_path, propre):
+    fichier = tmp_path / "fichier"
+    fichier.write_text("x")
+    assert af.setup_file_logging("t", str(fichier / "sous")) is None
+
+
+def test_sans_dossier_configure_rien_n_est_cree(monkeypatch, propre):
+    monkeypatch.delenv("LOG_DIR", raising=False)
+    assert af.setup_file_logging("t") is None
+
+
+def test_la_console_garde_les_avertissements(tmp_path):
+    """Ajouter un handler au logger racine supprime la sortie par défaut de Python : on la remplace."""
+    code = (
+        "import sys, logging; sys.path.insert(0, sys.argv[1]); import alert_format as af;"
+        "af.setup_file_logging('t', sys.argv[2]); logging.getLogger('a').warning('visible en console')"
+    )
+    utils = str(Path(af.__file__).resolve().parent)
+    r = subprocess.run([sys.executable, "-c", code, utils, str(tmp_path)], capture_output=True, text=True)
+    assert "visible en console" in r.stderr
+    assert "visible en console" in (tmp_path / "t.log").read_text(encoding="utf-8")

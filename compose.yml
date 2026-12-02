@@ -29,6 +29,7 @@ services:
       BOT_API_PORT: "8001"
     volumes:
       - media_data:/app/media
+      - logs_data:/app/logs
     # API interne (kick/ban/warn) : jamais publiée sur l'hôte, seul web-api y accède via le réseau Docker
     # Métriques Prometheus (9101) : non publiées sur l'hôte (constat I2), joignables seulement
     # depuis le réseau Docker `hermes` (cible `bot:9101`, cf. prometheus/prometheus.yml).
@@ -68,6 +69,7 @@ services:
       - media_data:/data/media:ro
       - ./backups:/backups
       - ./backup/config:/config:ro
+      - logs_data:/logs
     networks:
       - hermes
     # Sain tant qu'une sauvegarde a réussi dans les dernières 26 h (1560 min).
@@ -94,6 +96,7 @@ services:
     # Port 8000 non exposé — uniquement accessible depuis le réseau Docker interne
     volumes:
       - media_data:/app/media
+      - logs_data:/app/logs
     networks:
       - hermes
     healthcheck:
@@ -149,6 +152,7 @@ services:
 volumes:
   postgres_data:
   media_data:
+  logs_data:
 
 networks:
   hermes:
