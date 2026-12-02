@@ -9,7 +9,7 @@ import discord
 
 from utils import appeal_store as store
 from utils import automod_actions, automod_store
-from utils.database import warn_manager
+from utils.database import db_manager, warn_manager
 from utils.embed_style import Colors, hermes_embed
 
 logger = logging.getLogger(__name__)
@@ -20,7 +20,7 @@ _DOSSIER_LINES = 10
 
 @dataclass
 class OpenResult:
-    status: str  # opened | already | failed
+    status: str  # opened | already | nothing (rien à contester) | failed
     channel: Optional[discord.abc.GuildChannel] = None
 
 
@@ -37,9 +37,24 @@ async def _dossier(guild_id: int, member) -> discord.Embed:
     )
 
 
+async def has_something_to_appeal(guild_id: int, user_id: int) -> bool:
+    """Un avertissement, une infraction automod récente, un cas ouvert ou une sanction du staff."""
+    if await warn_manager.get_user_warns(user_id):
+        return True
+    if await automod_store.get_open_case(guild_id, user_id):
+        return True
+    if await automod_store.recent_infractions(guild_id, user_id, _DOSSIER_DAYS, 1):
+        return True
+    return bool(await db_manager.fetchval(
+        "SELECT 1 FROM audit_events WHERE kind = 'sanction' AND target_id = $1 "
+        "AND occurred_at > NOW() - make_interval(days => $2) LIMIT 1", user_id, _DOSSIER_DAYS))
+
+
 async def open_appeal_for(bot, guild: discord.Guild, member: discord.Member, reason: str) -> OpenResult:
     if await store.get_open(guild.id, member.id):
         return OpenResult("already")
+    if not await has_something_to_appeal(guild.id, member.id):
+        return OpenResult("nothing")
     tickets = bot.get_cog("Tickets")
     if tickets is None:
         logger.error("Cog Tickets absent : contestation non ouverte pour %s", member.id)
@@ -65,9 +80,14 @@ async def decide_appeal(bot, guild: discord.Guild, appeal, *, accept: bool, by: 
     if not await store.decide(appeal["id"], "accepted" if accept else "rejected", by):
         return False
     if accept:
-        case = await automod_store.get_open_case(guild.id, appeal["user_id"])
-        if case is not None:
-            await automod_actions.lift_case(bot, guild, case["id"], by)
+        try:
+            case = await automod_store.get_open_case(guild.id, appeal["user_id"])
+            if case is not None:
+                await automod_actions.lift_case(bot, guild, case["id"], by)
+        except Exception:
+            # La levée a échoué : la contestation redevient ouverte pour un nouvel essai.
+            await store.reopen(appeal["id"])
+            raise
     member = await automod_actions.find_member(guild, appeal["user_id"])
     if member is not None:
         text = ("Ta contestation a été **acceptée** : tes infractions automod ne comptent plus."
@@ -96,8 +116,15 @@ class AppealView(discord.ui.View):
         if appeal is None or appeal["status"] != "open":
             await interaction.response.send_message("Cette contestation est déjà tranchée.", ephemeral=True)
             return
-        done = await decide_appeal(self.bot, interaction.guild, appeal, accept=accept,
-                                   by=interaction.user.display_name)
+        try:
+            done = await decide_appeal(self.bot, interaction.guild, appeal, accept=accept,
+                                       by=interaction.user.display_name)
+        except Exception:
+            logger.exception("Décision de la contestation %s non exécutée", appeal["id"])
+            await interaction.response.send_message(
+                "Le mute n'a pas pu être levé : la contestation reste ouverte, réessaie ou utilise /automod cas-lever.",
+                ephemeral=True)
+            return
         await interaction.response.send_message(
             ("Contestation acceptée." if accept else "Contestation refusée.") if done else "Déjà tranchée.",
             ephemeral=not done)

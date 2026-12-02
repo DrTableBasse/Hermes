@@ -29,6 +29,12 @@ async def get_appeal(appeal_id: int):
     return await db_manager.fetchrow("SELECT * FROM appeals WHERE id = $1", appeal_id)
 
 
+async def reopen(appeal_id: int) -> None:
+    """Remet une contestation en cours quand l'exécution de la décision a échoué."""
+    await db_manager.execute(
+        "UPDATE appeals SET status = 'open', decided_by = NULL, decided_at = NULL WHERE id = $1", appeal_id)
+
+
 async def get_by_channel(ticket_channel_id: int):
     return await db_manager.fetchrow(
         "SELECT * FROM appeals WHERE ticket_channel_id = $1 ORDER BY id DESC LIMIT 1",

@@ -25,8 +25,16 @@ class AppealsCog(commands.Cog):
     async def contester(self, interaction: discord.Interaction,
                         motif: app_commands.Range[str, 5, 1000]):
         await interaction.response.defer(ephemeral=True)
-        result = await appeal_actions.open_appeal_for(self.bot, interaction.guild, interaction.user, motif)
-        if result.status == "opened":
+        try:
+            result = await appeal_actions.open_appeal_for(self.bot, interaction.guild, interaction.user, motif)
+        except Exception:
+            logger.exception("Contestation non ouverte pour %s", interaction.user.id)
+            await interaction.followup.send(
+                "Impossible d'ouvrir la contestation pour le moment. Réessaie plus tard.", ephemeral=True)
+            return
+        if result.status == "nothing":
+            text = "Tu n'as aucune sanction récente à contester."
+        elif result.status == "opened":
             text = f"Ta contestation est ouverte : {result.channel.mention}. Le staff te répondra là-bas."
         elif result.status == "already":
             text = "Tu as déjà une contestation en cours. Le staff la traite."

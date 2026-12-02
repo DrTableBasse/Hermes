@@ -36,19 +36,20 @@ def week_bounds(now: datetime) -> tuple[date, date]:
     return monday - timedelta(days=7), monday
 
 
-async def claim_week(week_start: date) -> bool:
-    """Réserve l'envoi de la semaine ; faux si un rapport est déjà parti (ou en cours)."""
+async def claim_week(guild_id: int, week_start: date) -> bool:
+    """Réserve l'envoi de la semaine du serveur ; faux si un rapport est déjà parti (ou en cours)."""
     won = await db_manager.fetchval(
-        "INSERT INTO moderation_reports (week_start) VALUES ($1) "
-        "ON CONFLICT (week_start) DO NOTHING RETURNING week_start",
-        week_start,
+        "INSERT INTO moderation_reports (guild_id, week_start) VALUES ($1, $2) "
+        "ON CONFLICT (guild_id, week_start) DO NOTHING RETURNING week_start",
+        guild_id, week_start,
     )
     return won is not None
 
 
-async def release_week(week_start: date) -> None:
+async def release_week(guild_id: int, week_start: date) -> None:
     """Annule la réservation quand l'envoi a échoué, pour réessayer au prochain tour."""
-    await db_manager.execute("DELETE FROM moderation_reports WHERE week_start = $1", week_start)
+    await db_manager.execute(
+        "DELETE FROM moderation_reports WHERE guild_id = $1 AND week_start = $2", guild_id, week_start)
 
 
 def _paris(day: date) -> datetime:
@@ -75,11 +76,13 @@ async def collect_stats(guild_id: int, start: date, end: date) -> ReportStats:
         "SELECT status, COUNT(*) AS n FROM automod_cases "
         "WHERE guild_id = $1 AND opened_at >= $2 AND opened_at < $3 GROUP BY status",
         "status", guild_id, start, end)
-    sanctions = await _counts(
+    # audit_events n'a pas de colonne serveur : le décompte vaut pour l'unique serveur de l'application.
+    sanction_rows = await db_manager.fetch(
         "SELECT action, COUNT(*) AS n FROM audit_events "
-        "WHERE $1::bigint IS NOT NULL AND kind = 'sanction' AND occurred_at >= $2 AND occurred_at < $3 "
+        "WHERE kind = 'sanction' AND occurred_at >= $1 AND occurred_at < $2 "
         "GROUP BY action ORDER BY n DESC",
-        "action", guild_id, start, end)
+        _paris(start), _paris(end))
+    sanctions = {r["action"]: int(r["n"]) for r in sanction_rows}
     appeals = await _counts(
         "SELECT status, COUNT(*) AS n FROM appeals "
         "WHERE guild_id = $1 AND opened_at >= $2 AND opened_at < $3 GROUP BY status",

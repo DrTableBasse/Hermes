@@ -39,11 +39,12 @@ class FakeDb:
 def test_claim_week_is_a_single_insert_that_reports_whether_it_won(monkeypatch):
     db = FakeDb(val=date(2026, 11, 23))
     monkeypatch.setattr(mr, "db_manager", db)
-    assert run(mr.claim_week(date(2026, 11, 23))) is True
+    assert run(mr.claim_week(1, date(2026, 11, 23))) is True
     _, sql, args = db.calls[0]
-    assert "ON CONFLICT (week_start) DO NOTHING" in sql and "RETURNING" in sql
+    assert "ON CONFLICT (guild_id, week_start) DO NOTHING" in sql and "RETURNING" in sql
+    assert args == (1, date(2026, 11, 23))
     db.val = None
-    assert run(mr.claim_week(date(2026, 11, 23))) is False
+    assert run(mr.claim_week(1, date(2026, 11, 23))) is False
 
 
 def test_collect_stats_reads_every_source_for_the_window(monkeypatch):
@@ -63,7 +64,7 @@ def test_collect_stats_reads_every_source_for_the_window(monkeypatch):
     assert stats.sanctions == {"warn": 3}
     assert stats.appeals == {"accepted": 1} and stats.checks == {"pending": 2}
     paris = mr.ZoneInfo("Europe/Paris")
-    assert all(c[2][1:3] == (datetime(2026, 11, 23, tzinfo=paris), datetime(2026, 11, 30, tzinfo=paris))
+    assert all(c[2][-2:] == (datetime(2026, 11, 23, tzinfo=paris), datetime(2026, 11, 30, tzinfo=paris))
                for c in db.calls)
 
 

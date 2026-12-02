@@ -89,7 +89,7 @@ class Tickets:
         return self.result
 
 
-def env(monkeypatch, *, existing=None, ticket=True, opened=5):
+def env(monkeypatch, *, existing=None, ticket=True, opened=5, grounds=True):
     st = NS(opened=[], dms=[])
 
     async def get_open(g, u):
@@ -105,6 +105,10 @@ def env(monkeypatch, *, existing=None, ticket=True, opened=5):
     async def warns(uid):
         return []
 
+    async def has_grounds(g, u):
+        return grounds
+
+    monkeypatch.setattr(aa, "has_something_to_appeal", has_grounds)
     monkeypatch.setattr(aa.store, "get_open", get_open)
     monkeypatch.setattr(aa.store, "open_appeal", open_appeal)
     monkeypatch.setattr(aa.automod_store, "recent_infractions", recent)
@@ -146,6 +150,12 @@ def test_lost_race_on_the_unique_index_is_reported_as_already_open(monkeypatch):
     st, tickets, bot, guild, member = env(monkeypatch, opened=None)
     assert run(aa.open_appeal_for(bot, guild, member, "x")).status == "already"
     assert len(st.deleted) == 1  # le salon créé pour rien ne reste pas visible du staff
+
+
+def test_nothing_to_appeal_creates_no_ticket(monkeypatch):
+    st, tickets, bot, guild, member = env(monkeypatch, grounds=False)
+    assert run(aa.open_appeal_for(bot, guild, member, "x")).status == "nothing"
+    assert tickets.kwargs is None and st.opened == []
 
 
 # ── décision ────────────────────────────────────────────────────────────────
@@ -251,3 +261,20 @@ def test_buttons_refuse_an_already_decided_appeal(monkeypatch):
     calls, inter, view = click(monkeypatch, row={**ROW, "status": "accepted"})
     run(view.btn_accept.callback(inter))
     assert calls == []
+
+
+def test_failed_lift_reopens_the_appeal_so_it_can_be_retried(monkeypatch):
+    st, bot, guild = decide_env(monkeypatch, case={"id": 30})
+    reopened = []
+
+    async def boom(b, g, case_id, by):
+        raise discord.HTTPException(NS(status=500, reason="x"), "boom")
+
+    async def reopen(i):
+        reopened.append(i)
+
+    monkeypatch.setattr(aa.automod_actions, "lift_case", boom)
+    monkeypatch.setattr(aa.store, "reopen", reopen)
+    with pytest.raises(discord.HTTPException):
+        run(aa.decide_appeal(bot, guild, ROW, accept=True, by="Alice"))
+    assert reopened == [5] and st.dms == []

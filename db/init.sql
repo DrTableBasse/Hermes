@@ -871,8 +871,10 @@ CREATE TABLE IF NOT EXISTS push_state (
 
 -- ─── Modération : rapport, vérification, contestations (031) ───
 CREATE TABLE IF NOT EXISTS moderation_reports (
-    week_start DATE PRIMARY KEY,
-    sent_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    guild_id   BIGINT NOT NULL,
+    week_start DATE NOT NULL,
+    sent_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, week_start)
 );
 
 CREATE TABLE IF NOT EXISTS member_checks (
