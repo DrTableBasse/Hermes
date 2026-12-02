@@ -117,3 +117,25 @@ db:schema:
     PGOPTIONS: --client-min-messages=warning
   script:
     - ci/db-schema.sh
+
+backup:test:
+  stage: test
+  image:
+    name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    entrypoint: [""]
+  services:
+    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+      alias: db
+  needs: []
+  variables:
+    # Base jetable, propre au job : ce ne sont pas des secrets.
+    POSTGRES_DB: hermes
+    POSTGRES_USER: hermes
+    POSTGRES_PASSWORD: hermes-ci
+    PGHOST: db
+    PGUSER: hermes
+    PGPASSWORD: hermes-ci
+    PGDATABASE: hermes
+    PGOPTIONS: --client-min-messages=warning
+  script:
+    - ci/test-backup.sh
