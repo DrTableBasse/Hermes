@@ -155,16 +155,17 @@ def build_embed(title: str, description: str, color: int, fields: Sequence[tuple
                 now: datetime, logs_omitted: bool = False) -> dict:
     """Embed Discord (dict) : tout texte est nettoyé et borné aux limites de Discord."""
     items = list(fields)[: 24 if logs_omitted else 25]
-    if logs_omitted:
-        items.append(("Logs", "omis (échec du nettoyage)"))
+    built = [
+        {"name": _clip(_safe(str(n)), 256) or "—", "value": _clip(_safe(str(v)), 1024) or "—", "inline": True}
+        for n, v in items
+    ]
+    if logs_omitted:  # texte fixe de notre cru : rien à nettoyer, et il doit survivre à un nettoyage cassé
+        built.append({"name": "Logs", "value": "omis (échec du nettoyage)", "inline": True})
     return {
         "title": _clip(_safe(title), 256),
         "description": _clip(_safe(description), 4096),
         "color": color,
-        "fields": [
-            {"name": _clip(_safe(str(n)), 256) or "—", "value": _clip(_safe(str(v)), 1024) or "—", "inline": True}
-            for n, v in items
-        ],
+        "fields": built,
         "timestamp": now.astimezone(timezone.utc).isoformat(),
         "footer": {"text": "Hermes"},
     }

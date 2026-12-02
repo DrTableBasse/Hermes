@@ -13,7 +13,8 @@ from discord.ext import commands, tasks
 
 from utils import settings
 from utils.alerting import DownTracker
-from utils.health_alerts import ErrorCounterHandler, check_web_api, format_alert, send_alert, watch_step
+from utils.health_alerts import (ErrorCounterHandler, format_alert, log_paths, probe_web_api, send_alert,
+                                 watch_step, web_api_fields)
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,7 @@ class HealthWatch(commands.Cog):
         self.bot = bot
         self.tracker = DownTracker(threshold=3, renotify_s=1800)
         self.errors = ErrorCounterHandler(limit=20, window_s=300)
+        self.fails = 0  # contrôles de web-api échoués de suite (champ de l'embed)
         logging.getLogger().addHandler(self.errors)
         self.watch.start()
 
@@ -38,14 +40,20 @@ class HealthWatch(commands.Cog):
             if guild is None:
                 return
 
-            async def send(text: str) -> None:
-                await send_alert(guild, text)
-
             now = datetime.now(timezone.utc)
-            await watch_step(self.tracker, await check_web_api(), time.monotonic(), now, send)
+            result = await probe_web_api()
+            self.fails = 0 if result.ok else self.fails + 1
+
+            async def send(text: str, kind: str) -> None:
+                await send_alert(guild, text, kind=kind, fields=web_api_fields(now, self.fails, result.detail),
+                                 log_files=log_paths("web-api.log", "bot.log"), service="web-api", now=now)
+
+            await watch_step(self.tracker, result.ok, time.monotonic(), now, send)
             if self.errors.pending:
                 self.errors.pending = False
-                await send(format_alert("errors", now))
+                await send_alert(guild, format_alert("errors", now), kind="errors",
+                                 fields=[("Service", "bot"), ("Version", os.getenv("GIT_SHA") or "inconnue")],
+                                 log_files=log_paths("bot.log"), service="bot", now=now)
         except Exception:
             logger.warning("Surveillance de santé en échec", exc_info=True)
 
