@@ -18,6 +18,8 @@ from datetime import datetime
 from typing import Optional, Sequence
 
 from utils import settings
+from utils.command_manager import command_enabled
+from utils.decorators import administration_only
 from utils.database import db_manager
 from utils.transcript import message_block
 
@@ -425,6 +427,23 @@ class Tickets(commands.Cog):
     # ── Slash commands de gestion ─────────────────────────────────────────────
 
     ticket_group = app_commands.Group(name="ticket", description="Gestion des tickets (staff)")
+
+    @ticket_group.command(name="panneau", description="Publier ou mettre à jour le panneau d'ouverture de tickets")
+    @app_commands.describe(salon="Salon du panneau (par défaut : celui déjà utilisé)")
+    @command_enabled()
+    @administration_only()
+    async def ticket_panneau(self, interaction: discord.Interaction, salon: Optional[discord.TextChannel] = None):
+        from cogs.system import ticket_panel
+        await interaction.response.defer(ephemeral=True)
+        try:
+            message = await ticket_panel.publish_panel(self.bot, interaction.guild, salon)
+        except discord.HTTPException as exc:
+            logger.warning("Panneau de tickets non publié : %s", exc)
+            return await interaction.followup.send("❌ Publication impossible (droits manquants dans ce salon ?).", ephemeral=True)
+        if message is None:
+            return await interaction.followup.send(
+                "❌ Aucun panneau configuré ou aucun salon connu : indique un salon.", ephemeral=True)
+        await interaction.followup.send(f"✅ Panneau à jour : {message.jump_url}", ephemeral=True)
 
     @ticket_group.command(name="close", description="Fermer le ticket dans ce salon")
     async def ticket_close(self, interaction: discord.Interaction):
