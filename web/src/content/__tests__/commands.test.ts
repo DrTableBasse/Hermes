@@ -134,7 +134,10 @@ describe("commandes affichées sur /hermes", () => {
     // Un .command( non reconnu (guillemets, ordre des décorateurs, propriétaire inattendu) ne doit pas passer inaperçu.
     expect(cogs.size).toBe(rawCount)
     expect(new Set(BOT_COMMANDS.map(c => c.name))).toEqual(new Set(cogs.keys()))
-    for (const c of BOT_COMMANDS) expect([c.name, c.staff === true]).toEqual([c.name, cogs.get(c.name)])
+    // Réservées au staff par un contrôle dans le code (`is_staff`), sans le décorateur `administration_only`.
+    const staffAtRuntime = new Set(["moderation rapport"])
+    for (const c of BOT_COMMANDS)
+      expect([c.name, c.staff === true]).toEqual([c.name, cogs.get(c.name) || staffAtRuntime.has(c.name)])
   })
 
   it.skipIf(!existsSync(GAMES_MIGRATION))("commentaires de jeux : exactement les commandes amorcées par la migration 023", () => {
