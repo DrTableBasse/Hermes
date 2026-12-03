@@ -76,3 +76,17 @@ BEGIN
     SELECT * INTO r FROM wafi_buy(201, 904); ASSERT r.status = 'owned', 'un seul boost a la fois';
 END $$;
 SELECT 'dons OK';
+
+-- Vocal au quart d'heure cumulé, 5 pièces l'heure, plafond d'XP quotidien.
+DO $$
+DECLARE r RECORD;
+BEGIN
+    SELECT * INTO r FROM activity_grant(301, 'voice', 10, 500); ASSERT r.granted_xp = 0 AND r.coins = 0, '10 min : rien';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 5, 500); ASSERT r.granted_xp = 10 AND r.coins = 1, 'cumul 15 min';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 45, 500); ASSERT r.granted_xp = 30 AND r.coins = 4, '1 h = 40 XP, 5 pieces';
+    SELECT * INTO r FROM activity_grant(301, 'message', 10, 500); ASSERT r.granted_xp = 10 AND r.coins = 1, 'message';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 6000, 500); ASSERT r.granted_xp = 450, 'plafond XP';
+    SELECT * INTO r FROM activity_grant(301, 'message', 10, 500); ASSERT r.granted_xp = 0, 'plafond atteint';
+    ASSERT (SELECT xp FROM activity_daily WHERE user_id = 301) = 500, 'total du jour';
+END $$;
+SELECT 'plafonds OK';

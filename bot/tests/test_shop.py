@@ -19,6 +19,15 @@ def no_previous_reward():
     xp._last_message_reward.clear()
 
 
+@pytest.fixture
+def uncapped(monkeypatch):
+    from cogs.gamification import xp
+
+    async def grant(uid, source, amount):
+        return amount, amount
+    monkeypatch.setattr(xp.activity, "grant", grant)
+
+
 def run(coro):
     return asyncio.run(coro)
 
@@ -346,7 +355,7 @@ def test_the_xp_boost_doubles_only_while_active(db, active, multiplier):
     assert run(shop.xp_boost(1)) == multiplier
 
 
-def test_a_boost_multiplies_xp_and_never_coins(monkeypatch):
+def test_a_boost_multiplies_xp_and_never_coins(monkeypatch, uncapped):
     from cogs.gamification import xp
     got = {}
 
@@ -392,7 +401,7 @@ def test_donner_always_answers_and_explains_the_infinite_wallet(monkeypatch, db,
     assert expected in sent[0]
 
 
-def test_only_one_message_per_minute_is_rewarded(monkeypatch):
+def test_only_one_message_per_minute_is_rewarded(monkeypatch, uncapped):
     from cogs.gamification import xp
     clock, rewarded = [1000.0], []
 
@@ -421,3 +430,32 @@ def test_only_one_message_per_minute_is_rewarded(monkeypatch):
     clock[0] += 1; send(1)
     send(1, "quest"); send(1, "voice")  # le délai ne concerne que les messages
     assert rewarded == [1, 2, 1, 1, 1]
+
+
+@pytest.mark.parametrize("granted,xp_added,coins_earned", [((0, 2), [], [2]), ((30, 0), [30], []), ((0, 0), [], [])])
+def test_xp_and_coins_are_capped_independently(monkeypatch, granted, xp_added, coins_earned):
+    from cogs.gamification import xp
+    got_xp, got_coins = [], []
+
+    async def grant(*a):
+        return granted
+
+    async def nothing(uid):
+        return None
+
+    async def add_xp(uid, amount):
+        got_xp.append(amount)
+        return {"leveled_up": False}
+
+    async def boost(uid):
+        return 1
+
+    async def earn(uid, amount, source):
+        got_coins.append(amount)
+    monkeypatch.setattr(xp.activity, "grant", grant)
+    monkeypatch.setattr(xp, "streak_manager", NS(get_streak=nothing))
+    monkeypatch.setattr(xp, "xp_manager", NS(add_xp=add_xp))
+    monkeypatch.setattr(xp.shop, "xp_boost", boost)
+    monkeypatch.setattr(xp.shop, "earn", earn)
+    run(xp.XPCog.award_xp(NS(), 1, 45, "voice"))
+    assert (got_xp, got_coins) == (xp_added, coins_earned)

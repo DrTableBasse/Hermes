@@ -5,7 +5,7 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-from utils import shop
+from utils import activity, shop
 from utils.database import xp_manager, db_manager, streak_manager, notification_manager, achievement_manager
 from utils.command_manager import command_enabled
 from utils.grades import grade_for_level, next_grade, load_grades, color_to_int, progress
@@ -34,13 +34,17 @@ class XPCog(commands.Cog):
                 return
             _last_message_reward[user_id] = now
         try:
+            amount, coins = await activity.grant(user_id, source, amount)
+            if coins > 0:
+                await shop.earn(user_id, coins, source)
+            if amount <= 0:
+                return
             streak = await streak_manager.get_streak(user_id)
             multiplier = float(streak['xp_multiplier']) if streak else 1.0
             multiplier *= await shop.xp_boost(user_id)
             final_amount = max(1, int(amount * multiplier))
 
             result = await xp_manager.add_xp(user_id, final_amount)
-            await shop.earn(user_id, amount, source)
 
             if result['leveled_up']:
                 new_level = result['new_level']
