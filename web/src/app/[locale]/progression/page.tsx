@@ -18,7 +18,7 @@ import { sessionToken } from "@/lib/session"
 
 export const metadata: Metadata = {
   title: "Progression · SaucisseLand",
-  description: "Grades, quêtes de la semaine, succès et classement par niveau des Généraux Saucisses.",
+  description: "Grades, quêtes, succès et classement par niveau des Généraux Saucisses.",
 }
 
 export default async function ProgressionPage() {
@@ -57,7 +57,7 @@ export default async function ProgressionPage() {
         <SectionHeading
           as="h1"
           title="Ta fiche de Général"
-          sub="Chaque message et chaque minute en vocal te rapportent de l’XP. Monte en grade, tiens ta série, collectionne les succès. Hermes tient les comptes."
+          sub="Discuter et passer en vocal te rapportent de l’XP. Monte en grade, tiens ta série, collectionne les succès. Hermes tient les comptes."
         />
 
         <div className="mt-12 overflow-hidden rounded-[20px] border border-white/9 bg-[rgb(19_22_42/0.9)] shadow-[0_30px_60px_rgb(0_0_0/0.45)]">

@@ -14,7 +14,7 @@ const SECTION_HINTS: Record<string, string> = {
   "/admin/moderation": "Avertir, exclure, bannir ; sanctions et journal des actions.",
   "/admin/automod": "Détections automatiques, seuils, mots bloqués, cas à trancher.",
   "/admin/commandes": "Activer ou couper une commande slash.",
-  "/admin/quetes": "Bibliothèque de quêtes et quêtes de la semaine.",
+  "/admin/quetes": "Bibliothèque de quêtes et quêtes en cours.",
   "/admin/tickets": "Historique de tous les tickets et transcriptions.",
   "/admin/galerie": "Masquer ou supprimer une image, un clip.",
   "/admin/etat-major": "Phrase et jeux des cartes du staff.",

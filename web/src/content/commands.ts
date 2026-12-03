@@ -39,7 +39,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "top-today", group: "progression", comment: "Le top 5 du jour, messages et vocal. Remis à zéro chaque nuit, sans rancune." },
   { name: "voicetime", group: "progression", comment: "Le temps passé en vocal par un membre. Au chronomètre près." },
   { name: "streak", group: "progression", comment: "Ta série de jours en vocal. Un jour manqué et tout s’écroule. Pas de pression." },
-  { name: "quests", group: "progression", comment: "Tes défis de la semaine. Je suis ta progression de près. Très près." },
+  { name: "quests", group: "progression", comment: "Tes quêtes du jour et de la semaine. Je suis ta progression de près. Très près." },
   { name: "achievements", group: "progression", comment: "Les succès débloqués d’un membre. Certains sont secrets. Je ne dirai rien." },
 
   // ── Jeux et détente (les commandes d'appel des jeux viennent de `gameCommands`) ──
@@ -82,7 +82,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "automod audit", group: "staff", staff: true, comment: "Vérifie (et corrige) les permissions du rôle de mute, salon par salon." },
   { name: "automod cas-liste", group: "staff", staff: true, comment: "La liste des cas automod en attente de décision." },
   { name: "automod cas-lever", group: "staff", staff: true, comment: "Lève le mute d’un cas automod. Fin de la pénitence." },
-  { name: "reset-quests", group: "staff", staff: true, comment: "Réinitialise les quêtes de la semaine. Tout le monde repart de zéro." },
+  { name: "reset-quests", group: "staff", staff: true, comment: "Réinitialise les quêtes du jour et de la semaine. Tout le monde repart de zéro." },
   { name: "enable-command", group: "staff", staff: true, comment: "Réactive une commande. Elle était en pause, pas en vacances." },
   { name: "disable-command", group: "staff", staff: true, comment: "Désactive une commande. Elle ne m’en voudra pas." },
   { name: "commands-status", group: "staff", staff: true, comment: "L’état de toutes les commandes. Tableau de bord du tableau de bord." },

@@ -78,7 +78,7 @@ describe("page /progression", () => {
     expect(api.getSessionUser).toHaveBeenCalledWith("tok.sig")
     expect(api.getWeeklyQuests).toHaveBeenCalledWith("tok.sig")
     expect(api.getUserAchievementsAll).toHaveBeenCalledWith("7")
-    expect(screen.getByText(/Pas de quête cette semaine/)).toBeTruthy()
+    expect(screen.getByText(/Pas de quête en ce moment/)).toBeTruthy()
     expect(screen.getByText(/0 sur 1 débloqués/)).toBeTruthy()
   })
 

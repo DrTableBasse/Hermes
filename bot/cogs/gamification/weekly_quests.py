@@ -1,4 +1,4 @@
-"""Système de défis hebdomadaires."""
+"""Quêtes du jour et de la semaine."""
 import logging
 import discord
 from discord import app_commands
@@ -41,7 +41,7 @@ class WeeklyQuestsCog(commands.Cog):
             embed.description = "*Aucune quête active pour le moment.*"
         else:
             completed = sum(1 for q in progress_list if q['completed'])
-            embed.description = f"**{completed}/{len(progress_list)}** défis complétés"
+            embed.description = f"**{completed}/{len(progress_list)}** quêtes terminées"
 
             for q in progress_list:
                 bar = progress_bar(q['progress'], q['target_value'], length=8)
@@ -77,7 +77,7 @@ class WeeklyQuestsCog(commands.Cog):
         try:
             await notification_manager.create(
                 user_id, 'quest_complete',
-                f"Défi complété : {quest['title']}",
+                f"Quête terminée : {quest['title']}",
                 f"+{xp} XP ajoutés automatiquement",
             )
         except Exception as e:
@@ -120,10 +120,10 @@ class WeeklyQuestsCog(commands.Cog):
             if xp_cog:
                 await xp_cog.award_xp(user_id, xp, 'quest')
             try:
-                label = "défi terminé" if n == 1 else "défis terminés"
+                label = "quête terminée" if n == 1 else "quêtes terminées"
                 await notification_manager.create(
                     user_id, 'quest_complete',
-                    "Récompenses de défis ajoutées",
+                    "Récompenses de quêtes ajoutées",
                     f"+{xp} XP pour {n} {label}",
                 )
             except Exception as e:
@@ -132,7 +132,7 @@ class WeeklyQuestsCog(commands.Cog):
             count += 1
         return count
 
-    @app_commands.command(name="reset-quests", description="[Admin] Réinitialiser les quêtes de la semaine")
+    @app_commands.command(name="reset-quests", description="[Admin] Réinitialiser les quêtes du jour et de la semaine")
     @administration_only()
     async def reset_quests_cmd(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
@@ -141,7 +141,7 @@ class WeeklyQuestsCog(commands.Cog):
 
         embed = hermes_embed(
             title="🔄  Quêtes réinitialisées",
-            description=f"**{len(new_quests)}** nouvelles quêtes créées pour cette semaine.",
+            description=f"**{len(new_quests)}** nouvelles quêtes créées.",
             color=Colors.GREEN,
         )
         for q in new_quests:

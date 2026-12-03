@@ -432,7 +432,7 @@ class QuestManager:
             FROM weekly_quests q
             LEFT JOIN user_quest_progress uqp ON q.id = uqp.quest_id AND uqp.user_id = $1
             WHERE q.is_active = TRUE AND q.week_end >= $2
-            ORDER BY q.id
+            ORDER BY q.period, CASE q.difficulty WHEN 'easy' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, q.id
         """, user_id, date.today())
 
     async def claim_xp(self, user_id: int, quest_id: int) -> Optional[int]:

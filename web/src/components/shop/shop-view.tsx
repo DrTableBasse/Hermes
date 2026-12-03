@@ -65,7 +65,7 @@ export function ShopView({ data }: { data: ShopOverview }) {
                     <h2 className="m-0 text-lg font-semibold break-words">{item.name}</h2>
                     {item.description && <p className="mt-1 mb-0 text-sm text-muted">{item.description}</p>}
                     <p className="mt-2 mb-0 text-sm font-semibold text-cyan">
-                      {formatNumber(item.price)} pièces{item.duration_days ? ` · ${item.duration_days} jours` : ""}
+                      {formatNumber(item.price)} pièces{item.duration_days ? ` · ${item.duration_days} jour${item.duration_days > 1 ? "s" : ""}` : ""}
                     </p>
                   </div>
                   <div className="grid gap-1.5">

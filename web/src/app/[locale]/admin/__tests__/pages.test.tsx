@@ -251,7 +251,7 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     ])
     render(await QuestsPage())
     expect(screen.getByText("Bavard")).toBeTruthy()
-    expect(screen.getByText(/Quêtes de la semaine illisibles/)).toBeTruthy()
+    expect(screen.getByText(/Quêtes en cours illisibles/)).toBeTruthy()
     cleanup()
     api.getQuestTemplates.mockResolvedValue(null)
     api.getActiveQuests.mockResolvedValue([])

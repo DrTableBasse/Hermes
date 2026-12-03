@@ -134,7 +134,7 @@ describe("WeeklyQuests", () => {
     expect(screen.getByText(/indisponibles/)).toBeTruthy()
     cleanup()
     render(<WeeklyQuests signedIn quests={[]} />)
-    expect(screen.getByText(/Pas de quête cette semaine/)).toBeTruthy()
+    expect(screen.getByText(/Pas de quête en ce moment/)).toBeTruthy()
   })
 })
 

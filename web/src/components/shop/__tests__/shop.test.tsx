@@ -97,3 +97,11 @@ describe("portefeuille infini", () => {
     expect((screen.getByRole("button", { name: "Acheter Bouclier" }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+describe("accord de la durée", () => {
+  it("écrit « 1 jour »", () => {
+    render(<ShopView data={{ ...data, items: [{ ...data.items[0], duration_days: 1 }] }} />)
+    expect(document.body.textContent).toContain("1 jour")
+    expect(document.body.textContent).not.toContain("1 jours")
+  })
+})

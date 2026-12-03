@@ -41,7 +41,7 @@ export function ActiveQuests({ quests: initial }: { quests: ActiveQuest[] | null
   return (
     <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
       <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
-        Quêtes de la semaine
+        Quêtes en cours
       </h2>
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
@@ -76,7 +76,7 @@ export function ActiveQuests({ quests: initial }: { quests: ActiveQuest[] | null
       )}
       {quests === null ? (
         <p role="alert" className="m-0 text-sm text-orange">
-          Quêtes de la semaine illisibles pour l’instant.
+          Quêtes en cours illisibles pour l’instant.
         </p>
       ) : quests.length === 0 ? (
         <p className="m-0 text-sm text-muted">Aucune quête active cette semaine.</p>

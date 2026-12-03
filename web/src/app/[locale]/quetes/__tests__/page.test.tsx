@@ -43,7 +43,7 @@ afterEach(() => {
 describe("page /quetes", () => {
   it("liste les quêtes avec leur avancement sans bouton de réclamation (récompense automatique)", async () => {
     render(await QuestsPage())
-    expect(screen.getByRole("heading", { level: 1, name: "Défis de la semaine" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 1, name: "Quêtes" })).toBeTruthy()
     expect(screen.getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getByText("20 sur 50")).toBeTruthy()
     expect(screen.queryByRole("button")).toBeNull()
@@ -51,10 +51,21 @@ describe("page /quetes", () => {
     expect(api.getWeeklyQuests).toHaveBeenCalledWith("tok")
   })
 
+  it("quêtes du jour d'abord, puis de la semaine, de facile à difficile", async () => {
+    api.getWeeklyQuests.mockResolvedValue([
+      quest(1, { period: "weekly", difficulty: "hard" }),
+      quest(2, { period: "daily", difficulty: "hard" }),
+      quest(3, { period: "daily", difficulty: "easy" }),
+    ])
+    render(await QuestsPage())
+    expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["Du jour", "De la semaine"])
+    expect(screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent)).toEqual(["Quête 3", "Quête 2", "Quête 1"])
+  })
+
   it("aucune quête active : message dédié", async () => {
     api.getWeeklyQuests.mockResolvedValue([])
     render(await QuestsPage())
-    expect(screen.getByRole("status").textContent).toMatch(/Aucun défi actif/)
+    expect(screen.getByRole("status").textContent).toMatch(/Aucune quête active/)
   })
 
   it("API indisponible : message d'indisponibilité, pas de liste", async () => {

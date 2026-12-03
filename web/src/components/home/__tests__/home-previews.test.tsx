@@ -154,7 +154,7 @@ describe("GradesTimeline", () => {
   it("affiche les 6 grades de la table, triés par seuil, avec le lien « Voir la progression »", () => {
     render(<GradesTimeline grades={GRADES} />)
     expect(screen.getByRole("heading", { name: "Monte en grade" })).toBeTruthy()
-    expect(screen.getByText(/Six grades, des quêtes chaque semaine/)).toBeTruthy()
+    expect(screen.getByText(/Six grades, des quêtes chaque jour/)).toBeTruthy()
     const items = within(screen.getByRole("list", { name: "Les 6 grades" })).getAllByRole("listitem")
     expect(items.map(li => li.querySelector("b")?.textContent)).toEqual([
       "Recrue Cocktail",

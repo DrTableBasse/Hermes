@@ -18,7 +18,7 @@ const NUMBER_WORDS = ["Zéro", "Un", "Deux", "Trois", "Quatre", "Cinq", "Six", "
 
 function intro(n: number): string {
   const count = NUMBER_WORDS[n] ?? formatNumber(n)
-  return `Chaque message et chaque minute en vocal te rapportent de l’XP. ${count} ${n > 1 ? "grades" : "grade"}, des quêtes chaque semaine, des succès à collectionner.`
+  return `Discuter et passer en vocal te rapportent de l’XP. ${count} ${n > 1 ? "grades" : "grade"}, des quêtes chaque jour, des succès à collectionner.`
 }
 
 /** Frise des grades (table `grades`), sans classement ; liste null ou vide → section masquée. */

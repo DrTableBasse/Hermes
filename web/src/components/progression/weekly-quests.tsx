@@ -2,7 +2,7 @@ import { XpBar } from "@/components/ui/xp-bar"
 import type { Quest } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
-import { questTag } from "@/lib/quest-reward"
+import { questTag, sortQuests } from "@/lib/quest-reward"
 
 type WeeklyQuestsProps = {
   /** `/quests` exige une session : sans elle, invitation à se connecter. */
@@ -25,16 +25,16 @@ function Note({ children }: { children: React.ReactNode }) {
 export function WeeklyQuests({ signedIn, quests }: WeeklyQuestsProps) {
   return (
     <div className="grid content-start gap-4">
-      <h2 className="m-0 font-display text-lg font-bold">Quêtes de la semaine</h2>
+      <h2 className="m-0 font-display text-lg font-bold">Quêtes en cours</h2>
       {!signedIn ? (
-        <Note>Connecte-toi avec Discord (bouton « Connexion » en haut) pour voir les quêtes de la semaine et ton avancement.</Note>
+        <Note>Connecte-toi avec Discord (bouton « Connexion » en haut) pour voir les quêtes et ton avancement.</Note>
       ) : quests === null ? (
         <Note>Quêtes indisponibles pour l’instant. Hermes recompte.</Note>
       ) : quests.length === 0 ? (
-        <Note>Pas de quête cette semaine. Repos, soldat.</Note>
+        <Note>Pas de quête en ce moment. Repos, soldat.</Note>
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0">
-          {quests.map(q => {
+          {sortQuests(quests).map(q => {
             const done = q.status !== "active"
             const ratio = q.target_value > 0 ? q.current_progress / q.target_value : done ? 1 : 0
             return (

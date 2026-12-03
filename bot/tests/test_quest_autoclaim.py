@@ -62,7 +62,7 @@ def test_completed_quest_is_rewarded_automatically(monkeypatch):
     cog, xp, notes = make_cog(monkeypatch)
     asyncio.run(cog.notify(7, QUEST))
     assert xp.awarded == [(7, 150, "quest")]
-    assert notes == [(7, "quest_complete", "Défi complété : Bavard", "+150 XP ajoutés automatiquement")]
+    assert notes == [(7, "quest_complete", "Quête terminée : Bavard", "+150 XP ajoutés automatiquement")]
     assert "/quest-claim" not in notes[0][3]
 
 
@@ -80,7 +80,7 @@ def test_pending_rewards_of_all_weeks_are_caught_up_with_one_notice_per_member(m
     cog, xp, notes = make_cog(monkeypatch, claimed_ids={(8, 10)}, pending=pending)
     assert asyncio.run(cog.grant_pending()) == 2
     assert sorted(xp.awarded) == [(7, 150, "quest"), (8, 30, "quest")]
-    assert sorted(n[3] for n in notes) == ["+150 XP pour 2 défis terminés", "+30 XP pour 1 défi terminé"]
+    assert sorted(n[3] for n in notes) == ["+150 XP pour 2 quêtes terminées", "+30 XP pour 1 quête terminée"]
     # Relancé : plus rien à verser.
     assert asyncio.run(cog.grant_pending()) == 0
     assert len(xp.awarded) == 2
