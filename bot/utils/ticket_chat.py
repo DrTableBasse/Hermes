@@ -1,0 +1,90 @@
+"""Discussion d'un ticket depuis le site.
+
+Le salon Discord reste la source de vérité : le bot relit son historique et y poste les messages
+écrits sur le site (embed « pseudo + avatar », sans aucune mention possible).
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Optional
+
+import discord
+
+from utils.database import db_manager
+
+logger = logging.getLogger(__name__)
+
+SITE_FOOTER = "via le site"
+CONTENT_MAX = 1000
+PAGE_SIZE = 50
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _attachments(msg) -> list[dict]:
+    return [
+        {"url": a.url, "filename": a.filename, "image": (a.content_type or "").startswith("image/")}
+        for a in msg.attachments
+    ]
+
+
+def serialize_message(msg) -> Optional[dict]:
+    """Message rendu par le site, ou ``None`` (embeds et boutons du bot, message vide)."""
+    base = {"id": str(msg.id), "created_at": msg.created_at.isoformat()}
+    if msg.author.bot:
+        for emb in msg.embeds:
+            footer = emb.footer.text if emb.footer else None
+            if footer and footer.startswith(SITE_FOOTER):
+                uid = footer.split("·")[-1].strip() if "·" in footer else ""
+                return {**base, "author_id": uid, "author_name": emb.author.name or "Membre",
+                        "avatar_url": emb.author.icon_url or None, "content": emb.description or "",
+                        "from_site": True, "attachments": []}
+        return None
+    content = (msg.clean_content or "").strip()
+    attachments = _attachments(msg)
+    if not content and not attachments:
+        return None
+    return {**base, "author_id": str(msg.author.id), "author_name": msg.author.display_name,
+            "avatar_url": msg.author.display_avatar.url, "content": content,
+            "from_site": False, "attachments": attachments}
+
+
+async def _ticket(channel_id: int):
+    return await db_manager.fetchrow("SELECT status FROM tickets WHERE channel_id = $1", channel_id)
+
+
+async def fetch_messages(guild: discord.Guild, channel_id: int, after: Optional[int]) -> Optional[dict]:
+    """Historique du salon d'un ticket (50 messages au plus, du plus ancien au plus récent)."""
+    ticket = await _ticket(channel_id)
+    channel = guild.get_channel(channel_id)
+    if ticket is None or channel is None:
+        return None
+    after_obj = discord.Object(id=after) if after else None
+    out = []
+    async for msg in channel.history(limit=PAGE_SIZE, after=after_obj, oldest_first=True):
+        item = serialize_message(msg)
+        if item is not None:
+            out.append(item)
+    return {"status": ticket["status"], "messages": out}
+
+
+async def post_site_message(guild: discord.Guild, channel_id: int, author_id: int, name: str,
+                            avatar_url: Optional[str], content: str) -> dict:
+    """Poste le message d'un membre du site dans le salon de son ticket."""
+    text = _CONTROL.sub("", content or "").strip()
+    if not text or len(text) > CONTENT_MAX:
+        return {"status": "invalid", "id": None}
+    ticket = await _ticket(channel_id)
+    channel = guild.get_channel(channel_id)
+    if ticket is None or channel is None:
+        return {"status": "unknown", "id": None}
+    if ticket["status"] != "open":
+        return {"status": "closed", "id": None}
+    embed = discord.Embed(description=text, color=discord.Color.blurple())
+    embed.set_author(name=name[:80] or "Membre", icon_url=avatar_url or None)
+    embed.set_footer(text=f"{SITE_FOOTER} · {author_id}")
+    sent = await channel.send(
+        embed=embed,
+        allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=False),
+    )
+    return {"status": "sent", "id": str(sent.id)}

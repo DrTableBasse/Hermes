@@ -1341,6 +1341,43 @@ async def tickets_open(req: OpenTicketRequest):
     }
 
 
+class TicketMessageIn(BaseModel):
+    author_id: int
+    author_name: str = Field(min_length=1, max_length=80)
+    avatar_url: str | None = Field(default=None, max_length=300)
+    content: str = Field(max_length=1000)
+
+
+@app.get("/tickets/channel/{channel_id}/messages", dependencies=[Depends(_require_token)])
+async def ticket_messages(channel_id: int, after: int | None = None):
+    """Historique du salon d'un ticket (lu par le site)."""
+    from utils import ticket_chat
+    try:
+        result = await ticket_chat.fetch_messages(_get_guild(), channel_id, after)
+    except discord.HTTPException:
+        logging.getLogger(__name__).exception("Lecture du ticket %s impossible", channel_id)
+        raise HTTPException(status_code=502, detail="Discord injoignable")
+    if result is None:
+        raise HTTPException(status_code=404, detail="Salon de ticket introuvable")
+    return result
+
+
+@app.post("/tickets/channel/{channel_id}/messages", dependencies=[Depends(_require_token)])
+async def ticket_post_message(channel_id: int, req: TicketMessageIn):
+    """Poste le message d'un membre du site dans le salon de son ticket."""
+    from utils import ticket_chat
+    try:
+        result = await ticket_chat.post_site_message(
+            _get_guild(), channel_id, req.author_id, req.author_name, req.avatar_url, req.content)
+    except discord.HTTPException:
+        logging.getLogger(__name__).exception("Envoi dans le ticket %s impossible", channel_id)
+        raise HTTPException(status_code=502, detail="Discord injoignable")
+    codes = {"closed": 409, "unknown": 404, "invalid": 422}
+    if result["status"] in codes:
+        raise HTTPException(status_code=codes[result["status"]], detail=result["status"])
+    return result
+
+
 @app.post("/tickets/panel/refresh", dependencies=[Depends(_require_token)])
 async def tickets_panel_refresh():
     """Met à jour le message du panneau (types modifiés depuis le site)."""
