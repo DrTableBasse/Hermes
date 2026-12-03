@@ -41,9 +41,9 @@ def test_the_shop_needs_a_session(env):
 
 def test_overview_is_scoped_to_the_session_user(env):
     env["as_user"]()
-    env["db"].on("FROM wallets", 42)
+    env["db"].on("FROM wallets", {"balance": 42, "infinite": False})
     body = env["client"].get("/shop").json()
-    assert body == {"balance": 42, "daily_cap": 100, "items": [], "purchases": [], "history": []}
+    assert body == {"balance": 42, "infinite": False, "daily_cap": 100, "items": [], "purchases": [], "history": []}
     assert all(c[2] == (9,) for c in env["db"].calls if "user_id = $1" in c[1])
 
 

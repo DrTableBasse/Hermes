@@ -44,6 +44,7 @@ class ShopCog(commands.Cog):
         if guild is None or not guild.chunked:
             return
         try:
+            await shop.sync_infinite(guild)
             await shop.repair_ungranted(guild)
             await shop.expire_due(guild)
         except Exception as e:
@@ -53,12 +54,18 @@ class ShopCog(commands.Cog):
     async def before_expire(self):
         await self.bot.wait_until_ready()
 
+    @commands.Cog.listener()
+    async def on_member_update(self, before, after):
+        if before.roles != after.roles and after.guild.id == int(os.getenv("GUILD_ID", "0")):
+            await shop.mark_infinite(after)
+
     @app_commands.command(name="portefeuille", description="Ton solde de WafiPièces")
     @command_enabled()
     async def portefeuille(self, interaction: discord.Interaction):
         amount = await shop.balance(interaction.user.id)
+        infinite = isinstance(interaction.user, discord.Member) and await shop.mark_infinite(interaction.user)
         await interaction.response.send_message(
-            f"🪙 Tu as **{amount}** WafiPièces. On en gagne en parlant, en vocal et avec les quêtes "
+            f"🪙 Tu as {shop.shown(amount, infinite)} WafiPièces. On en gagne en parlant, en vocal et avec les quêtes "
             f"({shop.DAILY_CAP} par jour au plus).", ephemeral=True)
 
     @app_commands.command(name="boutique", description="Les articles en vente")
@@ -76,7 +83,7 @@ class ShopCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         result = await shop.buy(interaction.guild, interaction.user.id, article)
         if result["status"] == "bought":
-            message = f"✅ Acheté ! Il te reste **{result['balance']}** WafiPièces."
+            message = f"✅ Acheté ! Il te reste {shop.shown(result['balance'], result.get('infinite', False))} WafiPièces."
         else:
             message = REFUSALS.get(result["status"], "Achat impossible.")
         await interaction.followup.send(message, ephemeral=True)

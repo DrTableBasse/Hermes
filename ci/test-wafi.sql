@@ -42,3 +42,15 @@ BEGIN
     ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 1) = (SELECT balance FROM wallets WHERE user_id = 1), 'registre = solde';
 END $$;
 SELECT 'wafi OK';
+
+-- Portefeuille infini : achète sans solde, sans débit ni ligne au registre.
+DO $$
+DECLARE r RECORD; n INTEGER;
+BEGIN
+    INSERT INTO wallets (user_id, balance, infinite) VALUES (77, 0, TRUE);
+    INSERT INTO shop_items (id, kind, name, price) VALUES (902, 'title', 'Luxe', 1000);
+    SELECT * INTO r FROM wafi_buy(77, 902); ASSERT r.status = 'bought' AND r.new_balance = 0, 'achat infini';
+    ASSERT (SELECT price FROM shop_purchases WHERE user_id = 77) = 0, 'prix nul, rien a rembourser';
+    SELECT count(*) INTO n FROM wafi_ledger WHERE user_id = 77; ASSERT n = 0, 'aucun mouvement';
+END $$;
+SELECT 'infini OK';

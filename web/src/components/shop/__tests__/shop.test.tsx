@@ -89,3 +89,11 @@ describe("ShopAdmin", () => {
     expect(screen.getByRole("option", { name: "VIP" })).toBeTruthy()
   })
 })
+
+describe("portefeuille infini", () => {
+  it("affiche -1 et laisse tout acheter", () => {
+    render(<ShopView data={{ ...data, balance: 0, infinite: true }} />)
+    expect(screen.getByTestId("balance").textContent).toContain("-1")
+    expect((screen.getByRole("button", { name: "Acheter Bouclier" }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})

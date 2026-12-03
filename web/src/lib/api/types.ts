@@ -1424,6 +1424,8 @@ export interface ShopItem {
 
 export interface ShopOverview {
   balance: number
+  /** Portefeuille infini (GroFlex) : affiché « -1 », achats gratuits. */
+  infinite?: boolean
   daily_cap: number
   items: ShopItem[]
   purchases: Array<{

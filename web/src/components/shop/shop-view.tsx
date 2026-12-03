@@ -38,7 +38,7 @@ export function ShopView({ data }: { data: ShopOverview }) {
     <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8">
       <Panel className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="m-0 font-display text-3xl font-semibold tabular-nums" data-testid="balance">
-          🪙 {formatNumber(balance)} WafiPièces
+          🪙 {data.infinite ? "-1 WafiPièces (= ∞)" : `${formatNumber(balance)} WafiPièces`}
         </p>
         <p className="m-0 text-sm text-muted">
           Gagnées en parlant, en vocal et avec les quêtes : {data.daily_cap} par jour au plus.
@@ -57,7 +57,7 @@ export function ShopView({ data }: { data: ShopOverview }) {
         <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map(item => {
             const has = owned.has(item.id)
-            const short = item.price - balance
+            const short = data.infinite ? 0 : item.price - balance
             return (
               <li key={item.id}>
                 <Panel className="grid h-full content-between gap-3 p-5">

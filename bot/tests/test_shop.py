@@ -121,7 +121,7 @@ def test_a_role_driven_by_an_automatic_rule_is_not_sold(db):
 def test_buying_a_role_debits_then_grants(db):
     db.item = ROLE_ITEM
     m, r = Member(), Role()
-    assert run(shop.buy(guild(r, m), 1, 3)) == {"status": "bought", "balance": 40}
+    assert run(shop.buy(guild(r, m), 1, 3)) == {"status": "bought", "balance": 40, "infinite": False}
     assert m.added == [r]
 
 
@@ -283,3 +283,27 @@ def test_the_shield_saves_exactly_one_missed_day(gap, shield, streak, used):
     d = StreakDb(gap, shield)
     assert run(StreakManager(d).update_voice_streak(9))["streak"] == streak
     assert d.used == used
+
+
+# ── Portefeuille infini (GroFlex) ────────────────────────────────────────────
+
+@pytest.mark.parametrize("roles,expected", [([Role(shop.INFINITE_ROLE_ID)], True), ([Role(7)], False)])
+def test_the_infinite_wallet_follows_the_role(db, roles, expected):
+    assert run(shop.mark_infinite(Member(roles))) is expected
+    assert db.sql("infinite")[0][1] == (1, expected)
+
+
+def test_buying_refreshes_the_flag_before_paying(db):
+    db.item = {**ROLE_ITEM, "kind": "title"}
+    run(shop.buy(guild(None, Member()), 1, 3))
+    order = [sql for sql, _ in db.calls]
+    assert next(i for i, s in enumerate(order) if "infinite" in s) < next(i for i, s in enumerate(order) if "wafi_buy" in s)
+
+
+def test_losing_the_role_removes_the_privilege(db):
+    run(shop.sync_infinite(NS(get_role=lambda i: NS(members=[NS(id=4)]))))
+    assert db.sql("infinite")[-1][1] == ([4],)
+
+
+def test_the_joke_balance_shows_minus_one():
+    assert shop.shown(50, False) == "**50**" and shop.shown(50, True) == "**-1** (= ∞)"

@@ -29,7 +29,7 @@ def _iso(value):
 @router.get("")
 async def overview(user: dict = Depends(get_current_user)):
     me = int(user["sub"])
-    balance = await db.fetchval("SELECT balance FROM wallets WHERE user_id = $1", me) or 0
+    wallet = await db.fetchrow("SELECT balance, infinite FROM wallets WHERE user_id = $1", me)
     items = await db.fetch(
         "SELECT id, kind, name, description, price, duration_days FROM shop_items WHERE enabled ORDER BY price, id")
     purchases = await db.fetch(
@@ -38,7 +38,8 @@ async def overview(user: dict = Depends(get_current_user)):
     history = await db.fetch(
         "SELECT id, delta, reason, created_at FROM wafi_ledger WHERE user_id = $1 ORDER BY id DESC LIMIT 20", me)
     return {
-        "balance": balance,
+        "balance": wallet["balance"] if wallet else 0,
+        "infinite": bool(wallet and wallet["infinite"]),
         "daily_cap": DAILY_CAP,
         "items": [dict(i) for i in items],
         "purchases": [{**dict(p), "expires_at": _iso(p["expires_at"]), "created_at": _iso(p["created_at"])}

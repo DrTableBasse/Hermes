@@ -11,6 +11,7 @@ from utils.database import db_manager
 logger = logging.getLogger(__name__)
 
 DAILY_CAP = 100
+INFINITE_ROLE_ID = 777118790369804309  # GroFlex : solde « -1 » (= infini), achats gratuits
 # Pièces par évènement ; le vocal rapporte une pièce par minute. L'XP (10 par message) remplirait le plafond
 # en dix messages : le barème est donc séparé.
 COINS = {"message": lambda xp: 2, "voice": lambda xp: xp, "quest": lambda xp: 25}
@@ -44,6 +45,29 @@ async def earn(user_id: int, amount: int, source: str) -> None:
 
 async def balance(user_id: int) -> int:
     return int(await db_manager.fetchval("SELECT balance FROM wallets WHERE user_id = $1", user_id) or 0)
+
+
+def shown(amount: int, infinite: bool) -> str:
+    return "**-1** (= ∞)" if infinite else f"**{amount}**"
+
+
+async def mark_infinite(member) -> bool:
+    """Aligne le drapeau du portefeuille sur le rôle actuel du membre."""
+    infinite = any(r.id == INFINITE_ROLE_ID for r in member.roles)
+    await db_manager.execute(
+        "INSERT INTO wallets (user_id, infinite) VALUES ($1, $2) "
+        "ON CONFLICT (user_id) DO UPDATE SET infinite = EXCLUDED.infinite", member.id, infinite)
+    return infinite
+
+
+async def sync_infinite(guild) -> None:
+    role = guild.get_role(INFINITE_ROLE_ID)
+    ids = [m.id for m in role.members] if role else []
+    await db_manager.execute(
+        "INSERT INTO wallets (user_id, infinite) SELECT unnest($1::bigint[]), TRUE "
+        "ON CONFLICT (user_id) DO UPDATE SET infinite = TRUE", ids)
+    await db_manager.execute(
+        "UPDATE wallets SET infinite = FALSE WHERE infinite AND NOT (user_id = ANY($1::bigint[]))", ids)
 
 
 async def enabled_items() -> list:
@@ -102,13 +126,14 @@ async def buy(guild, user_id: int, item_id: int) -> dict:
         role = guild.get_role(item["role_id"])
         if role in member.roles:
             return {"status": "owned"}
+    infinite = await mark_infinite(member)
     row = await db_manager.fetchrow("SELECT * FROM wafi_buy($1, $2)", user_id, item_id)
     if row["status"] != "bought":
         return {"status": row["status"]}
     if role is not None:
         if not await _grant(member, role, row["purchase_id"]):
             return {"status": "failed"}
-    return {"status": "bought", "balance": row["new_balance"]}
+    return {"status": "bought", "balance": row["new_balance"], "infinite": infinite}
 
 
 async def _grant(member, role, purchase_id: int) -> bool:
