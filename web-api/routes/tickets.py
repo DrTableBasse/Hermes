@@ -4,8 +4,10 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
+import base64
 import re
 
+from starlette.datastructures import UploadFile
 from pydantic import BaseModel, Field, field_validator
 
 import bot_client
@@ -13,6 +15,7 @@ import database as db
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
 from routes.automod import _guild_id
+from routes.media import _capped_form, _too_large
 
 # Origine opaque, aucun script, aucune ressource externe : seul le style en ligne du bot passe.
 TRANSCRIPT_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'"
@@ -35,8 +38,24 @@ _COLUMNS = """
     t.status,
     t.created_at,
     t.closed_at,
-    (t.transcript_html IS NOT NULL) AS has_transcript
+    (t.transcript_html IS NOT NULL) AS has_transcript,
+    t.last_author_is_owner,
+    t.last_staff_message_id,
+    t.owner_read_message_id
 """
+
+
+def _awaiting(r) -> str | None:
+    """Qui doit répondre : « staff » (le membre a parlé en dernier ou personne encore) ou « member »."""
+    if r["status"] != "open":
+        return None
+    return "member" if r.get("last_author_is_owner") is False else "staff"
+
+
+def _unread(r) -> bool:
+    """Le staff a écrit depuis la dernière ouverture de la discussion par le membre."""
+    staff, read = r.get("last_staff_message_id"), r.get("owner_read_message_id")
+    return staff is not None and (read is None or staff > read)
 
 
 def _serialize(r) -> dict:
@@ -50,6 +69,8 @@ def _serialize(r) -> dict:
         "created_at":    r["created_at"].isoformat() if r["created_at"] else None,
         "closed_at":     r["closed_at"].isoformat() if r["closed_at"] else None,
         "has_transcript": r["has_transcript"],
+        "awaiting":      _awaiting(r),
+        "unread":        _unread(r),
     }
 
 
@@ -317,12 +338,37 @@ async def _ticket_for(ticket_id: int, user: dict):
     Un ticket d'autrui répond 403 (jamais 404), comme pour la transcription.
     """
     row = await db.fetchrow(
-        "SELECT user_id, channel_id, status, ticket_number, subject FROM tickets WHERE id = $1", ticket_id)
+        "SELECT user_id, channel_id, status, ticket_number, subject, last_author_is_owner, "
+        "last_staff_message_id, owner_read_message_id FROM tickets WHERE id = $1", ticket_id)
     if not (row is not None and str(row["user_id"]) == str(user.get("sub"))):
         require_permission(user, "tickets.manage")
     if row is None:
         raise HTTPException(status_code=404, detail="Ticket introuvable")
     return row
+
+
+def _is_image(data: bytes) -> bool:
+    return (data.startswith(bytes([0x89]) + b"PNG" + bytes([0x0D, 0x0A, 0x1A, 0x0A]))
+            or data.startswith(bytes([0xFF, 0xD8, 0xFF]))
+            or data.startswith((b"GIF87a", b"GIF89a"))
+            or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"))
+
+
+async def _post_to_bot(row, user: dict, content: str, image_b64: str | None) -> dict:
+    me = await db.fetchrow(
+        "SELECT COALESCE(nickname, username) AS name, discord_avatar FROM user_voice_data WHERE user_id = $1",
+        int(user["sub"]))
+    avatar = me["discord_avatar"] if me and str(me["discord_avatar"] or "").startswith("https://") else None
+    payload = {"author_id": int(user["sub"]),
+               "author_name": (me["name"] if me and me["name"] else str(user["sub"]))[:80],
+               "avatar_url": avatar, "content": content}
+    if image_b64:
+        payload["image_b64"] = image_b64
+    result = await bot_client.bot_post(f"/tickets/channel/{row['channel_id']}/messages", json=payload,
+                                       timeout=20 if image_b64 else 10)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le message n'a pas pu être envoyé, réessaie.")
+    return {"id": result.get("id")}
 
 
 @router.get("/{ticket_id}/messages")
@@ -334,9 +380,18 @@ async def ticket_messages(ticket_id: int, after: str | None = Query(default=None
     if result is None:
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
     me = str(user.get("sub"))
+    if str(row["user_id"]) == me:
+        # Ouvrir la discussion vaut lecture : indicateur « nouvelle réponse » et cloche remis à zéro.
+        await db.execute(
+            "UPDATE tickets SET owner_read_message_id = last_staff_message_id WHERE id = $1 "
+            "AND last_staff_message_id IS NOT NULL AND owner_read_message_id IS DISTINCT FROM last_staff_message_id",
+            ticket_id)
+        await db.execute(
+            "UPDATE user_notifications SET read = TRUE WHERE user_id = $1 AND related_id = $2 "
+            "AND type = 'ticket_reply' AND read = FALSE", int(me), ticket_id)
     return {
         "ticket": {"id": ticket_id, "ticket_number": row["ticket_number"], "subject": row["subject"],
-                   "status": row["status"]},
+                   "status": row["status"], "awaiting": _awaiting(row)},
         "messages": [{**m, "mine": m.get("author_id") == me} for m in result.get("messages", [])],
     }
 
@@ -348,19 +403,39 @@ async def send_ticket_message(request: Request, ticket_id: int, body: TicketMess
     row = await _ticket_for(ticket_id, user)
     if row["status"] != "open":
         raise HTTPException(status_code=409, detail="Ce ticket est fermé.")
-    me = await db.fetchrow(
-        "SELECT COALESCE(nickname, username) AS name, discord_avatar FROM user_voice_data WHERE user_id = $1",
-        int(user["sub"]))
-    avatar = me["discord_avatar"] if me and str(me["discord_avatar"] or "").startswith("https://") else None
-    result = await bot_client.bot_post(
-        f"/tickets/channel/{row['channel_id']}/messages",
-        json={"author_id": int(user["sub"]), "author_name": (me["name"] if me and me["name"] else str(user["sub"]))[:80],
-              "avatar_url": avatar, "content": body.content},
-        timeout=10,
-    )
-    if result is None:
-        raise HTTPException(status_code=502, detail="Le message n'a pas pu être envoyé, réessaie.")
-    return {"id": result.get("id")}
+    return await _post_to_bot(row, user, body.content, None)
+
+
+IMAGE_MAX = 5 * 1024 * 1024
+
+
+@router.post("/{ticket_id}/messages/image")
+@limiter.limit("10/minute")
+async def send_ticket_image(request: Request, ticket_id: int, user: dict = Depends(get_current_user)):
+    """Image (PNG, JPEG, GIF, WebP, 5 Mo au plus) avec légende facultative : type vérifié sur les octets."""
+    row = await _ticket_for(ticket_id, user)
+    if row["status"] != "open":
+        raise HTTPException(status_code=409, detail="Ce ticket est fermé.")
+    form = await _capped_form(request)
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile) or not file.filename:
+            raise HTTPException(status_code=422, detail="Image manquante")
+        caption = form.get("content") or ""
+        if not isinstance(caption, str) or len(caption) > 1000:
+            raise HTTPException(status_code=422, detail="Légende trop longue (1000 caractères au plus).")
+        chunks, size = [], 0
+        while chunk := await file.read(64 * 1024):
+            size += len(chunk)
+            if size > IMAGE_MAX:
+                raise _too_large()
+            chunks.append(chunk)
+        data = b"".join(chunks)
+    finally:
+        await form.close()
+    if not _is_image(data):
+        raise HTTPException(status_code=400, detail="Seules les images PNG, JPEG, GIF et WebP sont acceptées.")
+    return await _post_to_bot(row, user, caption.strip(), base64.b64encode(data).decode())
 
 
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)
