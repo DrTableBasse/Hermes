@@ -32,6 +32,14 @@ def _attachments(msg) -> list[dict]:
     ]
 
 
+def _embed_image(emb) -> list[dict]:
+    """Image d'un message du site : Discord la retire des pièces jointes quand l'embed l'utilise."""
+    url = (emb.image.url if emb.image else None) or ""
+    if not url.startswith("https://"):
+        return []
+    return [{"url": url, "filename": url.split("?")[0].rsplit("/", 1)[-1], "image": True}]
+
+
 def serialize_message(msg) -> Optional[dict]:
     """Message rendu par le site, ou ``None`` (embeds et boutons du bot, message vide)."""
     base = {"id": str(msg.id), "created_at": msg.created_at.isoformat()}
@@ -42,7 +50,7 @@ def serialize_message(msg) -> Optional[dict]:
                 uid = footer.split("·")[-1].strip() if "·" in footer else ""
                 return {**base, "author_id": uid, "author_name": emb.author.name or "Membre",
                         "avatar_url": emb.author.icon_url or None, "content": emb.description or "",
-                        "from_site": True, "attachments": _attachments(msg)}
+                        "from_site": True, "attachments": _attachments(msg) or _embed_image(emb)}
         return None
     content = (msg.clean_content or "").strip()
     attachments = _attachments(msg)

@@ -179,3 +179,11 @@ def test_a_site_message_keeps_the_attachment_of_the_bot_message():
     out = tc.serialize_message(msg)
     assert out["from_site"] is True
     assert out["attachments"] == [{"url": "https://cdn/image.png", "filename": "image.png", "image": True}]
+
+
+def test_a_site_image_lives_only_in_the_embed_once_discord_has_consumed_it():
+    emb = site_embed("Ricardo", "", "42")
+    emb.set_image(url="https://cdn.discordapp.com/attachments/1/2/image.png?ex=abc")
+    out = tc.serialize_message(person(mid=8, name="Hermes", bot=True, embeds=[emb], attachments=[], uid=99))
+    assert out["attachments"] == [{"url": "https://cdn.discordapp.com/attachments/1/2/image.png?ex=abc",
+                                   "filename": "image.png", "image": True}]
