@@ -88,8 +88,9 @@ BEGIN
     IF NOT FOUND THEN
         RETURN QUERY SELECT 'unavailable'::TEXT, NULL::INTEGER, v_balance; RETURN;
     END IF;
-    IF EXISTS (SELECT 1 FROM shop_purchases s WHERE s.user_id = p_user AND s.item_id = p_item
-               AND s.status = 'active') THEN
+    -- Aussi par rôle : deux articles ne font pas payer deux fois le même.
+    IF EXISTS (SELECT 1 FROM shop_purchases s WHERE s.user_id = p_user AND s.status = 'active'
+               AND (s.item_id = p_item OR s.role_id = v_item.role_id)) THEN
         RETURN QUERY SELECT 'owned'::TEXT, NULL::INTEGER, v_balance; RETURN;
     END IF;
     IF v_balance < v_item.price THEN

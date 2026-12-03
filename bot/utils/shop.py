@@ -5,6 +5,7 @@ import logging
 
 import discord
 
+from utils.automod_rules import DEFAULT_MUTE_ROLE_ID
 from utils.database import db_manager
 
 logger = logging.getLogger(__name__)
@@ -18,6 +19,16 @@ POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "m
           "manage_webhooks", "manage_nicknames", "manage_expressions", "manage_threads", "manage_events",
           "kick_members", "ban_members", "moderate_members", "mention_everyone", "view_audit_log",
           "mute_members", "deafen_members", "move_members")
+
+
+RESERVED_NAMES = {"administration", "modération", "rédacteur", "mute"}
+_USED_ROLE = (
+    "SELECT 1 WHERE EXISTS (SELECT 1 FROM role_rules WHERE role_id = $1) "
+    "OR EXISTS (SELECT 1 FROM command_permissions WHERE role_id = $1) "
+    "OR EXISTS (SELECT 1 FROM site_permissions WHERE discord_role_id = $1) "
+    "OR EXISTS (SELECT 1 FROM automod_config WHERE mute_role_id = $1) "
+    "OR EXISTS (SELECT 1 FROM bot_settings WHERE (key LIKE '%role%') AND "
+    "($2 = ANY(string_to_array(replace(value, ' ', ''), ',')) OR value = $3))")
 
 
 async def earn(user_id: int, amount: int, source: str) -> None:
@@ -55,8 +66,15 @@ async def role_problem(guild, role_id: int) -> str | None:
         return "Hermes ne peut pas attribuer ce rôle."
     if any(getattr(role.permissions, p, False) for p in POWERS):
         return "Ce rôle donne des pouvoirs de modération ou d'administration."
-    if await db_manager.fetchval("SELECT 1 FROM role_rules WHERE role_id = $1 LIMIT 1", role_id):
-        return "Ce rôle est déjà géré par une règle automatique."
+    # Les droits du bot et du site viennent d'identifiants de rôle, sans permission Discord.
+    if role.name.lower() in RESERVED_NAMES or role_id == DEFAULT_MUTE_ROLE_ID:
+        return "Ce rôle est réservé."
+    if await db_manager.fetchval(_USED_ROLE, role_id, str(role_id), role.name):
+        return "Ce rôle sert déjà à Hermes (réglage, droits, règle ou automod)."
+    for channel in guild.channels:
+        allow = channel.overwrites_for(role).pair()[0]
+        if allow.view_channel or any(getattr(allow, p, False) for p in POWERS):
+            return "Ce rôle ouvre un salon ou y donne des pouvoirs."
     return None
 
 
@@ -99,8 +117,9 @@ async def _grant(member, role, purchase_id: int) -> bool:
         await member.add_roles(role, reason="Achat à la boutique")
     except Exception as e:
         logger.warning("Rôle acheté impossible à donner à %s : %s", member.id, e)
-        await refund(purchase_id)
-        return False
+        if role not in member.roles:  # réponse perdue mais rôle bien donné : pas de remboursement
+            await refund(purchase_id)
+            return False
     await db_manager.execute("UPDATE shop_purchases SET granted = TRUE WHERE id = $1", purchase_id)
     return True
 
@@ -112,7 +131,7 @@ async def repair_ungranted(guild) -> None:
         "AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id")
     for row in rows:
         member, role = guild.get_member(row["user_id"]), guild.get_role(row["role_id"])
-        if member is None or role is None:
+        if member is None or role is None or await role_problem(guild, row["role_id"]):
             await refund(row["id"])
         else:
             await _grant(member, role, row["id"])

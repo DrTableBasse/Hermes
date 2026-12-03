@@ -38,6 +38,7 @@ class Db:
     async def fetchval(self, sql, *a):
         self.calls.append((sql, a))
         if "role_rules" in sql:
+            assert all(w in sql for w in ("bot_settings", "command_permissions", "site_permissions", "automod_config"))
             return self.rule_role
         return self.other
 
@@ -72,9 +73,9 @@ class Member:
         self.removed.append(role)
 
 
-def guild(role=None, member=None):
+def guild(role=None, member=None, channels=()):
     return NS(id=1, get_role=lambda i: role if role and role.id == i else None,
-              get_member=lambda i: member)
+              get_member=lambda i: member, channels=list(channels))
 
 
 @pytest.fixture
@@ -208,6 +209,47 @@ def test_a_departed_member_or_a_title_simply_expires(db):
               {"id": 6, "user_id": 2, "kind": "role", "role_id": 7}]
     run(shop.expire_due(guild(Role(), None)))
     assert [c[1] for c in db.sql("'expired'")] == [(5,), (6,)]
+
+
+@pytest.mark.parametrize("allow", [{"view_channel": True}, {"manage_messages": True}])
+def test_a_role_opening_a_channel_is_not_sold(db, allow):
+    db.item = ROLE_ITEM
+    r = Role()
+    channel = NS(overwrites_for=lambda role: discord.PermissionOverwrite(**allow))
+    assert run(shop.buy(guild(r, Member(), [channel]), 1, 3))["status"] == "role_unavailable"
+
+
+def test_a_deny_overwrite_is_harmless(db):
+    db.item = ROLE_ITEM
+    channel = NS(overwrites_for=lambda role: discord.PermissionOverwrite(send_messages=False))
+    assert run(shop.buy(guild(Role(), Member(), [channel]), 1, 3))["status"] == "bought"
+
+
+@pytest.mark.parametrize("name", ["Administration", "modération"])
+def test_staff_role_names_are_never_sold(db, name):
+    db.item = ROLE_ITEM
+    r = Role()
+    r.name = name
+    assert run(shop.buy(guild(r, Member()), 1, 3))["status"] == "role_unavailable"
+
+
+def test_a_role_discord_did_give_is_not_refunded(db):
+    db.item = ROLE_ITEM
+    r, m = Role(), Member()
+
+    async def lost_answer(role, reason=None):
+        m.roles.append(role)
+        raise asyncio.TimeoutError()
+    m.add_roles = lost_answer
+    assert run(shop.buy(guild(r, m), 1, 3))["status"] == "bought"
+    assert not db.sql("'refunded'")
+
+
+def test_repair_refunds_a_role_that_became_dangerous(db):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    m = Member()
+    run(shop.repair_ungranted(guild(Role(administrator=True), m)))
+    assert m.added == [] and db.sql("'refunded'")
 
 
 # ── Protège-série ────────────────────────────────────────────────────────────

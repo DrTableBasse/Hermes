@@ -1,5 +1,6 @@
 """WafiPiece : /portefeuille, /boutique, /acheter, /pieces, et retrait des rôles temporaires."""
 import logging
+import os
 
 import discord
 from discord import app_commands
@@ -38,12 +39,15 @@ class ShopCog(commands.Cog):
 
     @tasks.loop(minutes=5)
     async def expire_loop(self):
-        for guild in self.bot.guilds:
-            try:
-                await shop.repair_ungranted(guild)
-                await shop.expire_due(guild)
-            except Exception as e:
-                logger.error("Expiration de la boutique : %s", e)
+        # Un seul serveur : ailleurs, les membres « absents » seraient remboursés ou expirés à tort.
+        guild = self.bot.get_guild(int(os.getenv("GUILD_ID", "0")))
+        if guild is None or not guild.chunked:
+            return
+        try:
+            await shop.repair_ungranted(guild)
+            await shop.expire_due(guild)
+        except Exception as e:
+            logger.error("Expiration de la boutique : %s", e)
 
     @expire_loop.before_loop
     async def before_expire(self):
