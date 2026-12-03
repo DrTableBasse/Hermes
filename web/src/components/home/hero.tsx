@@ -109,7 +109,7 @@ function ConstellationLinks() {
   )
 }
 
-// ── Scène : éléments posés en absolu sur grand écran, empilés en dessous de 1360 px ──
+// ── Scène : éléments posés en absolu sur grand écran, en pile inclinée et chevauchée en dessous de 1360 px ──
 
 type Placed = { x: number; y: number; rotate?: number; duration?: number; delay?: number }
 
@@ -123,20 +123,19 @@ function placed({ x, y, rotate, duration, delay }: Placed): CSSProperties {
   }
 }
 
-const onStage = "min-[1360px]:absolute max-[1359px]:relative max-[1359px]:left-auto! max-[1359px]:top-auto! max-[1359px]:rotate-0!"
-/** Éléments réservés au grand écran (satellites, fenêtre vocale). */
+const onStage = "min-[1360px]:absolute max-[1359px]:relative max-[1359px]:left-auto! max-[1359px]:top-auto!"
+/** Éléments réservés au grand écran (les satellites de trop sur une colonne étroite). */
 const desktopOnly = "max-[1359px]:hidden"
 
-function Satellite({ at, className, style, children }: { at: Placed; className?: string; style?: CSSProperties; children: ReactNode }) {
+function Satellite({ at, className, children }: { at: Placed; className?: string; children: ReactNode }) {
   return (
     <span
       className={cn(
         onStage,
-        desktopOnly,
         "inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[rgb(23_26_46/0.88)] px-3 py-2 text-[13px] font-medium whitespace-nowrap shadow-[0_14px_30px_rgb(0_0_0/0.45)]",
         className,
       )}
-      style={{ ...placed(at), ...style }}
+      style={placed(at)}
     >
       {children}
     </span>
@@ -166,10 +165,10 @@ function Scene({ grades }: { grades: Grade[] | null }) {
 
   return (
     <div
-      className="pointer-events-auto relative z-2 min-[1360px]:absolute min-[1360px]:inset-0 max-[1359px]:mt-12 max-[1359px]:grid max-[1359px]:grid-cols-[minmax(0,1fr)] max-[1359px]:max-w-[520px] max-[1359px]:gap-4"
+      className="pointer-events-auto relative z-2 min-[1360px]:absolute min-[1360px]:inset-0 max-[1359px]:mt-12 max-[1359px]:grid max-[1359px]:grid-cols-[minmax(0,1fr)] max-[1359px]:max-w-[520px] max-[1359px]:mx-auto"
       data-testid="hero-scene"
     >
-      <span className={cn(onStage, "z-3 justify-self-start")} style={placed({ x: 1180, y: 96 })}>
+      <span className={cn(onStage, "z-3 justify-self-start max-[1359px]:mb-3")} style={placed({ x: 1180, y: 96 })}>
         <Chip example className="bg-bg/80">
           Exemple
         </Chip>
@@ -177,7 +176,7 @@ function Scene({ grades }: { grades: Grade[] | null }) {
       <DiscordWindow
         title="Cantine des Généraux, vocal"
         icon={<Volume2 />}
-        className={cn(onStage, desktopOnly, "w-[330px] animate-float")}
+        className={cn(onStage, "w-[330px] animate-float max-[1359px]:w-[78%] max-[1359px]:justify-self-end")}
         style={placed({ x: 1050, y: 140, rotate: 4, duration: 8 })}
       >
         <VoiceMember name="Merguez_Royale" color="#C2553A" grade={gradeForLevel(grades, 30)} speaking />
@@ -190,7 +189,7 @@ function Scene({ grades }: { grades: Grade[] | null }) {
       <DiscordWindow
         title="général"
         icon={<Hash />}
-        className={cn(onStage, "w-[470px] max-w-full animate-float")}
+        className={cn(onStage, "w-[470px] max-w-full animate-float max-[1359px]:-mt-24 max-[1359px]:w-[94%]")}
         style={placed({ x: 760, y: 260, rotate: -3, duration: 9, delay: -2 })}
       >
         <DiscordMessage author="Chipolata" avatarColor="#4F6FB8" nameColor="#8FB1FF" time="21:02">
@@ -216,6 +215,7 @@ function Scene({ grades }: { grades: Grade[] | null }) {
       <div
         className={cn(
           onStage,
+          "max-[1359px]:-mt-3 max-[1359px]:w-[88%] max-[1359px]:justify-self-end",
           "grid w-[370px] max-w-full animate-float gap-4 rounded-2xl border border-violet/35 bg-[rgb(23_26_46/0.92)] px-6 py-5 shadow-[0_24px_50px_rgb(0_0_0/0.5),0_0_40px_rgb(155_107_255/0.25)]",
         )}
         style={placed({ x: 1010, y: 620, rotate: 2, duration: 7.5, delay: -4 })}
@@ -240,17 +240,26 @@ function Scene({ grades }: { grades: Grade[] | null }) {
         </div>
       </div>
 
-      <Satellite at={{ x: 700, y: 128 }} className="font-semibold text-orange">
+      <Satellite
+        at={{ x: 700, y: 128, rotate: -2 }}
+        className="animate-float font-semibold text-orange max-[1359px]:mt-5 max-[1359px]:justify-self-start max-[1359px]:whitespace-normal"
+      >
         Série de 9 jours, cuisson parfaite
       </Satellite>
-      <Satellite at={{ x: 1250, y: 470 }} className="font-display text-sm font-semibold text-green">
+      <Satellite
+        at={{ x: 1250, y: 470, rotate: 3, delay: -3 }}
+        className="animate-float font-display text-sm font-semibold text-green max-[1359px]:-mt-1 max-[1359px]:justify-self-end"
+      >
         +150 XP
       </Satellite>
       {/* L'Avatar fixe déjà sa taille en style : la position passe par une enveloppe. */}
       <span className={cn(onStage, desktopOnly)} style={placed({ x: 1370, y: 96 })}>
         <Avatar name="Andouillette" color="#8E4FA8" size={40} ring="var(--color-green)" />
       </span>
-      <Satellite at={{ x: 760, y: 700 }}>
+      <Satellite
+        at={{ x: 760, y: 700, rotate: -1, delay: -5 }}
+        className="animate-float max-[1359px]:mt-2 max-[1359px]:justify-self-start max-[1359px]:whitespace-normal"
+      >
         <Avatar name="Chipolata" color="#4F6FB8" size={22} />
         Chipolata a rejoint la cantine
       </Satellite>
