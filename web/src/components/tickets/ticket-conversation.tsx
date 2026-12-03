@@ -10,6 +10,8 @@ import { formatDate } from "@/lib/format"
 
 const POLL_MS = 5000
 const MAX = 1000
+const IMAGE_MAX = 5 * 1024 * 1024
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
 /** Fusionne sans doublon, du plus ancien au plus récent (les identifiants Discord croissent avec le temps). */
 function merge(current: TicketMessage[], incoming: TicketMessage[]): TicketMessage[] {
@@ -33,6 +35,8 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
   const [draft, setDraft] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [file, setFile] = useState<File | null>(null)
+  const [pickerKey, setPickerKey] = useState(0)
   const last = useRef<string | undefined>(undefined)
   const end = useRef<HTMLDivElement>(null)
 
@@ -74,15 +78,34 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
     end.current?.scrollIntoView?.({ block: "end" })
   }, [messages.length])
 
+  function pick(chosen: File | undefined) {
+    setError(null)
+    if (!chosen) return setFile(null)
+    if (!IMAGE_TYPES.includes(chosen.type)) {
+      setError("Seules les images PNG, JPEG, GIF ou WebP sont acceptées.")
+      setPickerKey(k => k + 1)
+      return setFile(null)
+    }
+    if (chosen.size > IMAGE_MAX) {
+      setError("Image trop lourde : 5 Mo au plus.")
+      setPickerKey(k => k + 1)
+      return setFile(null)
+    }
+    setFile(chosen)
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const content = draft.trim()
-    if (!content || busy) return
+    if ((!content && !file) || busy) return
     setBusy(true)
     setError(null)
     try {
-      await api.tickets.send(ticketId, content)
+      if (file) await api.tickets.sendImage(ticketId, file, content)
+      else await api.tickets.send(ticketId, content)
       setDraft("")
+      setFile(null)
+      setPickerKey(k => k + 1)
       await load()
     } catch (err) {
       setError(sendError(err))
@@ -131,14 +154,25 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
                   rel="noopener noreferrer"
                   className="mt-1 block text-sm font-semibold text-cyan hover:underline"
                 >
-                  {a.image ? "🖼️ " : "📎 "}
-                  {a.filename}
+                  {a.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- image du CDN Discord, aperçu de discussion
+                    <img src={a.url} alt={a.filename} loading="lazy" referrerPolicy="no-referrer" className="max-h-64 max-w-full rounded-lg" />
+                  ) : (
+                    <>📎 {a.filename}</>
+                  )}
                 </a>
               ))}
           </li>
         ))}
       </ul>
       <div ref={end} />
+      {open && data?.awaiting && (
+        <p role="status" className="m-0 text-sm text-muted">
+          {data.awaiting === "staff"
+            ? "⏳ En attente d’une réponse du staff."
+            : "💬 Le staff a répondu : à toi de jouer."}
+        </p>
+      )}
       {data && !open && <p className="m-0 text-sm text-muted">Ce ticket est fermé : la discussion est en lecture seule.</p>}
       {open && (
         <form onSubmit={submit} className="grid gap-3">
@@ -155,13 +189,27 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
               className={cn(FIELD, "mt-1.5")}
             />
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="ticket-image" className="text-sm font-semibold text-cyan">
+              Joindre une image
+            </label>
+            <input
+              key={pickerKey}
+              id="ticket-image"
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              onChange={e => pick(e.target.files?.[0])}
+              className="text-sm"
+            />
+            {file && <span className="text-sm text-muted">{file.name}</span>}
+          </div>
           {error && (
             <p role="alert" className="m-0 text-sm text-orange">
               {error}
             </p>
           )}
           <div>
-            <Button type="submit" disabled={busy || draft.trim() === ""}>
+            <Button type="submit" disabled={busy || (draft.trim() === "" && !file)}>
               Envoyer
             </Button>
           </div>

@@ -319,6 +319,14 @@ export const api = {
       request<TicketConversation>(`/tickets/${seg(id)}/messages${query({ after })}`),
     send: (id: number, content: string) =>
       request<{ id: string }>(`/tickets/${seg(id)}/messages`, send("POST", { content })),
+    sendImage: async (id: number, file: File, content: string) => {
+      const form = new FormData()
+      form.append("file", file)
+      form.append("content", content)
+      const res = await fetch(`${API}/tickets/${seg(id)}/messages/image`, { method: "POST", credentials: "include", body: form })
+      if (!res.ok) throw await failure(res)
+      return (await res.json()) as { id: string }
+    },
   },
   xp: {
     leaderboard: (period: XpPeriod = "all", limit?: number) =>

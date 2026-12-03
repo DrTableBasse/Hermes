@@ -153,4 +153,22 @@ describe("page /tickets", () => {
     render(await run({ scope: "all" }))
     expect(screen.queryByTestId("form")).toBeNull()
   })
+
+  it("indicateurs : nouvelle réponse, en attente du staff, à toi de répondre, rien si fermé", async () => {
+    api.getMyTickets.mockResolvedValue({
+      tickets: [
+        ticket(1, { status: "open", awaiting: "member", unread: true }),
+        ticket(2, { status: "open", awaiting: "staff", unread: false }),
+        ticket(3, { status: "open", awaiting: "member", unread: false }),
+        ticket(4, { status: "closed", awaiting: null, unread: false }),
+      ],
+      total: 4, page: 1, limit: 20,
+    })
+    render(await run())
+    const rows = within(screen.getByRole("table")).getAllByRole("row")
+    expect(within(rows[1]).getByText("Nouvelle réponse")).toBeTruthy()
+    expect(within(rows[2]).getByText("En attente du staff")).toBeTruthy()
+    expect(within(rows[3]).getByText("À toi de répondre")).toBeTruthy()
+    expect(within(rows[4]).queryByText(/Nouvelle réponse|En attente|À toi/)).toBeNull()
+  })
 })

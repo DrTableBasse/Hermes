@@ -11,7 +11,7 @@ const client = vi.hoisted(() => {
       super(message)
     }
   }
-  return { api: { tickets: { messages: vi.fn(), send: vi.fn() } }, ApiError }
+  return { api: { tickets: { messages: vi.fn(), send: vi.fn(), sendImage: vi.fn() } }, ApiError }
 })
 vi.mock("@/lib/api/client", () => client)
 
@@ -22,8 +22,8 @@ const msg = (id: string, over: Partial<TicketMessage> = {}): TicketMessage => ({
   id, author_id: "5", author_name: "Staff", avatar_url: null, content: `msg ${id}`, from_site: false,
   created_at: "2026-12-03T12:00:00Z", attachments: [], mine: false, ...over,
 })
-const conv = (messages: TicketMessage[], status: "open" | "closed" = "open"): Conv => ({
-  ticket: { id: 3, ticket_number: 23, subject: "Support — Test", status }, messages,
+const conv = (messages: TicketMessage[], status: "open" | "closed" = "open", awaiting: "staff" | "member" = "staff"): Conv => ({
+  ticket: { id: 3, ticket_number: 23, subject: "Support — Test", status, awaiting: status === "open" ? awaiting : null }, messages,
 })
 
 const flush = () => act(async () => { await Promise.resolve() })
@@ -33,6 +33,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   t.messages.mockReset()
   t.send.mockReset()
+  t.sendImage.mockReset()
+  t.sendImage.mockResolvedValue({ id: "11" })
   t.messages.mockResolvedValue(conv([msg("1"), msg("2", { mine: true, author_name: "Moi", from_site: true })]))
   t.send.mockResolvedValue({ id: "9" })
 })
@@ -131,5 +133,81 @@ describe("TicketConversation", () => {
     expect(link.getAttribute("href")).toBe("https://cdn.discordapp.com/f.png")
     expect(link.getAttribute("rel")).toBe("noopener noreferrer")
     expect(document.querySelector("img[src='x']")).toBeNull()
+  })
+
+  it("indicateur : en attente du staff, ou le staff a répondu, ou rien si fermé", async () => {
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    expect(screen.getByRole("status").textContent).toMatch(/En attente d’une réponse du staff/)
+    cleanup()
+    t.messages.mockResolvedValue(conv([msg("1")], "open", "member"))
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    expect(screen.getByRole("status").textContent).toMatch(/Le staff a répondu/)
+    cleanup()
+    t.messages.mockResolvedValue(conv([msg("1")], "closed"))
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    expect(screen.queryByText(/En attente d’une réponse|Le staff a répondu/)).toBeNull()
+  })
+
+  it("envoie une image seule, légende facultative, puis vide le choix", async () => {
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    const file = new File(["x"], "capture.png", { type: "image/png" })
+    fireEvent.change(screen.getByLabelText("Joindre une image"), { target: { files: [file] } })
+    expect(screen.getByText("capture.png")).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Envoyer" })) })
+    await flush()
+    expect(t.sendImage).toHaveBeenCalledWith(3, file, "")
+    expect(t.send).not.toHaveBeenCalled()
+    expect(screen.queryByText("capture.png")).toBeNull()
+  })
+
+  it("image et texte ensemble : le texte sert de légende", async () => {
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    const file = new File(["x"], "a.jpg", { type: "image/jpeg" })
+    fireEvent.change(screen.getByLabelText("Joindre une image"), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText("Ton message"), { target: { value: " Voici " } })
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Envoyer" })) })
+    expect(t.sendImage).toHaveBeenCalledWith(3, file, "Voici")
+  })
+
+  it.each([
+    ["document.pdf", "application/pdf", 10],
+    ["grosse.png", "image/png", 5 * 1024 * 1024 + 1],
+  ])("refuse tout de suite %s (type ou taille) sans appeler l'API", async (name, type, size) => {
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    const file = new File(["x"], name, { type })
+    Object.defineProperty(file, "size", { value: size })
+    fireEvent.change(screen.getByLabelText("Joindre une image"), { target: { files: [file] } })
+    expect(screen.getByRole("alert").textContent).toMatch(/PNG, JPEG, GIF ou WebP|5 Mo/)
+    expect(screen.queryByText(name)).toBeNull()
+    expect(t.sendImage).not.toHaveBeenCalled()
+  })
+
+  it("échec d'envoi d'image : message, le fichier reste choisi", async () => {
+    t.sendImage.mockRejectedValue(new client.ApiError(413, "Fichier trop volumineux"))
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    const file = new File(["x"], "a.png", { type: "image/png" })
+    fireEvent.change(screen.getByLabelText("Joindre une image"), { target: { files: [file] } })
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Envoyer" })) })
+    expect(screen.getByRole("alert").textContent).toMatch(/volumineux/)
+    expect(screen.getByText("a.png")).toBeTruthy()
+  })
+
+  it("affiche les images jointes en aperçu cliquable", async () => {
+    t.messages.mockResolvedValue(conv([msg("1", {
+      attachments: [{ url: "https://cdn.discordapp.com/i.png", filename: "i.png", image: true }],
+    })]))
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+    const img = document.querySelector("img[src='https://cdn.discordapp.com/i.png']") as HTMLImageElement
+    expect(img).toBeTruthy()
+    expect(img.getAttribute("alt")).toBe("i.png")
+    expect(img.closest("a")!.getAttribute("href")).toBe("https://cdn.discordapp.com/i.png")
   })
 })

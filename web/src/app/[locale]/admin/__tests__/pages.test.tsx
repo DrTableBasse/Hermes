@@ -185,13 +185,14 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     api.getAdminTicketTypes.mockResolvedValue({ types: [] })
     api.getTickets.mockResolvedValue({
       tickets: [{ id: 9, ticket_number: 9, user_id: "2", username: "Zoé", subject: null, status: "open",
-        created_at: null, closed_at: null, has_transcript: true }],
+        created_at: null, closed_at: null, has_transcript: true, awaiting: "staff" }],
       total: 1, page: 1, limit: 20,
     })
     render(await TicketsPage({ searchParams: Promise.resolve({ status: "open", page: "2" }) }))
     expect(api.getTickets).toHaveBeenCalledWith("tok", "open", 2, 20)
     expect(screen.getByText("Zoé")).toBeTruthy()
     expect(screen.getByRole("link", { name: "#0009" }).getAttribute("href")).toBe("/tickets/9")
+    expect(screen.getByText("À traiter")).toBeTruthy()
     expect(screen.getByRole("link", { name: /Transcription du ticket 9/ }).getAttribute("href")).toBe("/api/proxy/tickets/9/transcript")
     cleanup()
     api.getTickets.mockResolvedValue(null)

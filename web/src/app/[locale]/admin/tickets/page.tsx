@@ -98,6 +98,11 @@ export default async function AdminTicketsPage({
                   <td className="max-w-[260px] truncate px-4 py-3 text-muted">{t.subject || "—"}</td>
                   <td className="px-4 py-3">
                     <Chip color={STATUS[t.status]?.color}>{STATUS[t.status]?.label ?? t.status}</Chip>
+                    {t.awaiting === "staff" && (
+                      <span className="ml-2">
+                        <Chip color="var(--color-orange)">À traiter</Chip>
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted">{t.created_at ? formatDate(t.created_at) : "—"}</td>
                   <td className="px-4 py-3 text-muted">{t.closed_at ? formatDate(t.closed_at) : "—"}</td>

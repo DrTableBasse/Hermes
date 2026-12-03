@@ -619,7 +619,13 @@ export interface TicketSummary {
   created_at: string | null
   closed_at: string | null
   has_transcript: boolean
+  /** Qui doit répondre (`null` : ticket fermé). */
+  awaiting?: TicketAwaiting | null
+  /** Le staff a écrit depuis la dernière ouverture de la discussion par le membre. */
+  unread?: boolean
 }
+
+export type TicketAwaiting = "staff" | "member"
 
 export interface TicketList {
   tickets: TicketSummary[]
@@ -684,7 +690,13 @@ export interface TicketMessage {
 }
 
 export interface TicketConversation {
-  ticket: { id: number; ticket_number: number; subject: string | null; status: TicketStatus }
+  ticket: {
+    id: number
+    ticket_number: number
+    subject: string | null
+    status: TicketStatus
+    awaiting: TicketAwaiting | null
+  }
   messages: TicketMessage[]
 }
 

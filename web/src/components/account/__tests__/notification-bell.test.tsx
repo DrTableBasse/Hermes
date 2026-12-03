@@ -94,4 +94,17 @@ describe("NotificationBell", () => {
     expect(screen.getByText("Corps 1")).toBeTruthy()
     expect(screen.queryByText("Notif 21")).toBeNull()
   })
+
+  it("une réponse de ticket renvoie vers le ticket", async () => {
+    list.mockResolvedValue({ notifications: [{ ...notif(1, false, "Réponse sur ton ticket #0023"), type: "ticket_reply", related_id: 23 }] })
+    await mount()
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))
+    expect(screen.getByRole("link", { name: /Réponse sur ton ticket #0023/ }).getAttribute("href")).toBe("/tickets/23")
+  })
+
+  it("les autres notifications ne sont pas des liens", async () => {
+    await mount()
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))
+    expect(screen.queryAllByRole("link")).toHaveLength(0)
+  })
 })

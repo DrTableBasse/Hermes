@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Bell } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { api } from "@/lib/api/client"
@@ -100,7 +101,13 @@ export function NotificationBell() {
               <ul className="m-0 list-none p-0">
                 {notifs.slice(0, SHOWN).map(n => (
                   <li key={n.id} className={n.is_read ? "border-b border-line/60 p-3 opacity-60" : "border-b border-line/60 p-3"}>
-                    <p className="m-0 text-sm font-medium">{n.title}</p>
+                    {n.type === "ticket_reply" && n.related_id ? (
+                      <Link href={`/tickets/${n.related_id}`} prefetch={false} onClick={() => setOpen(false)} className="m-0 block text-sm font-medium text-cyan hover:underline">
+                        {n.title}
+                      </Link>
+                    ) : (
+                      <p className="m-0 text-sm font-medium">{n.title}</p>
+                    )}
                     {n.body && <p className="m-0 mt-0.5 text-xs text-muted">{n.body}</p>}
                     <p className="m-0 mt-1 text-xs text-muted/80">{formatAgo(n.created_at, now)}</p>
                   </li>

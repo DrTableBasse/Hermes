@@ -157,6 +157,17 @@ export default async function TicketsPage({
                         <td className="max-w-[260px] truncate px-4 py-3 text-muted">{t.subject || "—"}</td>
                         <td className="px-4 py-3">
                           <Chip color={STATUS[t.status]?.color}>{STATUS[t.status]?.label ?? t.status}</Chip>
+                          {t.status === "open" && (t.unread || t.awaiting) && (
+                            <span className="ml-2">
+                              {t.unread ? (
+                                <Chip color="var(--color-cyan)">Nouvelle réponse</Chip>
+                              ) : t.awaiting === "member" ? (
+                                <Chip color="var(--color-orange)">À toi de répondre</Chip>
+                              ) : (
+                                <Chip color="var(--color-muted)">En attente du staff</Chip>
+                              )}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-muted">{t.created_at ? formatDate(t.created_at) : "—"}</td>
                         <td className="px-4 py-3 text-muted">{t.closed_at ? formatDate(t.closed_at) : "—"}</td>
