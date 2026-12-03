@@ -7,6 +7,7 @@ from utils.embed_style import voice_time
 
 def test_voice_time_has_a_single_shape():
     assert [voice_time(s) for s in (0, None, 119, 3600, 11100)] == ["0 h 00", "0 h 00", "0 h 01", "1 h 00", "3 h 05"]
+    assert voice_time(3326 * 3600 + 41 * 60) == "3 326 h 41"
 
 
 def test_broken_streaks_are_reset_with_the_paris_day(monkeypatch):

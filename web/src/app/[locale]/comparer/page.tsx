@@ -53,12 +53,12 @@ function Head({ user }: { user: PublicUserStats }) {
   )
 }
 
-function Row({ label, v1, v2 }: { label: string; v1: number | string; v2: number | string }) {
+function Row({ label, v1, v2, unit = "" }: { label: string; v1: number | string; v2: number | string; unit?: string }) {
   const n1 = typeof v1 === "number" ? v1 : null
   const n2 = typeof v2 === "number" ? v2 : null
   const win1 = n1 !== null && n2 !== null && n1 > n2
   const win2 = n1 !== null && n2 !== null && n2 > n1
-  const show = (v: number | string) => (typeof v === "number" ? formatNumber(v) : v)
+  const show = (v: number | string) => (typeof v === "number" ? `${formatNumber(v)}${unit}` : v)
   return (
     <tr className="border-b border-white/5 last:border-b-0">
       <td data-win={win1 ? "true" : undefined} className={cn("px-3 py-3 text-right font-semibold tabular-nums", win1 && "text-green")}>
@@ -127,8 +127,8 @@ export default async function ComparePage({ searchParams }: Props) {
               <Row label="Messages" v1={a.stats.total_messages} v2={b.stats.total_messages} />
               <Row label="Temps vocal" v1={a.stats.voice_formatted} v2={b.stats.voice_formatted} />
               <Row label="Succès" v1={a.stats.achievement_count} v2={b.stats.achievement_count} />
-              <Row label="Série en vocal" v1={a.stats.current_streak} v2={b.stats.current_streak} />
-              <Row label="Série en messages" v1={a.stats.msg_current_streak} v2={b.stats.msg_current_streak} />
+              <Row label="Série en vocal" unit={" j"} v1={a.stats.current_streak} v2={b.stats.current_streak} />
+              <Row label="Série en messages" unit={" j"} v1={a.stats.msg_current_streak} v2={b.stats.msg_current_streak} />
               <Row label="Bumps" v1={a.stats.bump_count} v2={b.stats.bump_count} />
             </tbody>
           </table>

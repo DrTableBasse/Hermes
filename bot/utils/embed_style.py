@@ -24,7 +24,7 @@ FOOTER_TEXT = "Hermes · SaucisseLand"
 def voice_time(seconds) -> str:
     """Temps vocal affiché de la même façon que sur le site : « 3 h 05 »."""
     minutes = int(seconds or 0) // 60
-    return f"{minutes // 60} h {minutes % 60:02d}"
+    return f"{minutes // 60:,} h {minutes % 60:02d}".replace(",", " ")
 
 
 def hermes_embed(

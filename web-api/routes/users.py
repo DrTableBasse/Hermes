@@ -297,7 +297,7 @@ async def get_user_public_stats(request: Request, user_id: int):
         "stats": {
             "total_messages":    int(total_messages or 0),
             "voice_seconds":     s,
-            "voice_formatted":   f"{h} h {m:02d}",
+            "voice_formatted":   f"{h:,} h {m:02d}".replace(",", " "),
             "total_xp":          xp_row["total_xp"] if xp_row else 0,
             "current_level":     current_level,
             "grade":             grade,

@@ -77,7 +77,7 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
         </div>
       </div>
       <p className="m-0 font-display text-[44px] leading-none font-semibold">
-        Niveau {progress.level}
+        <span className="whitespace-nowrap">Niveau {progress.level}</span>
         <small className="ml-1.5 font-sans text-sm font-medium text-muted">{formatNumber(xp)} XP</small>
       </p>
       <XpBar
