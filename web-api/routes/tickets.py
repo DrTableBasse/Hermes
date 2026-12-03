@@ -300,6 +300,69 @@ async def refresh_panel(user: dict = Depends(get_current_user)):
     return {"panel_refreshed": bool(result.get("ok"))}
 
 
+# ── Discussion d'un ticket depuis le site ────────────────────────────────────
+
+class TicketMessageIn(BaseModel):
+    content: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("content")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        return _stripped(v)
+
+
+async def _ticket_for(ticket_id: int, user: dict):
+    """Ticket lisible par l'utilisateur : le sien, ou n'importe lequel avec ``tickets.manage``.
+
+    Un ticket d'autrui répond 403 (jamais 404), comme pour la transcription.
+    """
+    row = await db.fetchrow(
+        "SELECT user_id, channel_id, status, ticket_number, subject FROM tickets WHERE id = $1", ticket_id)
+    if not (row is not None and str(row["user_id"]) == str(user.get("sub"))):
+        require_permission(user, "tickets.manage")
+    if row is None:
+        raise HTTPException(status_code=404, detail="Ticket introuvable")
+    return row
+
+
+@router.get("/{ticket_id}/messages")
+async def ticket_messages(ticket_id: int, after: str | None = Query(default=None, pattern=r"^\d{1,25}$"),
+                          user: dict = Depends(get_current_user)):
+    row = await _ticket_for(ticket_id, user)
+    path = f"/tickets/channel/{row['channel_id']}/messages" + (f"?after={after}" if after else "")
+    result = await bot_client.bot_get(path, timeout=10)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    me = str(user.get("sub"))
+    return {
+        "ticket": {"id": ticket_id, "ticket_number": row["ticket_number"], "subject": row["subject"],
+                   "status": row["status"]},
+        "messages": [{**m, "mine": m.get("author_id") == me} for m in result.get("messages", [])],
+    }
+
+
+@router.post("/{ticket_id}/messages")
+@limiter.limit("20/minute")
+async def send_ticket_message(request: Request, ticket_id: int, body: TicketMessageIn,
+                              user: dict = Depends(get_current_user)):
+    row = await _ticket_for(ticket_id, user)
+    if row["status"] != "open":
+        raise HTTPException(status_code=409, detail="Ce ticket est fermé.")
+    me = await db.fetchrow(
+        "SELECT COALESCE(nickname, username) AS name, discord_avatar FROM user_voice_data WHERE user_id = $1",
+        int(user["sub"]))
+    avatar = me["discord_avatar"] if me and str(me["discord_avatar"] or "").startswith("https://") else None
+    result = await bot_client.bot_post(
+        f"/tickets/channel/{row['channel_id']}/messages",
+        json={"author_id": int(user["sub"]), "author_name": (me["name"] if me and me["name"] else str(user["sub"]))[:80],
+              "avatar_url": avatar, "content": body.content},
+        timeout=10,
+    )
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le message n'a pas pu être envoyé, réessaie.")
+    return {"id": result.get("id")}
+
+
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)
 async def get_transcript(
     ticket_id: int,
