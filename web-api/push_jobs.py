@@ -63,7 +63,7 @@ async def poll_bell_once() -> int:
         await _save_cursor(cursor)
         return 0
     rows = await db.fetch(
-        """SELECT n.id, n.user_id, n.title, n.description
+        """SELECT n.id, n.user_id, n.title, n.description, n.type, n.related_id
              FROM user_notifications n
              JOIN push_preferences p ON p.user_id = n.user_id AND p.bell
             WHERE n.id > $1 ORDER BY n.id LIMIT $2""",
@@ -71,7 +71,8 @@ async def poll_bell_once() -> int:
     )
     pushed = 0
     for r in rows:
-        await _send_all([r["user_id"]], {"title": r["title"], "body": r["description"] or "", "url": "/profil"})
+        url = f"/tickets/{int(r['related_id'])}" if r.get("type") == "ticket_reply" and r.get("related_id") else "/profil"
+        await _send_all([r["user_id"]], {"title": r["title"], "body": r["description"] or "", "url": url})
         pushed += 1
     if rows:
         await _save_cursor(rows[-1]["id"])

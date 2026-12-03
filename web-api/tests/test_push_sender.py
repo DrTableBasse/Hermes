@@ -176,3 +176,15 @@ def test_un_echec_d_envoi_ne_fait_jamais_echouer_le_declencheur(jobs, monkeypatc
     jobs.db.on("from site_games", {"name": "DBD"})
     jobs.db.on("from push_preferences", [{"user_id": 1}])
     run(push_jobs.notify_lfg(POST))        # ne lève pas
+
+
+def test_cloche_une_reponse_de_ticket_ouvre_le_ticket(jobs):
+    jobs.db.on("from push_state", 55)
+    jobs.db.on("from user_notifications n", [
+        {"id": 56, "user_id": 1, "title": "Réponse sur ton ticket #0023", "description": "Salut",
+         "type": "ticket_reply", "related_id": 23},
+        {"id": 57, "user_id": 2, "title": "Succès", "description": None, "type": "achievement", "related_id": None},
+    ])
+    run(push_jobs.poll_bell_once())
+    assert jobs.calls[0][1]["url"] == "/tickets/23"
+    assert jobs.calls[1][1]["url"] == "/profil"
