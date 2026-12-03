@@ -47,7 +47,6 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "confess", group: "jeux", comment: "Une confession anonyme. Je garde le secret. C’est mon métier." },
 
   // ── Services ──
-  { name: "newticket", group: "services", comment: "Ouvre un ticket privé avec le staff. Leurs MP restent intacts." },
   { name: "ticket close", group: "services", comment: "Ferme le ticket du salon. Réservé à son auteur et au staff." },
   { name: "contester", group: "services", comment: "Conteste une sanction : le staff relit ton dossier. Je ne juge pas, je transmets." },
   { name: "rappel-bump", group: "services", comment: "Je t’envoie un MP quand le bump est de nouveau possible. J’insiste avec tact." },

@@ -80,11 +80,12 @@ describe("page /etat-major", () => {
     expect(cards()[1].querySelector("img")!.getAttribute("src")).toContain("size=128")
   })
 
-  it("salon de tickets non réglé : pas de bouton, explication /newticket", async () => {
+  it("salon de tickets non réglé : pas de bouton, renvoi vers la page Tickets du site", async () => {
     api.getPublicSettings.mockResolvedValue({ invite_url: null, ticket_panel_url: null })
     render(await StaffPage())
     expect(screen.queryByRole("link", { name: "Contacter via un ticket" })).toBeNull()
-    expect(screen.getByText((_, el) => el?.tagName === "P" && /tape \/newticket sur le Discord/.test(el.textContent ?? ""))).toBeTruthy()
+    expect(screen.getByRole("link", { name: "page Tickets" }).getAttribute("href")).toBe("/tickets")
+    expect(screen.queryByText(/newticket/)).toBeNull()
   })
 
   it("liste périmée : cartes du dernier relevé et avertissement", async () => {

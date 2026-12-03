@@ -1,3 +1,4 @@
+import Link from "next/link"
 import type { Metadata } from "next"
 import { StaffCard } from "@/components/staff/staff-card"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -41,8 +42,11 @@ export default async function StaffPage() {
         {/* Sans salon de tickets réglé, un bouton mort sur chaque carte n'aiderait personne : on explique. */}
         {members.length > 0 && !ticketUrl && (
           <Note>
-            Pour joindre le staff, tape <code className="font-mono text-cyan">/newticket</code> sur le Discord : Hermes
-            ouvre un ticket privé avec l’état-major.
+            Pour joindre le staff, ouvre un ticket depuis la{" "}
+            <Link href="/tickets" className="font-semibold text-cyan hover:underline">
+              page Tickets
+            </Link>{" "}
+            ou le panneau de tickets du Discord : Hermes ouvre un salon privé avec l’état-major.
           </Note>
         )}
 

@@ -251,3 +251,11 @@ def test_publish_without_active_types_posts_no_menu(monkeypatch):
 def test_panel_command_lives_in_the_staff_group_and_is_admin_only():
     cmd = next(c for c in tm.Tickets.ticket_group.commands if c.name == "panneau")
     assert getattr(cmd.callback, command_permissions.ADMIN_ONLY_ATTR, False) is True
+
+
+def test_the_cog_no_longer_exposes_newticket():
+    from cogs.system import ticket_manager as tm
+    top_level = {c.name for c in tm.Tickets.__cog_app_commands__}
+    assert "newticket" not in top_level
+    assert not hasattr(tm, "NewTicketModal")
+    assert not hasattr(tm.Tickets, "_create_ticket")

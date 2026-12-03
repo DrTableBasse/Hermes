@@ -1,13 +1,12 @@
 """
 Système de tickets Discord-only.
-Flux : /newticket [sujet] → salon privé créé → bouton Fermer → transcript envoyé
+Flux : panneau (liste déroulante + formulaire, cogs/system/ticket_panel.py) ou site → salon privé créé → bouton Fermer → transcript envoyé
 Contrôle staff : /ticket close | /ticket add | /ticket remove | /ticket list
 """
 
 import io
 import html
 import json
-import asyncio
 import logging
 import unicodedata
 import re
@@ -111,29 +110,6 @@ class CloseConfirmView(discord.ui.View):
         self.stop()
 
 
-# ── Modal formulaire ──────────────────────────────────────────────────────────
-
-class NewTicketModal(discord.ui.Modal, title="🎫 Ouvrir un ticket"):
-    sujet = discord.ui.TextInput(
-        label="Sujet",
-        placeholder="Ex : Problème avec mon rang, Demande de partenariat…",
-        max_length=100,
-        required=True,
-    )
-    description = discord.ui.TextInput(
-        label="Description",
-        placeholder="Décrivez votre demande en détail…",
-        style=discord.TextStyle.paragraph,
-        max_length=1000,
-        required=True,
-    )
-
-    async def on_submit(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
-        cog: Tickets = interaction.client.get_cog("Tickets")
-        await cog._create_ticket(interaction, self.sujet.value, self.description.value)
-
-
 # ── Cog ───────────────────────────────────────────────────────────────────────
 
 class Tickets(commands.Cog):
@@ -141,22 +117,6 @@ class Tickets(commands.Cog):
         self.bot = bot
         bot.add_view(TicketControlView())
         self._cleanup_closed_tickets.start()
-
-    # ── /newticket ────────────────────────────────────────────────────────────
-
-    @app_commands.command(name="newticket", description="Ouvrir un ticket de support")
-    async def newticket(self, interaction: discord.Interaction):
-        existing = await db_manager.fetchrow(
-            "SELECT channel_id FROM tickets WHERE guild_id = $1 AND user_id = $2 AND status = 'open'",
-            interaction.guild.id, interaction.user.id,
-        )
-        if existing:
-            ch = interaction.guild.get_channel(existing["channel_id"])
-            if ch:
-                return await interaction.response.send_message(
-                    f"❌ Vous avez déjà un ticket ouvert : {ch.mention}", ephemeral=True
-                )
-        await interaction.response.send_modal(NewTicketModal())
 
     async def create_ticket_channel(
         self,
@@ -251,16 +211,6 @@ class Tickets(commands.Cog):
             await trans_ch.send(embed=log_e)
 
         return channel, ticket_num
-
-    async def _create_ticket(self, interaction: discord.Interaction, sujet: str, description: str):
-        result = await self.create_ticket_channel(interaction.guild, interaction.user, sujet, description)
-        if result is None:
-            return await interaction.followup.send(
-                "❌ Catégorie de tickets introuvable ou création refusée. Contactez un administrateur.",
-                ephemeral=True,
-            )
-        channel, _ = result
-        await interaction.followup.send(f"✅ Votre ticket a été créé : {channel.mention}", ephemeral=True)
 
     # ── Fermeture ─────────────────────────────────────────────────────────────
 
