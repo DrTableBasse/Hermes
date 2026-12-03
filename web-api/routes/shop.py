@@ -1,0 +1,168 @@
+"""Boutique WafiPiece : le site lit la base, le bot seul débite et crédite."""
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from pydantic import BaseModel, Field, model_validator
+
+import bot_client
+import database as db
+from limiter import limiter
+from middleware.auth_middleware import get_current_user, require_permission
+
+router = APIRouter(prefix="/shop", tags=["shop"])
+DAILY_CAP = 100  # même valeur que le bot (`utils/shop.py`)
+
+_REFUSALS = {
+    "funds": (409, "Tu n'as pas assez de WafiPièces."),
+    "owned": (409, "Tu as déjà cet article."),
+    "unavailable": (404, "Cet article n'est plus en vente."),
+    "not_member": (403, "Rejoins d'abord le serveur Discord."),
+    "role_unavailable": (409, "Ce rôle n'est pas disponible pour le moment."),
+    "failed": (502, "Discord a refusé le rôle : tu as été remboursé."),
+}
+
+
+def _iso(value):
+    return value.isoformat() if value else None
+
+
+@router.get("")
+async def overview(user: dict = Depends(get_current_user)):
+    me = int(user["sub"])
+    balance = await db.fetchval("SELECT balance FROM wallets WHERE user_id = $1", me) or 0
+    items = await db.fetch(
+        "SELECT id, kind, name, description, price, duration_days FROM shop_items WHERE enabled ORDER BY price, id")
+    purchases = await db.fetch(
+        "SELECT id, item_id, kind, name, price, status, expires_at, created_at FROM shop_purchases "
+        "WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20", me)
+    history = await db.fetch(
+        "SELECT id, delta, reason, created_at FROM wafi_ledger WHERE user_id = $1 ORDER BY id DESC LIMIT 20", me)
+    return {
+        "balance": balance,
+        "daily_cap": DAILY_CAP,
+        "items": [dict(i) for i in items],
+        "purchases": [{**dict(p), "expires_at": _iso(p["expires_at"]), "created_at": _iso(p["created_at"])}
+                      for p in purchases],
+        "history": [{**dict(h), "created_at": _iso(h["created_at"])} for h in history],
+    }
+
+
+class BuyIn(BaseModel):
+    item_id: int = Field(ge=1, le=2_147_483_647)
+
+
+@router.post("/buy")
+@limiter.limit("10/minute")
+async def buy(request: Request, body: BuyIn, user: dict = Depends(get_current_user)):
+    result = await bot_client.bot_post("/shop/buy", json={"user_id": int(user["sub"]), "item_id": body.item_id},
+                                       timeout=15)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable : vérifie ton solde avant de réessayer.")
+    if result.get("status") != "bought":
+        code, detail = _REFUSALS.get(result.get("status"), (502, "Réponse inattendue du bot."))
+        raise HTTPException(status_code=code, detail=detail)
+    return {"balance": result["balance"]}
+
+
+@router.get("/titles/{user_id}")
+async def title(user_id: int = Path(ge=1, le=9_223_372_036_854_775_807)):
+    """Titre de profil porté : le dernier acheté et encore actif."""
+    value = await db.fetchval(
+        "SELECT name FROM shop_purchases WHERE user_id = $1 AND kind = 'title' AND status = 'active' "
+        "AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY id DESC LIMIT 1", user_id)
+    return {"title": value}
+
+
+# ── Administration ───────────────────────────────────────────────────────────
+
+class ItemIn(BaseModel):
+    kind: Literal["role", "title", "streak_shield"]
+    name: str = Field(min_length=1, max_length=60)
+    description: str = Field(default="", max_length=200)
+    price: int = Field(ge=1, le=1_000_000)
+    role_id: str | None = Field(default=None, pattern=r"^\d{1,19}$")
+    duration_days: int | None = Field(default=None, ge=1, le=3650)
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if (self.kind == "role") != (self.role_id is not None):
+            raise ValueError("Un rôle est requis pour un article de type rôle, et lui seul.")
+        if self.kind == "streak_shield":
+            self.duration_days = None  # consommé à l'usage, pas à la date
+        return self
+
+
+async def _check_role(item: ItemIn) -> int | None:
+    if item.kind != "role":
+        return None
+    result = await bot_client.bot_get(f"/shop/roles/{int(item.role_id)}/check", timeout=5)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    if result.get("problem"):
+        raise HTTPException(status_code=422, detail=result["problem"])
+    return int(item.role_id)
+
+
+def _values(item: ItemIn, role_id: int | None) -> tuple:
+    return (item.kind, item.name, item.description, item.price, role_id, item.duration_days, item.enabled)
+
+
+@router.get("/admin/items")
+async def admin_items(user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    rows = await db.fetch(
+        "SELECT id, kind, name, description, price, role_id, duration_days, enabled FROM shop_items ORDER BY id")
+    return {"items": [{**dict(r), "role_id": str(r["role_id"]) if r["role_id"] else None} for r in rows]}
+
+
+@router.post("/admin/items")
+async def create_item(body: ItemIn, user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    row = await db.fetchrow(
+        "INSERT INTO shop_items (kind, name, description, price, role_id, duration_days, enabled) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id", *_values(body, await _check_role(body)))
+    return {"id": row["id"]}
+
+
+@router.put("/admin/items/{item_id}")
+async def update_item(item_id: int, body: ItemIn, user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    row = await db.fetchrow(
+        "UPDATE shop_items SET kind = $1, name = $2, description = $3, price = $4, role_id = $5, "
+        "duration_days = $6, enabled = $7 WHERE id = $8 RETURNING id",
+        *_values(body, await _check_role(body)), item_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Article introuvable")
+    return {"id": row["id"]}
+
+
+@router.delete("/admin/items/{item_id}")
+async def delete_item(item_id: int, user: dict = Depends(get_current_user)):
+    """Les achats déjà faits restent (et expirent normalement)."""
+    require_permission(user, "settings.manage")
+    row = await db.fetchrow("DELETE FROM shop_items WHERE id = $1 RETURNING id", item_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Article introuvable")
+    return {"id": row["id"]}
+
+
+class PiecesIn(BaseModel):
+    user_id: str = Field(pattern=r"^\d{1,19}$")
+    amount: int = Field(ge=-100_000, le=100_000)
+    reason: str = Field(min_length=1, max_length=200, pattern=r"\S")
+
+
+@router.post("/admin/pieces")
+async def pieces(body: PiecesIn, user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    if body.amount == 0:
+        raise HTTPException(status_code=422, detail="Montant nul")
+    actor = await db.fetchval("SELECT COALESCE(nickname, username) FROM user_voice_data WHERE user_id = $1",
+                              int(user["sub"]))
+    result = await bot_client.bot_post("/shop/pieces", json={
+        "user_id": int(body.user_id), "amount": body.amount, "reason": body.reason.strip(),
+        "actor": str(actor or user["sub"])[:100]}, timeout=10)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable : vérifie le solde avant de réessayer.")
+    return {"applied": result["applied"], "balance": result["balance"]}

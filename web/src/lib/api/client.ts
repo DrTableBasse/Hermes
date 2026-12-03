@@ -3,6 +3,8 @@
  * vers web-api (réseau Docker interne) en transmettant le cookie de session.
  */
 import type {
+  AdminShopItem,
+  ShopItemInput,
   TicketConversation,
   AdminTicketType,
   OpenedTicket,
@@ -184,6 +186,16 @@ export const api = {
       if (!res.ok) throw await failure(res)
       return (await res.json()) as { url: string; filename: string }
     },
+  },
+  shop: {
+    buy: (itemId: number) => request<{ balance: number }>("/shop/buy", send("POST", { item_id: itemId })),
+    adminItems: () => request<{ items: AdminShopItem[] }>("/shop/admin/items"),
+    createItem: (data: ShopItemInput) => request<{ id: number }>("/shop/admin/items", send("POST", data)),
+    updateItem: (id: number, data: ShopItemInput) =>
+      request<{ id: number }>(`/shop/admin/items/${seg(id)}`, send("PUT", data)),
+    deleteItem: (id: number) => request<{ id: number }>(`/shop/admin/items/${seg(id)}`, send("DELETE")),
+    pieces: (userId: string, amount: number, reason: string) =>
+      request<{ applied: number; balance: number }>("/shop/admin/pieces", send("POST", { user_id: userId, amount, reason })),
   },
   admin: {
     ticketTypes: () => request<{ types: AdminTicketType[] }>("/tickets/admin/types"),

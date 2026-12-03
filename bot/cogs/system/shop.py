@@ -1,0 +1,105 @@
+"""WafiPiece : /portefeuille, /boutique, /acheter, /pieces, et retrait des rôles temporaires."""
+import logging
+
+import discord
+from discord import app_commands
+from discord.ext import commands, tasks
+
+from utils import shop
+from utils.command_manager import command_enabled
+from utils.decorators import administration_only
+from utils.embed_style import Colors, hermes_embed
+
+logger = logging.getLogger(__name__)
+
+REFUSALS = {
+    "funds": "Tu n'as pas assez de WafiPièces.",
+    "owned": "Tu as déjà cet article.",
+    "unavailable": "Cet article n'est plus en vente.",
+    "not_member": "Membre introuvable sur le serveur.",
+    "role_unavailable": "Ce rôle n'est pas disponible pour le moment.",
+    "failed": "Discord a refusé le rôle : tu as été remboursé.",
+}
+
+
+def describe(item) -> str:
+    days = item["duration_days"]
+    length = f" · {days} j" if days else ""
+    return f"**{item['name']}** — {item['price']} 🪙{length}\n{item['description']}".rstrip()
+
+
+class ShopCog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.expire_loop.start()
+
+    def cog_unload(self):
+        self.expire_loop.cancel()
+
+    @tasks.loop(minutes=5)
+    async def expire_loop(self):
+        for guild in self.bot.guilds:
+            try:
+                await shop.expire_due(guild)
+            except Exception as e:
+                logger.error("Expiration de la boutique : %s", e)
+
+    @expire_loop.before_loop
+    async def before_expire(self):
+        await self.bot.wait_until_ready()
+
+    @app_commands.command(name="portefeuille", description="Ton solde de WafiPièces")
+    @command_enabled()
+    async def portefeuille(self, interaction: discord.Interaction):
+        amount = await shop.balance(interaction.user.id)
+        await interaction.response.send_message(
+            f"🪙 Tu as **{amount}** WafiPièces. On en gagne en parlant, en vocal et avec les quêtes "
+            f"({shop.DAILY_CAP} par jour au plus).", ephemeral=True)
+
+    @app_commands.command(name="boutique", description="Les articles en vente")
+    @command_enabled()
+    async def boutique(self, interaction: discord.Interaction):
+        items = await shop.enabled_items()
+        text = "\n\n".join(describe(i) for i in items)[:4000] if items else "La boutique est vide pour l'instant."
+        embed = hermes_embed(title="🛒  Boutique", description=text, color=Colors.GOLD)
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @app_commands.command(name="acheter", description="Acheter un article de la boutique")
+    @app_commands.guild_only()
+    @command_enabled()
+    async def acheter(self, interaction: discord.Interaction, article: int):
+        await interaction.response.defer(ephemeral=True)
+        result = await shop.buy(interaction.guild, interaction.user.id, article)
+        if result["status"] == "bought":
+            message = f"✅ Acheté ! Il te reste **{result['balance']}** WafiPièces."
+        else:
+            message = REFUSALS.get(result["status"], "Achat impossible.")
+        await interaction.followup.send(message, ephemeral=True)
+
+    @acheter.autocomplete("article")
+    async def article_choices(self, interaction: discord.Interaction, current: str):
+        needle = current.lower()
+        return [app_commands.Choice(name=f"{i['name']} ({i['price']} pièces)"[:100], value=i["id"])
+                for i in await shop.enabled_items() if needle in i["name"].lower()][:25]
+
+    @app_commands.command(name="pieces", description="Staff : ajouter ou retirer des WafiPièces")
+    @app_commands.describe(montant="Négatif pour retirer", motif="Obligatoire, conservé au registre")
+    @command_enabled()
+    @administration_only()
+    async def pieces(self, interaction: discord.Interaction, membre: discord.Member,
+                     montant: app_commands.Range[int, -100000, 100000],
+                     motif: app_commands.Range[str, 1, 200]):
+        if montant == 0 or not motif.strip():
+            await interaction.response.send_message("Montant et motif obligatoires.", ephemeral=True)
+            return
+        result = await shop.staff_move(membre.id, montant, motif.strip(), interaction.user.display_name)
+        if not result["applied"]:
+            message = f"Impossible : {membre.display_name} n'a que {result['balance']} WafiPièces."
+        else:
+            message = f"✅ {montant:+} pour {membre.display_name}. Solde : {result['balance']}."
+        await interaction.response.send_message(message, ephemeral=True,
+                                                allowed_mentions=discord.AllowedMentions.none())
+
+
+async def setup(bot):
+    await bot.add_cog(ShopCog(bot))

@@ -13,6 +13,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin/commandes", label: "Commandes", permission: "settings.manage" },
   { href: "/admin/quetes", label: "Quêtes", permission: "quests.manage" },
   { href: "/admin/tickets", label: "Tickets", permission: "tickets.manage" },
+  { href: "/admin/boutique", label: "Boutique", permission: "settings.manage" },
   { href: "/admin/galerie", label: "Galerie", permission: "gallery.manage" },
   { href: "/admin/etat-major", label: "État-major", permission: "content.edit" },
   { href: "/admin/jeux", label: "Jeux", permission: "games.manage" },

@@ -1,6 +1,7 @@
 import "server-only"
 
 import type {
+  ShopOverview,
   AccessOverview,
   AutomodCase,
   AutomodConfig,
@@ -402,3 +403,10 @@ export async function getGradesFresh(token: string): Promise<Grade[] | null> {
   const data = await apiGetOrNull<GradesResponse>("/grades", { token })
   return data ? data.grades : null
 }
+
+/** Boutique du membre connecté (`/shop`) ; `null` en cas d'échec. */
+export const getShop = (token: string) => apiGetOrNull<ShopOverview>("/shop", { token })
+
+/** Titre de profil acheté à la boutique ; `null` : aucun ou API muette. */
+export const getShopTitle = async (userId: string) =>
+  (await apiGetOrNull<{ title: string | null }>(`/shop/titles/${seg(userId)}`, { revalidate: 60 }))?.title ?? null

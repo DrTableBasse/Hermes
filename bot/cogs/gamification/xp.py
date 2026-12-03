@@ -4,6 +4,7 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
+from utils import shop
 from utils.database import xp_manager, db_manager, streak_manager, notification_manager, achievement_manager
 from utils.command_manager import command_enabled
 from utils.grades import grade_for_level, next_grade, load_grades, color_to_int, progress
@@ -30,6 +31,7 @@ class XPCog(commands.Cog):
             final_amount = max(1, int(amount * multiplier))
 
             result = await xp_manager.add_xp(user_id, final_amount)
+            await shop.earn(user_id, amount, source)
 
             if result['leveled_up']:
                 new_level = result['new_level']

@@ -7,7 +7,7 @@ import { Chip } from "@/components/ui/chip"
 import { GradeBadge } from "@/components/ui/grade-badge"
 import { Panel } from "@/components/ui/panel"
 import { SectionHeading } from "@/components/ui/section-heading"
-import { getAchievementCatalog, getUserAchievementsAll, getUserActivity, getUserPublicStats } from "@/lib/api/server"
+import { getAchievementCatalog, getShopTitle, getUserAchievementsAll, getUserActivity, getUserPublicStats } from "@/lib/api/server"
 import type { AchievementWithStatus, PublicUserStats } from "@/lib/api/types"
 import { formatNumber } from "@/lib/format"
 import { isSnowflake, isUnknownMember } from "@/lib/members"
@@ -39,11 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PublicProfilePage({ params }: Props) {
   const { userId } = await params
-  const [user, activity, allAchievements, catalog] = await Promise.all([
+  const [user, activity, allAchievements, catalog, title] = await Promise.all([
     loadUser(userId),
     isSnowflake(userId) ? getUserActivity(userId).catch(() => []) : Promise.resolve([]),
     isSnowflake(userId) ? getUserAchievementsAll(userId).catch(() => null) : Promise.resolve(null),
     isSnowflake(userId) ? getAchievementCatalog() : Promise.resolve(null),
+    getShopTitle(userId).catch(() => null),
   ])
 
   if (user === null) notFound()
@@ -89,6 +90,7 @@ export default async function PublicProfilePage({ params }: Props) {
           <div className="min-w-0">
             <h1 className="m-0 font-display text-4xl leading-tight font-semibold tracking-[-0.02em] break-words">{name}</h1>
             {user.nickname && <p className="m-0 text-muted">@{user.username}</p>}
+            {title && <p className="m-0 text-sm font-semibold break-words text-cyan">« {title} »</p>}
             <p className="mt-2 mb-0 flex flex-wrap items-center gap-2">
               <GradeBadge grade={stats.grade} />
               <span className="text-sm text-muted tabular-nums">niveau {formatNumber(stats.current_level)}</span>

@@ -27,6 +27,7 @@ vi.mock("@/lib/admin-role", () => ({ readAdminRoleRef: async () => ({ id: "0" })
 
 import AdminLayout from "@/app/[locale]/admin/layout"
 import AccessPage from "@/app/[locale]/admin/acces/page"
+import ShopAdminPage from "@/app/[locale]/admin/boutique/page"
 import PermissionsPage from "@/app/[locale]/admin/permissions/page"
 import { ADMIN_SECTIONS, sectionPermissions } from "@/lib/admin-sections"
 import AdminHome from "@/app/[locale]/admin/page"
@@ -53,6 +54,7 @@ const PAGES: Array<[string, () => Promise<ReactElement>]> = [
   ["commandes", () => CommandsPage()],
   ["quêtes", () => QuestsPage()],
   ["tickets", () => TicketsPage({ searchParams: Promise.resolve({}) })],
+  ["boutique", () => ShopAdminPage()],
   ["galerie", () => GalleryPage()],
   ["état-major", () => StaffPage()],
   ["jeux", () => GamesPage()],
@@ -74,6 +76,7 @@ const PAGE_RIGHTS: Array<[string, string, string]> = [
   ["commandes", "/admin/commandes", "settings.manage"],
   ["quêtes", "/admin/quetes", "quests.manage"],
   ["tickets", "/admin/tickets", "tickets.manage"],
+  ["boutique", "/admin/boutique", "settings.manage"],
   ["galerie", "/admin/galerie", "gallery.manage"],
   ["état-major", "/admin/etat-major", "content.edit"],
   ["jeux", "/admin/jeux", "games.manage"],
@@ -146,7 +149,7 @@ describe("accès à /admin", () => {
     render(await AdminLayout({ children: <p>contenu</p> }))
     expect(screen.getByText("contenu")).toBeTruthy()
     const nav = screen.getByRole("navigation", { name: "Administration" })
-    expect(nav.querySelectorAll("a")).toHaveLength(17)
+    expect(nav.querySelectorAll("a")).toHaveLength(18)
     expect(screen.getByRole("link", { name: "Jeux" }).getAttribute("aria-current")).toBe("page")
     expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBeNull()
   })

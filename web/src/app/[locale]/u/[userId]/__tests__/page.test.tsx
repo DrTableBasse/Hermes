@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getUserActivity: vi.fn(),
   getUserAchievementsAll: vi.fn(),
   getAchievementCatalog: vi.fn(),
+  getShopTitle: vi.fn(),
 }))
 vi.mock("@/lib/api/server", () => api)
 
@@ -51,6 +52,7 @@ const CATALOG = {
 }
 
 beforeEach(() => {
+  api.getShopTitle.mockResolvedValue(null)
   api.getAchievementCatalog.mockResolvedValue(CATALOG)
   api.getUserPublicStats.mockResolvedValue(PUBLIC)
   api.getUserActivity.mockResolvedValue([{ date: "2026-11-01", count: 4 }])
@@ -125,5 +127,13 @@ describe("page /u/[userId]", () => {
     await run("123")
     expect(notFound).not.toHaveBeenCalled()
     expect(screen.getByRole("status").textContent).toMatch(/injoignable/)
+  })
+})
+
+describe("titre acheté à la boutique", () => {
+  it("s'affiche sous le nom", async () => {
+    api.getShopTitle.mockResolvedValue("Roi de la saucisse")
+    const view = await run("123")
+    expect(view.container.textContent).toContain("« Roi de la saucisse »")
   })
 })

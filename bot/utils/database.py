@@ -308,6 +308,8 @@ class StreakManager:
         if last_date is None or last_date < today:
             if last_date and (today - last_date).days == 1:
                 current += 1
+            elif last_date and (today - last_date).days == 2 and await self._use_shield(user_id):
+                current += 1
             elif last_date and (today - last_date).days > 1:
                 current = 1
 
@@ -330,6 +332,17 @@ class StreakManager:
 
     async def get_streak(self, user_id: int) -> Optional[Dict]:
         return await self.db.fetchrow("SELECT * FROM user_streaks WHERE user_id = $1", user_id)
+
+    async def _use_shield(self, user_id: int) -> bool:
+        """Consomme un protège-série acheté à la boutique, s'il y en a un."""
+        try:
+            return bool(await self.db.fetchval(
+                "UPDATE shop_purchases SET status = 'used' WHERE id = (SELECT id FROM shop_purchases "
+                "WHERE user_id = $1 AND kind = 'streak_shield' AND status = 'active' ORDER BY id LIMIT 1 "
+                "FOR UPDATE SKIP LOCKED) RETURNING id", user_id))
+        except Exception as e:
+            logger.warning(f"Protège-série illisible pour {user_id} : {e}")
+            return False
 
     async def update_message_streak(self, user_id: int) -> dict:
         from datetime import date, timedelta

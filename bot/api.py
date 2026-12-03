@@ -1609,3 +1609,42 @@ async def staff():
 
 def run_api():
     uvicorn.run(app, host="0.0.0.0", port=BOT_API_PORT, log_level="warning")
+
+
+# ── Boutique WafiPiece ───────────────────────────────────────────────────────
+
+class ShopBuyIn(BaseModel):
+    user_id: int
+    item_id: int
+
+
+class ShopPiecesIn(BaseModel):
+    user_id: int
+    amount: int = Field(ge=-100_000, le=100_000)
+    reason: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    actor: str = Field(max_length=100)
+
+    @field_validator("amount")
+    @classmethod
+    def not_zero(cls, v: int) -> int:
+        if v == 0:
+            raise ValueError("Montant nul")
+        return v
+
+
+@app.post("/shop/buy", dependencies=[Depends(_require_token)])
+async def shop_buy(req: ShopBuyIn):
+    from utils import shop
+    return await shop.buy(_get_guild(), req.user_id, req.item_id)
+
+
+@app.post("/shop/pieces", dependencies=[Depends(_require_token)])
+async def shop_pieces(req: ShopPiecesIn):
+    from utils import shop
+    return await shop.staff_move(req.user_id, req.amount, req.reason.strip(), req.actor)
+
+
+@app.get("/shop/roles/{role_id}/check", dependencies=[Depends(_require_token)])
+async def shop_role_check(role_id: int):
+    from utils import shop
+    return {"problem": await shop.role_problem(_get_guild(), role_id)}

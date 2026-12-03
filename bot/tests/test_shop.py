@@ -1,0 +1,211 @@
+"""Monnaie WafiPiece : gains, achats, remboursement, expiration, protège-série."""
+import asyncio
+import os
+import sys
+from datetime import date, timedelta
+from types import SimpleNamespace as NS
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import discord  # noqa: E402
+import pytest  # noqa: E402
+
+from utils import shop  # noqa: E402
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+class Db:
+    def __init__(self):
+        self.calls, self.item, self.buy_status, self.rule_role, self.due, self.other = [], None, "bought", None, [], None
+
+    async def fetchrow(self, sql, *a):
+        self.calls.append((sql, a))
+        if "FROM shop_items" in sql:
+            return self.item
+        if "wafi_buy" in sql:
+            return {"status": self.buy_status, "purchase_id": 5 if self.buy_status == "bought" else None, "new_balance": 40}
+        if "wafi_move" in sql:
+            return {"applied": a[1] if len(a) > 2 else 1, "new_balance": 10}
+        return None
+
+    async def fetch(self, sql, *a):
+        self.calls.append((sql, a))
+        return self.due
+
+    async def fetchval(self, sql, *a):
+        self.calls.append((sql, a))
+        if "role_rules" in sql:
+            return self.rule_role
+        return self.other
+
+    async def execute(self, sql, *a):
+        self.calls.append((sql, a))
+
+    def sql(self, word):
+        return [c for c in self.calls if word in c[0]]
+
+
+class Role:
+    def __init__(self, rid=7, managed=False, assignable=True, **perms):
+        self.id, self.name, self.managed, self._ok = rid, "VIP", managed, assignable
+        self.permissions = discord.Permissions(**perms)
+
+    def is_assignable(self):
+        return self._ok
+
+
+class Member:
+    def __init__(self, roles=(), fail=False):
+        self.id, self.roles, self.fail, self.added, self.removed = 1, list(roles), fail, [], []
+
+    async def add_roles(self, role, reason=None):
+        if self.fail:
+            raise discord.HTTPException(NS(status=403, reason="x"), "refus")
+        self.added.append(role)
+
+    async def remove_roles(self, role, reason=None):
+        if self.fail:
+            raise discord.HTTPException(NS(status=403, reason="x"), "refus")
+        self.removed.append(role)
+
+
+def guild(role=None, member=None):
+    return NS(id=1, get_role=lambda i: role if role and role.id == i else None,
+              get_member=lambda i: member)
+
+
+@pytest.fixture
+def db(monkeypatch):
+    d = Db()
+    monkeypatch.setattr(shop, "db_manager", d)
+    return d
+
+
+ROLE_ITEM = {"id": 3, "kind": "role", "name": "VIP", "price": 50, "role_id": 7}
+
+
+def test_activity_earns_with_the_daily_cap(db):
+    run(shop.earn(9, 12, "message"))
+    sql, args = db.sql("wafi_move")[0]
+    assert args == (9, 12, "earn", "Activité : message", None, shop.DAILY_CAP)
+
+
+def test_other_sources_and_errors_earn_nothing(db, monkeypatch):
+    run(shop.earn(9, 500, "level_bonus"))
+    assert db.calls == []
+
+    async def boom(*a):
+        raise RuntimeError("db")
+    monkeypatch.setattr(db, "fetchrow", boom)
+    run(shop.earn(9, 1, "voice"))  # ne lève jamais : l'XP ne doit pas en dépendre
+
+
+@pytest.mark.parametrize("role", [None, Role(managed=True), Role(assignable=False), Role(administrator=True),
+                                  Role(ban_members=True), Role(manage_messages=True)])
+def test_a_dangerous_or_unmanageable_role_is_never_sold_nor_debited(db, role):
+    db.item = ROLE_ITEM
+    assert run(shop.buy(guild(role, Member()), 1, 3))["status"] == "role_unavailable"
+    assert db.sql("wafi_buy") == []
+
+
+def test_a_role_driven_by_an_automatic_rule_is_not_sold(db):
+    db.item, db.rule_role = ROLE_ITEM, 1
+    assert run(shop.buy(guild(Role(), Member()), 1, 3))["status"] == "role_unavailable"
+
+
+def test_buying_a_role_debits_then_grants(db):
+    db.item = ROLE_ITEM
+    m, r = Member(), Role()
+    assert run(shop.buy(guild(r, m), 1, 3)) == {"status": "bought", "balance": 40}
+    assert m.added == [r]
+
+
+def test_a_member_who_already_has_the_role_pays_nothing(db):
+    db.item = ROLE_ITEM
+    r = Role()
+    assert run(shop.buy(guild(r, Member(roles=[r])), 1, 3))["status"] == "owned"
+    assert db.sql("wafi_buy") == []
+
+
+def test_discord_refusal_refunds(db):
+    db.item = ROLE_ITEM
+    assert run(shop.buy(guild(Role(), Member(fail=True)), 1, 3))["status"] == "failed"
+    sql, args = db.sql("'refunded'")[0]
+    assert args == (5,) and "wafi_move" in sql
+
+
+@pytest.mark.parametrize("status", ["funds", "owned", "unavailable"])
+def test_refusals_of_the_database_are_passed_through(db, status):
+    db.item, db.buy_status = ROLE_ITEM, status
+    m = Member()
+    assert run(shop.buy(guild(Role(), m), 1, 3))["status"] == status
+    assert m.added == []
+
+
+def test_unknown_item_and_non_member(db):
+    assert run(shop.buy(guild(member=Member()), 1, 3))["status"] == "unavailable"
+    db.item = {**ROLE_ITEM, "kind": "title", "role_id": None}
+    assert run(shop.buy(guild(member=None), 1, 3))["status"] == "not_member"
+
+
+def test_expiry_removes_the_role_then_marks_the_purchase(db):
+    r, m = Role(), Member()
+    db.due = [{"id": 5, "user_id": 1, "kind": "role", "role_id": 7}]
+    run(shop.expire_due(guild(r, m)))
+    assert m.removed == [r] and db.sql("'expired'")[0][1] == (5,)
+
+
+def test_a_failed_removal_stays_active_to_be_retried(db):
+    db.due = [{"id": 5, "user_id": 1, "kind": "role", "role_id": 7}]
+    run(shop.expire_due(guild(Role(), Member(fail=True))))
+    assert db.sql("'expired'") == []
+
+
+def test_a_role_still_paid_by_another_purchase_is_kept(db):
+    m = Member()
+    db.due, db.other = [{"id": 5, "user_id": 1, "kind": "role", "role_id": 7}], 1
+    run(shop.expire_due(guild(Role(), m)))
+    assert m.removed == [] and db.sql("'expired'")
+
+
+def test_a_departed_member_or_a_title_simply_expires(db):
+    db.due = [{"id": 5, "user_id": 1, "kind": "title", "role_id": None},
+              {"id": 6, "user_id": 2, "kind": "role", "role_id": 7}]
+    run(shop.expire_due(guild(Role(), None)))
+    assert [c[1] for c in db.sql("'expired'")] == [(5,), (6,)]
+
+
+# ── Protège-série ────────────────────────────────────────────────────────────
+
+class StreakDb:
+    def __init__(self, gap, shield):
+        self.row = {"last_active_date": date.today() - timedelta(days=gap), "current_streak": 5,
+                    "max_streak": 5, "xp_multiplier": 1.0}
+        self.shield, self.used = shield, 0
+
+    async def execute(self, sql, *a):
+        if "UPDATE user_streaks" in sql:
+            self.row = {**self.row, "current_streak": a[1], "xp_multiplier": a[4]}
+
+    async def fetchrow(self, sql, *a):
+        return self.row
+
+    async def fetchval(self, sql, *a):
+        assert "streak_shield" in sql
+        if self.shield:
+            self.used += 1
+            return 1
+        return None
+
+
+@pytest.mark.parametrize("gap,shield,streak,used", [
+    (2, True, 6, 1), (2, False, 1, 0), (3, True, 1, 0), (1, True, 6, 0),
+])
+def test_the_shield_saves_exactly_one_missed_day(gap, shield, streak, used):
+    from utils.database import StreakManager
+    d = StreakDb(gap, shield)
+    assert run(StreakManager(d).update_voice_streak(9))["streak"] == streak
+    assert d.used == used

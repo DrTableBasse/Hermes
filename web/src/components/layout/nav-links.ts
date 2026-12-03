@@ -20,6 +20,7 @@ export const ACCOUNT_LINKS: Array<NavLink & { requires?: "articles.write" | "adm
   { href: "/profil", label: "Profil" },
   { href: "/quetes", label: "Quêtes" },
   { href: "/tickets", label: "Tickets" },
+  { href: "/boutique", label: "Boutique" },
   { href: "/editeur/nouveau", label: "Écrire un article", requires: "articles.write" },
   { href: "/admin", label: "Admin", requires: "admin" },
 ]

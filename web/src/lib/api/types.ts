@@ -1409,3 +1409,44 @@ export interface AutomodGap {
   missing: string[]
   overridden_by: Snowflake[]
 }
+
+// ── Boutique WafiPiece ──
+export type ShopKind = "role" | "title" | "streak_shield"
+
+export interface ShopItem {
+  id: number
+  kind: ShopKind
+  name: string
+  description: string
+  price: number
+  duration_days: number | null
+}
+
+export interface ShopOverview {
+  balance: number
+  daily_cap: number
+  items: ShopItem[]
+  purchases: Array<{
+    id: number
+    item_id: number | null
+    name: string
+    price: number
+    status: "active" | "expired" | "used" | "refunded"
+    expires_at: string | null
+  }>
+  history: Array<{ id: number; delta: number; reason: string; created_at: string }>
+}
+
+export interface ShopItemInput {
+  kind: ShopKind
+  name: string
+  description: string
+  price: number
+  role_id: string | null
+  duration_days: number | null
+  enabled: boolean
+}
+
+export interface AdminShopItem extends ShopItemInput {
+  id: number
+}
