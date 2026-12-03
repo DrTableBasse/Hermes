@@ -41,3 +41,11 @@ La WafiPiece ne s'achète jamais avec de l'argent réel et ne se convertit en ri
 - Solde calculé à chaque lecture : simple, mais débit concurrent difficile à interdire. Rejeté.
 - Logique dupliquée bot / web-api : deux endroits à tenir d'accord. Rejeté.
 - **Retenu** : fonctions SQL atomiques, appelées par le bot seul.
+
+## Tranche 2b : tombola et paris (2026-12-03)
+
+- Discord d'abord, annonce à boutons et saisie du montant dans une fenêtre ; site plus tard.
+- Écarté : lot en texte libre (risque de lot à valeur réelle), création de pièces par une cote fixe.
+- Tombola : billet 1 à 100 pièces, 20 billets au plus par membre, lot = pot ou article de la boutique.
+- Pari : 2 à 4 choix, mise de 100 au plus, pari mutuel arrondi à l'inférieur (le reste disparaît),
+  sans gagnant tout est rendu, sans résultat après 7 jours tout est rendu.

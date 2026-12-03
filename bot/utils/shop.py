@@ -114,6 +114,10 @@ async def enabled_items() -> list:
         "SELECT id, kind, name, description, price, duration_days FROM shop_items WHERE enabled ORDER BY price, id")
 
 
+async def role_of(item_id: int) -> int:
+    return await db_manager.fetchval("SELECT role_id FROM shop_items WHERE id = $1", item_id)
+
+
 async def staff_move(user_id: int, amount: int, reason: str, actor: str) -> dict:
     row = await db_manager.fetchrow("SELECT * FROM wafi_move($1, $2, $3, $4, $5)",
                                     user_id, amount, "staff", reason, actor)

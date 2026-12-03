@@ -123,3 +123,76 @@ BEGIN
     UPDATE quest_templates SET is_enabled = TRUE WHERE period = 'daily';
 END $$;
 SELECT 'quetes OK';
+
+-- Tombola et paris : une seule résolution, solde réel, aucune pièce créée.
+DO $$
+DECLARE r RECORD; v_bet INTEGER; v_raffle INTEGER; v_before BIGINT; v_after BIGINT;
+BEGIN
+    INSERT INTO wallets (user_id, balance, infinite) VALUES (501, 100, FALSE), (502, 100, FALSE), (503, 100, FALSE), (504, 0, TRUE), (505, 100, FALSE);
+    SELECT SUM(balance) INTO v_before FROM wallets WHERE user_id BETWEEN 501 AND 505;
+    INSERT INTO wafi_events (kind, title, options, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('bet', 'P', ARRAY['a','b','c'], 50, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_bet;
+    ASSERT (SELECT status FROM wafi_stake(505, v_bet, 0, 5)) = 'creator', 'createur';
+    ASSERT (SELECT status FROM wafi_stake(504, v_bet, 0, 5)) = 'funds', 'infini sans solde';
+    ASSERT (SELECT status FROM wafi_stake(501, v_bet, 7, 5)) = 'invalid', 'choix';
+    ASSERT (SELECT status FROM wafi_stake(501, v_bet, 0, 10)) = 'ok', 'mise';
+    ASSERT (SELECT status FROM wafi_stake(501, v_bet, 1, 5)) = 'other_choice', 'un seul choix';
+    ASSERT (SELECT status FROM wafi_stake(501, v_bet, 0, 45)) = 'max', 'maximum';
+    ASSERT (SELECT status FROM wafi_stake(502, v_bet, 0, 20)) = 'ok', 'mise 2';
+    ASSERT (SELECT status FROM wafi_stake(503, v_bet, 1, 13)) = 'ok', 'mise 3';
+    ASSERT wafi_settle(v_bet, 501, 0) = 'staked' AND wafi_cancel(v_bet, 501) = 'staked', 'juge et partie';
+    ASSERT wafi_settle(v_bet, 505, 9) = 'invalid', 'resultat inconnu';
+    ASSERT wafi_settle(v_bet, 505, 0) = 'done', 'resultat';
+    ASSERT wafi_settle(v_bet, 505, 0) = 'closed' AND wafi_cancel(v_bet, 505) = 'closed', 'une seule fois';
+    -- pot 43, parts 10 et 20 sur 30 : 14 et 28, reste 1 détruit.
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 501) = 104, 'part 1';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 502) = 108, 'part 2';
+    SELECT SUM(balance) INTO v_after FROM wallets WHERE user_id BETWEEN 501 AND 505;
+    ASSERT v_after = v_before - 1, 'aucune piece creee';
+
+    INSERT INTO wafi_events (kind, title, options, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('bet', 'Q', ARRAY['a','b'], 50, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_bet;
+    PERFORM wafi_stake(501, v_bet, 0, 10);
+    ASSERT wafi_settle(v_bet, 505, 1) = 'refunded', 'aucun gagnant';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 501) = 104, 'mise rendue';
+    INSERT INTO wafi_events (kind, title, options, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('bet', 'R', ARRAY['a','b'], 50, NOW() - INTERVAL '1 minute', 505, 1) RETURNING id INTO v_bet;
+    ASSERT (SELECT status FROM wafi_stake(501, v_bet, 0, 1)) = 'closed', 'apres cloture';
+
+    SELECT SUM(balance) INTO v_before FROM wallets WHERE user_id BETWEEN 501 AND 505;
+    INSERT INTO wafi_events (kind, title, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'T', 5, 3, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_raffle;
+    ASSERT (SELECT status FROM wafi_stake(501, v_raffle, 0, 2)) = 'ok', 'billets';
+    ASSERT (SELECT status FROM wafi_stake(501, v_raffle, 0, 2)) = 'max', 'billets max';
+    ASSERT (SELECT status FROM wafi_stake(502, v_raffle, 0, 1)) = 'ok', 'billets 2';
+    ASSERT wafi_settle(v_raffle, 501) = 'staked', 'tirage par un porteur de billets';
+    ASSERT wafi_settle(v_raffle) = 'done', 'tirage';
+    ASSERT wafi_settle(v_raffle) = 'closed', 'tirage unique';
+    ASSERT (SELECT winner_id IN (501, 502) AND pot = 15 FROM wafi_events WHERE id = v_raffle), 'gagnant';
+    SELECT SUM(balance) INTO v_after FROM wallets WHERE user_id BETWEEN 501 AND 505;
+    ASSERT v_after = v_before, 'pot reverse en entier';
+
+    INSERT INTO shop_items (id, kind, name, price, duration_days) VALUES (950, 'title', 'Lot', 40, 7);
+    INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'U', 950, 5, 1, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_raffle;
+    PERFORM wafi_stake(503, v_raffle, 0, 1);
+    ASSERT wafi_settle(v_raffle) = 'done', 'tirage article';
+    ASSERT (SELECT count(*) FROM shop_purchases WHERE user_id = 503 AND item_id = 950 AND price = 0 AND status = 'active') = 1, 'article remis';
+    INSERT INTO wafi_events (kind, title, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'V', 5, 1, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_raffle;
+    PERFORM wafi_stake(503, v_raffle, 0, 1);
+    ASSERT wafi_cancel(v_raffle) = 'cancelled', 'annulation';
+    ASSERT wafi_cancel(v_raffle) = 'closed', 'annulation unique';
+    -- Lot déjà possédé : sa valeur bornée au pot (aucune pièce créée).
+    SELECT balance INTO v_before FROM wallets WHERE user_id = 503;
+    INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'X', 950, 5, 1, NOW() + INTERVAL '1 hour', 505, 1) RETURNING id INTO v_raffle;
+    PERFORM wafi_stake(503, v_raffle, 0, 1);
+    ASSERT wafi_settle(v_raffle) = 'done', 'tirage deja possede';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 503) = v_before, 'compensation bornee au pot';
+    INSERT INTO wafi_events (kind, title, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'W', 1, NOW(), 505, 1) RETURNING id INTO v_raffle;
+    ASSERT wafi_settle(v_raffle) = 'empty', 'personne';
+    ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 501) = (SELECT balance - 100 FROM wallets WHERE user_id = 501), 'registre = mouvements';
+END $$;
+SELECT 'paris OK';

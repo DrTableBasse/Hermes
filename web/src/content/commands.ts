@@ -38,7 +38,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "voice-leaderboard", group: "progression", comment: "Le classement du temps vocal. Dormir en vocal compte. Je ne juge pas." },
   { name: "top-today", group: "progression", comment: "Le top 5 du jour, messages et vocal. Remis à zéro chaque nuit, sans rancune." },
   { name: "voicetime", group: "progression", comment: "Le temps passé en vocal par un membre. Au chronomètre près." },
-  { name: "streak", group: "progression", comment: "Ta série de jours en vocal. Un jour manqué et tout s’écroule. Pas de pression." },
+  { name: "streak", group: "progression", comment: "Tes séries de jours, en vocal et en messages. Un jour manqué et tout s’écroule. Pas de pression." },
   { name: "quests", group: "progression", comment: "Tes quêtes du jour et de la semaine. Je suis ta progression de près. Très près." },
   { name: "achievements", group: "progression", comment: "Les succès débloqués d’un membre. Certains sont secrets. Je ne dirai rien." },
 
@@ -48,6 +48,12 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
 
   // ── Services ──
   { name: "ticket close", group: "services", comment: "Ferme le ticket du salon. Réservé à son auteur et au staff." },
+  { name: "tombola creer", group: "staff", staff: true, comment: "Lance une tombola en pièces. Le hasard fait le reste, je ne triche pas." },
+  { name: "tombola tirer", group: "staff", staff: true, comment: "Tire le gagnant sans attendre la clôture." },
+  { name: "tombola annuler", group: "staff", staff: true, comment: "Annule une tombola et rembourse tout le monde." },
+  { name: "pari creer", group: "staff", staff: true, comment: "Ouvre un pari. Qui le crée ne mise pas." },
+  { name: "pari resultat", group: "staff", staff: true, comment: "Donne le bon choix et partage le pot." },
+  { name: "pari annuler", group: "staff", staff: true, comment: "Annule un pari et rembourse les mises." },
   { name: "portefeuille", group: "services", comment: "Ton solde de WafiPièces. Je compte pour toi, je ne prête pas." },
   { name: "boutique", group: "services", comment: "Les articles en vente. Le lèche-vitrine est gratuit." },
   { name: "acheter", group: "services", comment: "Achète un article. Remboursé si Discord boude." },
