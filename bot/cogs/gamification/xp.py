@@ -1,5 +1,6 @@
 """XP et système de niveaux."""
 import os
+import time
 import logging
 import discord
 from discord import app_commands
@@ -13,6 +14,8 @@ from utils.embed_style import hermes_embed, leaderboard_embed, progress_bar, Col
 logger = logging.getLogger(__name__)
 
 XP_MESSAGE = xp_manager.XP_MESSAGE
+MESSAGE_COOLDOWN = 60  # secondes : un seul message récompensé (XP et pièces) par membre et par minute
+_last_message_reward: dict[int, float] = {}  # en mémoire : repart de zéro au redémarrage, sans conséquence
 
 
 class XPCog(commands.Cog):
@@ -25,6 +28,11 @@ class XPCog(commands.Cog):
 
     async def award_xp(self, user_id: int, amount: int, source: str = '',
                         channel: discord.TextChannel | None = None):
+        if source == 'message':
+            now = time.monotonic()
+            if now - _last_message_reward.get(user_id, float('-inf')) < MESSAGE_COOLDOWN:
+                return
+            _last_message_reward[user_id] = now
         try:
             streak = await streak_manager.get_streak(user_id)
             multiplier = float(streak['xp_multiplier']) if streak else 1.0

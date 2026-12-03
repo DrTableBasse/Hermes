@@ -15,8 +15,8 @@ GIFT_CAP = 100  # pièces données, et reçues, par jour
 GIFT_ACCOUNT_DAYS, GIFT_MEMBER_DAYS = 30, 7  # contre les doubles comptes
 INFINITE_ROLE_ID = 777118790369804309  # GroFlex : solde « -1 » (= infini), achats gratuits
 # Pièces par évènement ; le vocal rapporte une pièce par minute. L'XP (10 par message) remplirait le plafond
-# en dix messages : le barème est donc séparé.
-COINS = {"message": lambda xp: 2, "voice": lambda xp: xp, "quest": lambda xp: 25}
+# en dix messages récompensés : le barème est donc séparé.
+COINS = {"message": lambda xp: 1, "voice": lambda xp: xp, "quest": lambda xp: 25}
 # Un rôle qui donne l'un de ces pouvoirs ne se vend pas.
 POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "manage_messages",
           "manage_webhooks", "manage_nicknames", "manage_expressions", "manage_threads", "manage_events",

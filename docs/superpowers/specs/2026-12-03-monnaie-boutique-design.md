@@ -6,8 +6,8 @@ Statut : décidé par Claude (carte blanche de l'utilisateur, 2026-12-03). Modif
 La WafiPiece ne s'achète jamais avec de l'argent réel et ne se convertit en rien de réel.
 
 ## Tranche 1 : le socle (cette livraison)
-- **Gain** : 2 pièces par message, 1 par minute de vocal, 25 par quête ; plafond de 100 pièces par jour
-  (Europe/Paris), soit 50 messages ou 1 h 40 de vocal. Un membre actif gagne donc au plus 3 000 pièces par
+- **Gain** : 1 pièce par message récompensé (un par minute et par membre, comme les 10 XP), 1 par minute de vocal, 25 par quête ; plafond de 100 pièces par jour
+  (Europe/Paris), soit 100 minutes de discussion ou 1 h 40 de vocal. Un membre actif gagne donc au plus 3 000 pièces par
   mois : fixer les prix en « jours d'activité ». Le barème n'a pas été calibré sur des données réelles.
   L'XP reste séparé et ne se dépense pas.
 - **Registre** : `wafi_ledger` (jamais modifié) et `wallets` (solde `>= 0`). Tout mouvement passe par la

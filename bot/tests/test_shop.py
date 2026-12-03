@@ -13,6 +13,12 @@ import pytest  # noqa: E402
 from utils import shop  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_previous_reward():
+    from cogs.gamification import xp
+    xp._last_message_reward.clear()
+
+
 def run(coro):
     return asyncio.run(coro)
 
@@ -90,7 +96,7 @@ def db(monkeypatch):
 ROLE_ITEM = {"id": 3, "kind": "role", "name": "VIP", "price": 50, "role_id": 7}
 
 
-@pytest.mark.parametrize("source,xp,coins", [("message", 10, 2), ("voice", 37, 37), ("quest", 160, 25)])
+@pytest.mark.parametrize("source,xp,coins", [("message", 10, 1), ("voice", 37, 37), ("quest", 160, 25)])
 def test_activity_earns_with_the_daily_cap(db, source, xp, coins):
     run(shop.earn(9, xp, source))
     sql, args = db.sql("wafi_move")[0]
@@ -384,3 +390,34 @@ def test_donner_always_answers_and_explains_the_infinite_wallet(monkeypatch, db,
     interaction = NS(user=user, response=NS(send_message=send))
     run(cog.ShopCog.donner.callback.__wrapped__(NS(), interaction, NS(id=2, mention="@b"), 10))
     assert expected in sent[0]
+
+
+def test_only_one_message_per_minute_is_rewarded(monkeypatch):
+    from cogs.gamification import xp
+    clock, rewarded = [1000.0], []
+
+    async def streak(uid):
+        return None
+
+    async def add_xp(uid, amount):
+        rewarded.append(uid)
+        return {"leveled_up": False}
+
+    async def boost(uid):
+        return 1
+
+    async def earn(*a):
+        pass
+    monkeypatch.setattr(xp.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(xp, "streak_manager", NS(get_streak=streak))
+    monkeypatch.setattr(xp, "xp_manager", NS(add_xp=add_xp))
+    monkeypatch.setattr(xp.shop, "xp_boost", boost)
+    monkeypatch.setattr(xp.shop, "earn", earn)
+
+    def send(uid, source="message"):
+        run(xp.XPCog.award_xp(NS(), uid, 10, source))
+    send(1); send(1); send(2)          # 2e message de 1 ignoré, 2 a son propre délai
+    clock[0] += 59; send(1)
+    clock[0] += 1; send(1)
+    send(1, "quest"); send(1, "voice")  # le délai ne concerne que les messages
+    assert rewarded == [1, 2, 1, 1, 1]
