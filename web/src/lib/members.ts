@@ -14,7 +14,7 @@ export const RANK_TAB_LABELS: Record<RankTab, string> = {
   bumps: "Bumps",
   invites: "Invitations",
   levels: "Niveaux",
-  streaks: "Séries",
+  streaks: "Séries en vocal",
 }
 
 /** Paramètre d'URL : Next fournit `string | string[]` (`?q=a&q=b`) ; on garde la première valeur. */

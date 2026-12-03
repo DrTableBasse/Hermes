@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api, ApiError } from "@/lib/api/client"
 import type { ManagedRole, MemberRole, UserSearchResult, UserStats, Warn } from "@/lib/api/types"
-import { formatNumber } from "@/lib/format"
+import { formatNumber, formatVoice } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText, FIELD, LABEL } from "./form"
 import { UserSearchInput } from "./user-search-input"
@@ -95,7 +95,7 @@ export function MemberInspector({ id, member, onMember, refreshKey, onSanction, 
           <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               ["Messages", `${formatNumber(data.profile.stats.total_messages)} (#${data.profile.stats.msg_rank})`],
-              ["Vocal", `${formatNumber(Math.floor(data.profile.stats.voice_hours))} h (#${data.profile.stats.voice_rank})`],
+              ["Temps vocal", `${formatVoice(data.profile.stats.voice_seconds)} (#${data.profile.stats.voice_rank})`],
               ["Niveau", `${data.profile.stats.current_level} · ${formatNumber(data.profile.stats.xp_total)} XP`],
               ["Sanctions", String(data.warns.length)],
             ].map(([label, value]) => (

@@ -50,7 +50,7 @@ async def leaderboard_voice(request: Request, page: int = 1, limit: int = 10, se
             "username":       r['username'],
             "discord_avatar": r['discord_avatar'],
             "total_seconds":  s,
-            "formatted":      f"{h}h {m}m",
+            "formatted":      f"{h} h {m:02d}",
             "global_rank":    int(r['global_rank']),
         })
     return {"leaderboard": result, "total": int(total or 0), "page": page, "limit": limit}
@@ -241,7 +241,7 @@ async def leaderboard_global(request: Request, page: int = 1, limit: int = 10, s
             "user_id":           str(r['user_id']),
             "username":          r['username'],
             "discord_avatar":    r['discord_avatar'],
-            "voice_formatted":   f"{vm // 60}h {vm % 60}m",
+            "voice_formatted":   f"{vm // 60} h {vm % 60:02d}",
             "total_messages":    int(r['total_messages']),
             "achievement_count": int(r['achievement_count']),
             "global_score":      int(r['global_score']),

@@ -26,6 +26,7 @@ const STATS: UserStats = {
   stats: {
     total_messages: 1284,
     voice_hours: 46.5,
+    voice_seconds: 167400,
     warn_count: 0,
     msg_rank: 12,
     voice_rank: 3,
@@ -110,7 +111,7 @@ describe("page /profil", () => {
     expect(screen.getByText("46 h 30")).toBeTruthy()
     expect(screen.getByText("Casier vierge")).toBeTruthy()
     expect(screen.getByText(/×1\.2 XP · record 20 j/)).toBeTruthy()
-    expect(screen.getByText("Envoie un message")).toBeTruthy()
+    expect(screen.getByText("Envoie un message · record 4 j")).toBeTruthy()
     expect(screen.getByText("Premier cri")).toBeTruthy()
     // Rareté réelle (0 % des membres → Légendaire), plus le palier de points (10 pts → Commun).
     expect(screen.getByText("Légendaire")).toBeTruthy()

@@ -4,15 +4,16 @@ import { Chip } from "@/components/ui/chip"
 import { GradeBadge } from "@/components/ui/grade-badge"
 import { XpBar } from "@/components/ui/xp-bar"
 import type { Grade } from "@/lib/api/types"
-import { formatNumber, xpProgress } from "@/lib/format"
+import { formatNumber, xpProgress, formatVoice } from "@/lib/format"
 
 // Fiche inventée (pastille « Exemple ») : un membre régulier après trois semaines.
 // 21 300 XP → niveau 14 (19 600 XP), niveau 15 à 22 500 XP.
 const DEMO_XP = 21_300
 const DEMO_STATS: Array<[string, string]> = [
-  ["9 jours", "de série"],
+  ["9 j", "de série en vocal"],
+  ["12 j", "de série en messages"],
   [formatNumber(1284), "messages"],
-  ["46 h", "en vocal"],
+  ["46 h 00", "en vocal"],
 ]
 
 function nextGradeAfter(grades: Grade[] | null, level: number): Grade | null {
@@ -25,8 +26,9 @@ export interface SheetMember {
   avatar: string | null
   xp: number
   streakDays: number
+  messageStreakDays: number
   messages: number
-  voiceHours: number
+  voiceSeconds: number
 }
 
 /**
@@ -42,9 +44,10 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
   const name = member?.name ?? "Toi"
   const stats: Array<[string, string]> = member
     ? [
-        [`${formatNumber(member.streakDays)} jour${member.streakDays > 1 ? "s" : ""}`, "de série"],
+        [`${formatNumber(member.streakDays)} j`, "de série en vocal"],
+        [`${formatNumber(member.messageStreakDays)} j`, "de série en messages"],
         [formatNumber(member.messages), "messages"],
-        [`${formatNumber(Math.floor(member.voiceHours))} h`, "en vocal"],
+        [formatVoice(member.voiceSeconds), "en vocal"],
       ]
     : DEMO_STATS
 
@@ -87,7 +90,7 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
         {formatNumber(remaining)} XP avant le niveau {progress.level + 1}.
         {next && ` ${next.name} au niveau ${formatNumber(next.level_min)}.`}
       </small>
-      <dl className="m-0 grid grid-cols-3 gap-2.5">
+      <dl className="m-0 grid grid-cols-2 gap-2.5">
         {stats.map(([value, label]) => (
           <div key={label} className="flex flex-col-reverse rounded-xl border border-line bg-[rgb(12_14_26/0.55)] px-3 py-2.5 max-[400px]:px-2">
             <dt className="text-xs text-muted">{label}</dt>

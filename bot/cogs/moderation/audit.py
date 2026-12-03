@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from utils.embed_style import voice_time
 from utils.database import (
     voice_manager, message_stats_manager, xp_manager,
     db_manager, bump_manager, invite_manager,
@@ -89,9 +90,6 @@ class AuditCog(commands.Cog):
         )
 
         # ── Activité serveur ──────────────────────────────────────────────
-        s = voice_data['total_time'] if voice_data else 0
-        h, rem = divmod(s, 3600)
-        m, _ = divmod(rem, 60)
 
         level = xp_data['current_level'] if xp_data else 1
         xp    = xp_data['total_xp'] if xp_data else 0
@@ -99,7 +97,7 @@ class AuditCog(commands.Cog):
         warn_color = "🔴" if (warn_count or 0) >= 3 else "🟡" if (warn_count or 0) >= 1 else "🟢"
 
         stats_lines = [
-            f"🎤 Vocal : **{h}h {m}m**",
+            f"🎤 Vocal : **{voice_time(voice_data['total_time'] if voice_data else 0)}**",
             f"💬 Messages : **{total_msgs:,}**",
             f"⚡ Niveau **{level}** · {xp:,} XP",
             f"{warn_color} Avertissements : **{warn_count or 0}**",

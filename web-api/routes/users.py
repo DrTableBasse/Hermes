@@ -217,6 +217,7 @@ async def get_user_stats(user_id: int, caller: dict = Depends(get_current_user))
         "stats": {
             "total_messages": int(total_messages),
             "voice_hours":    voice_hours,
+            "voice_seconds":  int(user['total_time'] or 0),
             "warn_count":     int(warn_count),
             "msg_rank":       int(msg_rank or 1),
             "voice_rank":     int(voice_rank or 1),
@@ -255,7 +256,7 @@ async def get_user_public_stats(request: Request, user_id: int):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    total_messages, voice_row, xp_row, ach_count, streak_row, bump_count, achievements = await asyncio.gather(
+    total_messages, voice_row, xp_row, ach_count, streak_row, msg_streak_row, bump_count, achievements = await asyncio.gather(
         db.fetchval(
             "SELECT COALESCE(SUM(message_count), 0) FROM user_message_stats WHERE user_id = $1",
             user_id,
@@ -265,6 +266,9 @@ async def get_user_public_stats(request: Request, user_id: int):
         db.fetchval("SELECT COUNT(*) FROM user_achievements WHERE user_id = $1", user_id),
         db.fetchrow(
             "SELECT current_streak, max_streak FROM user_streaks WHERE user_id = $1", user_id
+        ),
+        db.fetchrow(
+            "SELECT current_streak, max_streak FROM user_message_streaks WHERE user_id = $1", user_id
         ),
         db.fetchval(
             "SELECT COALESCE(bump_count, 0) FROM user_bump_stats WHERE user_id = $1", user_id
@@ -293,12 +297,13 @@ async def get_user_public_stats(request: Request, user_id: int):
         "stats": {
             "total_messages":    int(total_messages or 0),
             "voice_seconds":     s,
-            "voice_formatted":   f"{h}h {m}m",
+            "voice_formatted":   f"{h} h {m:02d}",
             "total_xp":          xp_row["total_xp"] if xp_row else 0,
             "current_level":     current_level,
             "grade":             grade,
             "achievement_count": int(ach_count or 0),
             "current_streak":    streak_row["current_streak"] if streak_row else 0,
+            "msg_current_streak": msg_streak_row["current_streak"] if msg_streak_row else 0,
             "bump_count":        int(bump_count or 0),
         },
         "achievements": [

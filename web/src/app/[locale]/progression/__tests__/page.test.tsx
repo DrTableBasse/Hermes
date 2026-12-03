@@ -45,7 +45,7 @@ beforeEach(() => {
   api.getWeeklyQuests.mockResolvedValue([])
   api.getUserStats.mockResolvedValue({
     user: { user_id: "7", username: "kefir", nickname: "Kéfir le Brave", discord_avatar: null, last_seen: null },
-    stats: { total_messages: 4321, voice_hours: 12.7, xp_total: 21300, current_level: 14, current_streak: 5 },
+    stats: { total_messages: 4321, voice_hours: 12.7, voice_seconds: 45720, msg_current_streak: 2, xp_total: 21300, current_level: 14, current_streak: 5 },
     achievements: [],
   })
 })
@@ -90,9 +90,9 @@ describe("page /progression", () => {
     expect(sheet.queryByText("Exemple")).toBeNull()
     expect(sheet.getByText("Ta fiche, en direct")).toBeTruthy()
     expect(sheet.getByText("Kéfir le Brave")).toBeTruthy()
-    expect(sheet.getByText("5 jours")).toBeTruthy()
+    expect(sheet.getByText("5 j")).toBeTruthy()
     expect(sheet.getByText(/4.321/)).toBeTruthy()
-    expect(sheet.getByText("12 h")).toBeTruthy()
+    expect(sheet.getByText("12 h 42")).toBeTruthy()
   })
 
   it("statistiques du membre indisponibles : retombe sur la fiche d'exemple", async () => {

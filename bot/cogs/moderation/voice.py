@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from utils.embed_style import voice_time
 from utils.command_manager import command_enabled
 from utils.database import voice_manager, db_manager, streak_manager, quest_manager, notification_manager, achievement_manager
 from utils.logging import log_voice_event
@@ -224,14 +225,12 @@ class VoiceCog(commands.Cog):
             )
             return
         s = data['total_time']
-        h, r = divmod(s, 3600)
-        m, sec = divmod(r, 60)
         embed = hermes_embed(
             title=f"🎤  Temps vocal  ─  {target.display_name}",
             color=Colors.BLUE,
             thumbnail_url=target.display_avatar.url,
         )
-        embed.add_field(name="⏱️ Total", value=f"**{h}**h **{m}**m **{sec}**s", inline=True)
+        embed.add_field(name="⏱️ Total", value=f"**{voice_time(s)}**", inline=True)
         embed.add_field(name="📊 Sessions", value=str(data.get('total_voice_sessions', '—')), inline=True)
         await interaction.response.send_message(embed=embed)
 
@@ -243,10 +242,8 @@ class VoiceCog(commands.Cog):
         entries = []
         for i, row in enumerate(top):
             s = row['total_time']
-            h, r = divmod(s, 3600)
-            m, _ = divmod(r, 60)
             prefix = medals.get(i, f"`{i+1}.`")
-            entries.append(f"{prefix} **{row['username']}** — {h}h {m}m")
+            entries.append(f"{prefix} **{row['username']}** — {voice_time(s)}")
         embed = leaderboard_embed("Classement Vocal", entries, icon="🎤")
         await interaction.response.send_message(embed=embed)
 

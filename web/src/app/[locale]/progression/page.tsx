@@ -45,8 +45,9 @@ export default async function ProgressionPage() {
         avatar: myStats.user.discord_avatar,
         xp: myStats.stats.xp_total,
         streakDays: myStats.stats.current_streak,
+        messageStreakDays: myStats.stats.msg_current_streak,
         messages: myStats.stats.total_messages,
-        voiceHours: myStats.stats.voice_hours,
+        voiceSeconds: myStats.stats.voice_seconds,
       }
     : null
   const unlockedIds = mine ? new Set(mine.filter(a => a.unlocked).map(a => a.id)) : null

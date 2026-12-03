@@ -68,7 +68,9 @@ export default async function PublicProfilePage({ params }: Props) {
     { label: "Messages", value: formatNumber(stats.total_messages) },
     { label: "Temps vocal", value: stats.voice_formatted },
     { label: "Succès", value: formatNumber(stats.achievement_count) },
-    { label: "Série", value: stats.current_streak > 0 ? `${stats.current_streak} j` : "—" },
+    { label: "Série en vocal", value: `${stats.current_streak} j` },
+    { label: "Série en messages", value: `${stats.msg_current_streak} j` },
+    { label: "Bumps", value: formatNumber(stats.bump_count) },
   ]
 
   // Sans le détail des succès (route muette), on retombe sur les succès débloqués du profil.
@@ -100,7 +102,7 @@ export default async function PublicProfilePage({ params }: Props) {
 
         <section aria-labelledby="stats-title" className="mt-10">
           <SectionHeading as="h2" id="stats-title" title="Statistiques" className="[&_h2]:text-3xl" />
-          <dl className="m-0 mt-5 grid grid-cols-3 gap-4 max-[700px]:grid-cols-2">
+          <dl className="m-0 mt-5 grid grid-cols-4 gap-4 max-[900px]:grid-cols-2">
             {cards.map(c => (
               <Panel key={c.label} className="p-5">
                 <dd className="m-0 font-display text-2xl font-semibold tabular-nums">{c.value}</dd>

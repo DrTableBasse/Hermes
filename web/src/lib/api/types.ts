@@ -502,6 +502,7 @@ export interface UserStats {
   stats: {
     total_messages: number
     voice_hours: number
+    voice_seconds: number
     warn_count: number
     msg_rank: number
     voice_rank: number
@@ -533,6 +534,7 @@ export interface PublicUserStats {
     grade: PublicGrade
     achievement_count: number
     current_streak: number
+    msg_current_streak: number
     bump_count: number
   }
   achievements: Achievement[]

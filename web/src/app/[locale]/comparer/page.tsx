@@ -127,7 +127,8 @@ export default async function ComparePage({ searchParams }: Props) {
               <Row label="Messages" v1={a.stats.total_messages} v2={b.stats.total_messages} />
               <Row label="Temps vocal" v1={a.stats.voice_formatted} v2={b.stats.voice_formatted} />
               <Row label="Succès" v1={a.stats.achievement_count} v2={b.stats.achievement_count} />
-              <Row label="Série actuelle" v1={a.stats.current_streak} v2={b.stats.current_streak} />
+              <Row label="Série en vocal" v1={a.stats.current_streak} v2={b.stats.current_streak} />
+              <Row label="Série en messages" v1={a.stats.msg_current_streak} v2={b.stats.msg_current_streak} />
               <Row label="Bumps" v1={a.stats.bump_count} v2={b.stats.bump_count} />
             </tbody>
           </table>

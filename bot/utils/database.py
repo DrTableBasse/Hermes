@@ -5,6 +5,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -286,14 +287,18 @@ class XPManager:
         """, limit)
 
 
+def streak_day():
+    """Jour des séries : celui de Paris, comme les quêtes."""
+    return datetime.now(ZoneInfo("Europe/Paris")).date()
+
+
 class StreakManager:
     def __init__(self, db: DatabaseManager):
         self.db = db
 
     async def update_voice_streak(self, user_id: int) -> dict:
         """Call when user joins vocal. Returns {streak, multiplier}."""
-        from datetime import date, timedelta
-        today = date.today()
+        today = streak_day()
 
         await self.db.execute("""
             INSERT INTO user_streaks (user_id, current_streak, last_active_date)
@@ -330,8 +335,26 @@ class StreakManager:
         row = await self.db.fetchrow("SELECT * FROM user_streaks WHERE user_id = $1", user_id)
         return {'streak': row['current_streak'], 'multiplier': float(row['xp_multiplier'])}
 
+    async def expire_broken(self) -> None:
+        """Une série rompue vaut 0 partout (site, bot, classements) ; les records restent.
+        Un protège-série actif laisse sa chance à la série vocale pour un seul jour manqué."""
+        today = streak_day()
+        await self.db.execute("""
+            UPDATE user_streaks s SET current_streak = 0, xp_multiplier = 1.0
+            WHERE s.current_streak > 0 AND s.last_active_date < $1::date - 1
+              AND NOT (s.last_active_date = $1::date - 2 AND EXISTS (
+                  SELECT 1 FROM shop_purchases p WHERE p.user_id = s.user_id
+                  AND p.kind = 'streak_shield' AND p.status = 'active'))
+        """, today)
+        await self.db.execute(
+            "UPDATE user_message_streaks SET current_streak = 0 "
+            "WHERE current_streak > 0 AND last_message_date < $1::date - 1", today)
+
     async def get_streak(self, user_id: int) -> Optional[Dict]:
         return await self.db.fetchrow("SELECT * FROM user_streaks WHERE user_id = $1", user_id)
+
+    async def get_message_streak(self, user_id: int) -> Optional[Dict]:
+        return await self.db.fetchrow("SELECT * FROM user_message_streaks WHERE user_id = $1", user_id)
 
     async def _use_shield(self, user_id: int) -> bool:
         """Consomme un protège-série acheté à la boutique, s'il y en a un."""
@@ -345,8 +368,7 @@ class StreakManager:
             return False
 
     async def update_message_streak(self, user_id: int) -> dict:
-        from datetime import date, timedelta
-        today = date.today()
+        today = streak_day()
 
         await self.db.execute("""
             INSERT INTO user_message_streaks (user_id, last_message_date, current_streak)

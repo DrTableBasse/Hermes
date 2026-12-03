@@ -3,6 +3,7 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
+from utils.embed_style import voice_time
 from utils.database import voice_manager, message_stats_manager, xp_manager, db_manager, streak_manager
 from utils.command_manager import command_enabled
 from utils.embed_style import hermes_embed, leaderboard_embed, Colors
@@ -38,11 +39,8 @@ class InfoCommandsCog(commands.Cog):
         )
 
         # Voice
-        s = voice_data['total_time'] if voice_data else 0
-        h, r = divmod(s, 3600)
-        m, _ = divmod(r, 60)
 
-        embed.add_field(name="🎤 Vocal", value=f"**{h}**h **{m}**m", inline=True)
+        embed.add_field(name="🎤 Vocal", value=f"**{voice_time(voice_data['total_time'] if voice_data else 0)}**", inline=True)
         embed.add_field(name="💬 Messages", value=f"**{total_msgs:,}**", inline=True)
         embed.add_field(name="⚠️ Warns", value=f"**{warn_count}**", inline=True)
 
@@ -85,10 +83,8 @@ class InfoCommandsCog(commands.Cog):
         voice_lines = []
         for i, row in enumerate(top_voice):
             s = row['total_time']
-            h, r = divmod(s, 3600)
-            m, _ = divmod(r, 60)
             prefix = medals.get(i, f"`{i+1}.`")
-            voice_lines.append(f"{prefix} **{row['username']}** — {h}h {m}m")
+            voice_lines.append(f"{prefix} **{row['username']}** — {voice_time(s)}")
         embed.add_field(
             name="🎤 Top Vocal",
             value="\n".join(voice_lines) or "*Aucune donnée*",
@@ -121,14 +117,9 @@ class InfoCommandsCog(commands.Cog):
         vd1, m1, x1 = await get_stats(user1)
         vd2, m2, x2 = await get_stats(user2)
 
-        def fmt_time(s):
-            h, r = divmod(s or 0, 3600)
-            m, _ = divmod(r, 60)
-            return f"{h}h {m}m"
-
         def fmt_stat(vd, m, x):
             return (
-                f"🎤 **{fmt_time(vd['total_time'] if vd else 0)}**\n"
+                f"🎤 **{voice_time(vd['total_time'] if vd else 0)}**\n"
                 f"💬 **{m:,}** msgs\n"
                 f"⚡ Niv. **{x['current_level'] if x else 1}**"
             )

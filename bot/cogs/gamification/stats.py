@@ -4,6 +4,7 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
+from utils.embed_style import voice_time
 from utils.database import (
     voice_manager, message_stats_manager, xp_manager,
     db_manager, streak_manager, bump_manager, invite_manager,
@@ -24,11 +25,12 @@ class StatsCog(commands.Cog):
         await interaction.response.defer()
         target = user or interaction.user
 
-        voice_data, total_msgs, xp_data, streak_data, bumps, invites = await asyncio.gather(
+        voice_data, total_msgs, xp_data, streak_data, msg_streak, bumps, invites = await asyncio.gather(
             voice_manager.get_user(target.id),
             message_stats_manager.get_total(target.id),
             xp_manager.get_user_xp(target.id),
             streak_manager.get_streak(target.id),
+            streak_manager.get_message_streak(target.id),
             bump_manager.get_count(target.id),
             invite_manager.get_count(target.id),
         )
@@ -60,12 +62,9 @@ class StatsCog(commands.Cog):
         )
 
         # Voice
-        s = voice_data['total_time'] if voice_data else 0
-        h, rem = divmod(s, 3600)
-        m, _ = divmod(rem, 60)
         embed.add_field(
             name="🎤 Vocal",
-            value=f"**{h}h {m}m**\n*#{voice_rank} au classement*",
+            value=f"**{voice_time(voice_data['total_time'] if voice_data else 0)}**\n*#{voice_rank} au classement*",
             inline=True,
         )
 
@@ -102,8 +101,15 @@ class StatsCog(commands.Cog):
             multi = float(streak_data['xp_multiplier'] or 1.0)
             streak_icon = "🔥🔥🔥" if current >= 14 else "🔥🔥" if current >= 7 else "🔥" if current >= 1 else "❄️"
             embed.add_field(
-                name=f"{streak_icon} Streak vocal",
-                value=f"**{current}** jours · record **{record}** · ×{multi:.1f}",
+                name=f"{streak_icon} Série en vocal",
+                value=f"**{current}** j · record **{record}** j · ×{multi:.1f}",
+                inline=True,
+            )
+
+        if msg_streak:
+            embed.add_field(
+                name="💬 Série en messages",
+                value=f"**{msg_streak['current_streak']}** j · record **{msg_streak['max_streak']}** j",
                 inline=True,
             )
 

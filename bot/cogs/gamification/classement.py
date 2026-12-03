@@ -8,7 +8,7 @@ from utils.database import (
     db_manager, streak_manager, bump_manager, invite_manager,
 )
 from utils.command_manager import command_enabled
-from utils.embed_style import leaderboard_embed
+from utils.embed_style import leaderboard_embed, voice_time
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ CATEGORIES = [
     app_commands.Choice(name="Messages",     value="messages"),
     app_commands.Choice(name="Bumps",        value="bumps"),
     app_commands.Choice(name="Invitations",  value="invitations"),
-    app_commands.Choice(name="Streaks",      value="streaks"),
+    app_commands.Choice(name="Séries en vocal",      value="streaks"),
     app_commands.Choice(name="Achievements", value="achievements"),
     app_commands.Choice(name="Global",       value="global"),
 ]
@@ -31,7 +31,7 @@ META = {
     "messages":     ("💬", "Classement Messages"),
     "bumps":        ("🔔", "Classement Bumps"),
     "invitations":  ("📨", "Classement Invitations"),
-    "streaks":      ("🔥", "Classement Streaks"),
+    "streaks":      ("🔥", "Classement des séries en vocal"),
     "achievements": ("🏆", "Classement Achievements"),
     "global":       ("🌟", "Classement Global"),
 }
@@ -39,12 +39,6 @@ META = {
 
 def _prefix(i: int) -> str:
     return MEDALS.get(i, f"`{i + 1}.`")
-
-
-def _fmt_time(seconds: int) -> str:
-    h, r = divmod(seconds or 0, 3600)
-    m, _ = divmod(r, 60)
-    return f"{h}h {m}m"
 
 
 class ClassementCog(commands.Cog):
@@ -76,7 +70,7 @@ class ClassementCog(commands.Cog):
         if cat == "vocal":
             rows = await voice_manager.get_leaderboard(10)
             return [
-                f"{_prefix(i)} **{r['username']}** — {_fmt_time(r['total_time'])}"
+                f"{_prefix(i)} **{r['username']}** — {voice_time(r['total_time'])}"
                 for i, r in enumerate(rows)
             ]
 
@@ -110,7 +104,7 @@ class ClassementCog(commands.Cog):
                 LIMIT 10
             """)
             return [
-                f"{_prefix(i)} **{r['username']}** — 🔥 {r['current_streak']} jours · record {r['max_streak']}"
+                f"{_prefix(i)} **{r['username']}** — 🔥 {r['current_streak']} j · record {r['max_streak']} j"
                 for i, r in enumerate(rows)
             ]
 

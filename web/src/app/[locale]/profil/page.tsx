@@ -18,7 +18,7 @@ import {
   getXp,
 } from "@/lib/api/server"
 import type { UserStats, XpData } from "@/lib/api/types"
-import { formatDate, formatNumber, xpProgress } from "@/lib/format"
+import { formatDate, formatNumber, xpProgress, formatVoice } from "@/lib/format"
 import { raritiesById } from "@/lib/rarity"
 import { sessionToken } from "@/lib/session"
 
@@ -34,18 +34,12 @@ function Note({ children }: { children: React.ReactNode }) {
   )
 }
 
-function voiceTime(hours: number): string {
-  const h = Math.floor(hours)
-  const m = Math.round((hours - h) * 60)
-  return m === 60 ? `${h + 1} h 00` : `${h} h ${String(m).padStart(2, "0")}`
-}
-
 function statCards(stats: UserStats["stats"]): Array<{ label: string; value: string; sub: string }> {
   const voice = stats.current_streak
   const msgs = stats.msg_current_streak ?? 0
   return [
     { label: "Messages", value: formatNumber(stats.total_messages), sub: `n° ${formatNumber(stats.msg_rank)}` },
-    { label: "Temps vocal", value: voiceTime(stats.voice_hours), sub: `n° ${formatNumber(stats.voice_rank)}` },
+    { label: "Temps vocal", value: formatVoice(stats.voice_seconds), sub: `n° ${formatNumber(stats.voice_rank)}` },
     {
       label: "Avertissements",
       value: formatNumber(stats.warn_count),
@@ -58,13 +52,13 @@ function statCards(stats: UserStats["stats"]): Array<{ label: string; value: str
     },
     {
       label: "Série en vocal",
-      value: voice > 0 ? `${voice} j` : "—",
-      sub: voice > 0 ? `×${(stats.xp_multiplier ?? 1).toFixed(1)} XP · record ${stats.max_streak ?? 0} j` : "Rejoins un vocal",
+      value: `${voice} j`,
+      sub: voice > 0 ? `×${(stats.xp_multiplier ?? 1).toFixed(1)} XP · record ${stats.max_streak ?? 0} j` : `Rejoins un vocal · record ${stats.max_streak ?? 0} j`,
     },
     {
       label: "Série en messages",
-      value: msgs > 0 ? `${msgs} j` : "—",
-      sub: msgs > 0 ? `record ${stats.msg_max_streak ?? 0} j` : "Envoie un message",
+      value: `${msgs} j`,
+      sub: msgs > 0 ? `record ${stats.msg_max_streak ?? 0} j` : `Envoie un message · record ${stats.msg_max_streak ?? 0} j`,
     },
   ]
 }

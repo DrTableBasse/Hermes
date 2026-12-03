@@ -129,3 +129,9 @@ export function formatEventDay(iso: string): { weekday: string; day: string } {
   const p = parisParts(iso)
   return { weekday: p.weekday.slice(0, 3).toUpperCase(), day: p.day }
 }
+
+/** Temps vocal, partout sous la même forme : « 3 h 05 » (minutes entamées non comptées). */
+export function formatVoice(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  return `${formatNumber(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, "0")}`
+}
