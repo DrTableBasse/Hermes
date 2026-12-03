@@ -62,6 +62,7 @@ describe("page /tickets", () => {
     const rows = within(screen.getByRole("table")).getAllByRole("row")
     expect(rows).toHaveLength(3)
     expect(within(rows[1]).getByText("#0007")).toBeTruthy()
+    expect(within(rows[1]).getByRole("link", { name: "#0007" }).getAttribute("href")).toBe("/tickets/7")
     expect(within(rows[1]).getByText("Fermé")).toBeTruthy()
     expect(within(rows[2]).getByText("Ouvert")).toBeTruthy()
     expect(screen.queryByRole("columnheader", { name: "Membre" })).toBeNull()

@@ -3,6 +3,7 @@
  * vers web-api (réseau Docker interne) en transmettant le cookie de session.
  */
 import type {
+  TicketConversation,
   AdminTicketType,
   OpenedTicket,
   TicketTypeInput,
@@ -314,6 +315,10 @@ export const api = {
       request<OpenedTicket>("/tickets/open", send("POST", { type_id: typeId, answers })),
     list: (status: "all" | "open" | "closed" = "all", page = 1, limit = 20) =>
       request<TicketList>(`/tickets${query({ status, page, limit })}`),
+    messages: (id: number, after?: string) =>
+      request<TicketConversation>(`/tickets/${seg(id)}/messages${query({ after })}`),
+    send: (id: number, content: string) =>
+      request<{ id: string }>(`/tickets/${seg(id)}/messages`, send("POST", { content })),
   },
   xp: {
     leaderboard: (period: XpPeriod = "all", limit?: number) =>

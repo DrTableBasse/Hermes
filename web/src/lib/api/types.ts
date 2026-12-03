@@ -664,6 +664,30 @@ export interface TicketTypeInput {
   fields: TicketTypeField[]
 }
 
+export interface TicketAttachment {
+  url: string
+  filename: string
+  image: boolean
+}
+
+export interface TicketMessage {
+  id: string
+  author_id: string
+  author_name: string
+  avatar_url: string | null
+  content: string
+  from_site: boolean
+  created_at: string
+  attachments: TicketAttachment[]
+  /** Écrit par le visiteur lui-même. */
+  mine: boolean
+}
+
+export interface TicketConversation {
+  ticket: { id: number; ticket_number: number; subject: string | null; status: TicketStatus }
+  messages: TicketMessage[]
+}
+
 export interface OpenedTicket {
   channel_id: string
   guild_id: string

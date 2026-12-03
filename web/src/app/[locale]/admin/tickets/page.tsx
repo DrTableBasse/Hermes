@@ -89,7 +89,11 @@ export default async function AdminTicketsPage({
             <tbody>
               {data.tickets.map(t => (
                 <tr key={t.id} className="border-b border-line/60 last:border-b-0">
-                  <td className="px-4 py-3 font-mono text-muted">#{String(t.ticket_number).padStart(4, "0")}</td>
+                  <td className="px-4 py-3 font-mono">
+                    <Link href={`/tickets/${t.id}`} prefetch={false} className="text-cyan hover:underline">
+                      #{String(t.ticket_number).padStart(4, "0")}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3 font-medium">{t.username}</td>
                   <td className="max-w-[260px] truncate px-4 py-3 text-muted">{t.subject || "—"}</td>
                   <td className="px-4 py-3">

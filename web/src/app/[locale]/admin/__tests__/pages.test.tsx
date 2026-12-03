@@ -191,6 +191,7 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     render(await TicketsPage({ searchParams: Promise.resolve({ status: "open", page: "2" }) }))
     expect(api.getTickets).toHaveBeenCalledWith("tok", "open", 2, 20)
     expect(screen.getByText("Zoé")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "#0009" }).getAttribute("href")).toBe("/tickets/9")
     expect(screen.getByRole("link", { name: /Transcription du ticket 9/ }).getAttribute("href")).toBe("/api/proxy/tickets/9/transcript")
     cleanup()
     api.getTickets.mockResolvedValue(null)
