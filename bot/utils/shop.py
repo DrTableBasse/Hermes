@@ -1,4 +1,4 @@
-"""WafiPiece et boutique. Seul module qui débite ou crédite : tout passe par `wafi_move` et `wafi_buy`.
+"""WafiPiece et boutique. Seul module qui débite ou crédite : tout passe par `wafi_move`, `wafi_buy` et `wafi_give`.
 
 La WafiPiece ne s'achète jamais avec de l'argent réel et ne se convertit en rien de réel."""
 import logging

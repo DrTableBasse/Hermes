@@ -362,3 +362,25 @@ def test_a_boost_multiplies_xp_and_never_coins(monkeypatch):
     monkeypatch.setattr(xp.shop, "earn", earn)
     run(xp.XPCog.award_xp(NS(), 1, 10, "message"))
     assert got == {"xp": 30, "coins_base": 10}
+
+
+@pytest.mark.parametrize("outcome,expected", [
+    (RuntimeError("base"), "Don impossible"),
+    ({"status": "funds", "balance": 0}, "infini"),
+])
+def test_donner_always_answers_and_explains_the_infinite_wallet(monkeypatch, db, outcome, expected):
+    from cogs.system import shop as cog
+    sent = []
+
+    async def give(*a):
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    async def send(message, **kw):
+        sent.append(message)
+    monkeypatch.setattr(cog.shop, "give", give)
+    user = NS(id=1, mention="@a", roles=[Role(shop.INFINITE_ROLE_ID)])
+    interaction = NS(user=user, response=NS(send_message=send))
+    run(cog.ShopCog.donner.callback.__wrapped__(NS(), interaction, NS(id=2, mention="@b"), 10))
+    assert expected in sent[0]

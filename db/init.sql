@@ -1132,6 +1132,6 @@ BEGIN
     UPDATE wallets w SET balance = w.balance - p_amount WHERE w.user_id = p_from;
     UPDATE wallets w SET balance = w.balance + p_amount WHERE w.user_id = p_to;
     INSERT INTO wafi_ledger (user_id, delta, kind, reason) VALUES
-        (p_from, -p_amount, 'gift', 'Don à ' || p_to), (p_to, p_amount, 'gift', 'Don de ' || p_from);
+        (p_from, -p_amount, 'gift', 'Don envoyé'), (p_to, p_amount, 'gift', 'Don reçu');
     RETURN QUERY SELECT 'sent'::TEXT, v_balance - p_amount;
 END $$;

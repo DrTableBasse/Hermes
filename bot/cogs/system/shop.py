@@ -109,14 +109,23 @@ class ShopCog(commands.Cog):
     @command_enabled()
     async def donner(self, interaction: discord.Interaction, membre: discord.Member,
                      montant: app_commands.Range[int, 1, shop.GIFT_CAP]):
-        result = await shop.give(interaction.user, membre, montant)
+        try:
+            result = await shop.give(interaction.user, membre, montant)
+        except Exception as e:
+            logger.error("Don de %s à %s : %s", interaction.user.id, membre.id, e)
+            await interaction.response.send_message(
+                "Don impossible pour le moment. Vérifie ton /portefeuille avant de réessayer.", ephemeral=True)
+            return
         if result["status"] == "sent":
             await interaction.response.send_message(
                 f"🎁 {interaction.user.mention} donne **{montant}** WafiPièces à {membre.mention}.",
                 allowed_mentions=discord.AllowedMentions(users=[membre]))
             return
-        await interaction.response.send_message(
-            GIFT_REFUSALS.get(result["status"], "Don impossible."), ephemeral=True)
+        message = GIFT_REFUSALS.get(result["status"], "Don impossible.")
+        if result["status"] == "funds" and any(r.id == shop.INFINITE_ROLE_ID for r in interaction.user.roles):
+            message = (f"Ton solde infini ne vaut que pour la boutique. Pièces réellement possédées : "
+                       f"{result['balance']}.")
+        await interaction.response.send_message(message, ephemeral=True)
 
     @app_commands.command(name="pieces", description="Staff : ajouter ou retirer des WafiPièces")
     @app_commands.describe(montant="Négatif pour retirer", motif="Obligatoire, conservé au registre")
