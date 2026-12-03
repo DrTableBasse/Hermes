@@ -56,7 +56,7 @@ function Horizon() {
   const rows = Array.from({ length: 8 }, (_, j) => j)
   return (
     <svg
-      className="absolute inset-x-0 bottom-0 h-[340px] w-full [mask-image:linear-gradient(transparent,#000_30%,#000_60%,transparent)] max-[1099px]:h-[200px]"
+      className="absolute inset-x-0 bottom-0 h-[340px] w-full [mask-image:linear-gradient(transparent,#000_30%,#000_60%,transparent)] max-[1359px]:h-[200px]"
       viewBox="0 0 1440 340"
       preserveAspectRatio="none"
       data-testid="hero-horizon"
@@ -85,7 +85,7 @@ const LINK_POINTS = [
 function ConstellationLinks() {
   return (
     <svg
-      className="pointer-events-none absolute inset-0 z-1 size-full max-[1099px]:hidden"
+      className="pointer-events-none absolute inset-0 z-1 size-full max-[1359px]:hidden"
       viewBox="0 0 1440 900"
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -109,7 +109,7 @@ function ConstellationLinks() {
   )
 }
 
-// ── Scène : éléments posés en absolu sur grand écran, empilés en dessous de 1100 px ──
+// ── Scène : éléments posés en absolu sur grand écran, empilés en dessous de 1360 px ──
 
 type Placed = { x: number; y: number; rotate?: number; duration?: number; delay?: number }
 
@@ -123,9 +123,9 @@ function placed({ x, y, rotate, duration, delay }: Placed): CSSProperties {
   }
 }
 
-const onStage = "min-[1100px]:absolute max-[1099px]:relative max-[1099px]:left-auto! max-[1099px]:top-auto! max-[1099px]:rotate-0!"
+const onStage = "min-[1360px]:absolute max-[1359px]:relative max-[1359px]:left-auto! max-[1359px]:top-auto! max-[1359px]:rotate-0!"
 /** Éléments réservés au grand écran (satellites, fenêtre vocale). */
-const desktopOnly = "max-[1099px]:hidden"
+const desktopOnly = "max-[1359px]:hidden"
 
 function Satellite({ at, className, style, children }: { at: Placed; className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
@@ -166,7 +166,7 @@ function Scene({ grades }: { grades: Grade[] | null }) {
 
   return (
     <div
-      className="pointer-events-auto relative z-2 min-[1100px]:absolute min-[1100px]:inset-0 max-[1099px]:mt-12 max-[1099px]:grid max-[1099px]:grid-cols-[minmax(0,1fr)] max-[1099px]:max-w-[520px] max-[1099px]:gap-4"
+      className="pointer-events-auto relative z-2 min-[1360px]:absolute min-[1360px]:inset-0 max-[1359px]:mt-12 max-[1359px]:grid max-[1359px]:grid-cols-[minmax(0,1fr)] max-[1359px]:max-w-[520px] max-[1359px]:gap-4"
       data-testid="hero-scene"
     >
       <span className={cn(onStage, "z-3 justify-self-start")} style={placed({ x: 1180, y: 96 })}>
@@ -295,7 +295,7 @@ function StatusPill({ live }: { live: LiveState | null }) {
 
 export function Hero({ live, grades, gamesCount, inviteUrl }: HeroProps) {
   return (
-    <section className="relative -mt-[92px] pt-[92px] min-[1100px]:min-h-[900px] max-[1099px]:pb-10" aria-labelledby="hero-title">
+    <section className="relative -mt-[92px] pt-[92px] min-[1360px]:min-h-[900px] max-[1359px]:pb-10" aria-labelledby="hero-title">
 
       {/* Le décor s'efface vers le bas : pas de coupure nette avec la section suivante. */}
       <div
@@ -375,7 +375,7 @@ export function Hero({ live, grades, gamesCount, inviteUrl }: HeroProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none relative z-2 mx-auto max-w-[1440px] min-[1100px]:absolute min-[1100px]:inset-0 max-[1099px]:px-6">
+      <div className="pointer-events-none relative z-2 mx-auto max-w-[1440px] min-[1360px]:absolute min-[1360px]:inset-0 max-[1359px]:px-6 min-[1100px]:max-[1359px]:px-20">
         <ConstellationLinks />
         <Scene grades={grades} />
       </div>
