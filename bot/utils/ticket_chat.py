@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Optional
 
 import discord
 
-from utils.database import db_manager
+from utils.database import db_manager, notification_manager
 
 logger = logging.getLogger(__name__)
 
@@ -88,3 +89,62 @@ async def post_site_message(guild: discord.Guild, channel_id: int, author_id: in
         allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=False),
     )
     return {"status": "sent", "id": str(sent.id)}
+
+
+# ── Activité : qui a parlé en dernier, notification du membre ─────────────────
+
+CACHE_TTL = 30.0
+PREVIEW_MAX = 100
+_open_cache: tuple[float, dict[int, dict]] = (0.0, {})
+
+
+def invalidate_cache() -> None:
+    """À appeler à l'ouverture et à la fermeture d'un ticket."""
+    global _open_cache
+    _open_cache = (0.0, {})
+
+
+async def _open_tickets() -> dict[int, dict]:
+    global _open_cache
+    at, cached = _open_cache
+    if time.monotonic() - at < CACHE_TTL:
+        return cached
+    rows = await db_manager.fetch(
+        "SELECT id, channel_id, user_id, ticket_number FROM tickets WHERE status = 'open'")
+    fresh = {r["channel_id"]: dict(r) for r in rows}
+    _open_cache = (time.monotonic(), fresh)
+    return fresh
+
+
+async def on_ticket_message(message) -> None:
+    """Enregistre l'auteur du dernier message d'un ticket ouvert ; prévient le membre si c'est le staff.
+
+    N'élève jamais d'exception : un incident de base ne doit pas gêner l'écoute des messages.
+    """
+    try:
+        if getattr(message, "guild", None) is None:
+            return
+        ticket = (await _open_tickets()).get(message.channel.id)
+        if ticket is None:
+            return
+        item = serialize_message(message)
+        if item is None:
+            return
+        is_owner = item["author_id"] == str(ticket["user_id"])
+        await db_manager.execute(
+            "UPDATE tickets SET last_activity_at = NOW(), last_author_is_owner = $2, "
+            "last_staff_message_id = CASE WHEN $2 THEN last_staff_message_id ELSE $3 END WHERE id = $1",
+            ticket["id"], is_owner, message.id)
+        if is_owner:
+            return
+        # Une seule notification en attente par ticket : pas de rafale quand le staff écrit plusieurs lignes.
+        if await db_manager.fetchval(
+                "SELECT 1 FROM user_notifications WHERE user_id = $1 AND type = 'ticket_reply' "
+                "AND related_id = $2 AND read = FALSE LIMIT 1", ticket["user_id"], ticket["id"]):
+            return
+        preview = (item["content"] or "Pièce jointe")[:PREVIEW_MAX]
+        await notification_manager.create(
+            ticket["user_id"], "ticket_reply", f"Réponse sur ton ticket #{ticket['ticket_number']:04d}",
+            preview, ticket["id"])
+    except Exception:
+        logger.warning("Activité du ticket non enregistrée", exc_info=True)

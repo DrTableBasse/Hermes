@@ -16,6 +16,7 @@ from discord.ext import commands, tasks
 from datetime import datetime
 from typing import Optional, Sequence
 
+from utils import ticket_chat
 from utils import settings
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
@@ -176,6 +177,7 @@ class Tickets(commands.Cog):
             guild.id, channel.id, member.id, ticket_num, subject[:200], type_id,
             json.dumps([list(a) for a in answers], ensure_ascii=False) if answers is not None else None,
         )
+        ticket_chat.invalidate_cache()
 
         welcome = discord.Embed(
             title=f"🎫 Ticket #{ticket_num:04d} — {subject}",
@@ -211,6 +213,10 @@ class Tickets(commands.Cog):
             await trans_ch.send(embed=log_e)
 
         return channel, ticket_num
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        await ticket_chat.on_ticket_message(message)
 
     # ── Fermeture ─────────────────────────────────────────────────────────────
 
@@ -267,6 +273,7 @@ class Tickets(commands.Cog):
             "UPDATE tickets SET status = 'closed', closed_at = NOW(), transcript_html = $2 WHERE id = $1",
             ticket["id"], transcript_bytes.decode("utf-8"),
         )
+        ticket_chat.invalidate_cache()
 
         # Renommer le salon : ticket-pseudo✅
         try:
