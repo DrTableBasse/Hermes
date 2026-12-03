@@ -138,3 +138,44 @@ def test_post_cleans_control_characters_and_rejects_empty_or_too_long(monkeypatc
     assert run(tc.post_site_message(guild_with(chan), 55, 42, "R", None, " \x00 "))["status"] == "invalid"
     assert run(tc.post_site_message(guild_with(chan), 55, 42, "R", None, "a" * 1001))["status"] == "invalid"
     assert chan.sent == []
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+JPG = b"\xff\xd8\xff\xe0" + b"0" * 20
+GIF = b"GIF89a" + b"0" * 20
+WEBP = b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 20
+
+
+def test_images_are_recognized_by_their_bytes_not_their_name():
+    assert tc.sniff_image(PNG) == "png" and tc.sniff_image(JPG) == "jpg"
+    assert tc.sniff_image(GIF) == "gif" and tc.sniff_image(WEBP) == "webp"
+    assert tc.sniff_image(b"<svg onload=alert(1)>") is None
+    assert tc.sniff_image(b"%PDF-1.4") is None
+    assert tc.sniff_image(b"") is None
+
+
+def test_post_with_an_image_attaches_it_and_allows_an_empty_text(monkeypatch):
+    monkeypatch.setattr(tc, "db_manager", Db({"status": "open"}))
+    chan = Chan([])
+    res = run(tc.post_site_message(guild_with(chan), 55, 42, "Ricardo", None, "", image=PNG))
+    assert res["status"] == "sent"
+    sent = chan.sent[0]
+    assert sent["file"].filename == "image.png"
+    assert sent["embed"].image.url == "attachment://image.png"
+
+
+def test_post_refuses_a_fake_or_oversized_image(monkeypatch):
+    monkeypatch.setattr(tc, "db_manager", Db({"status": "open"}))
+    chan = Chan([])
+    assert run(tc.post_site_message(guild_with(chan), 55, 42, "R", None, "x", image=b"not an image"))["status"] == "invalid"
+    big = PNG + b"0" * tc.IMAGE_MAX
+    assert run(tc.post_site_message(guild_with(chan), 55, 42, "R", None, "x", image=big))["status"] == "invalid"
+    assert chan.sent == []
+
+
+def test_a_site_message_keeps_the_attachment_of_the_bot_message():
+    att = NS(url="https://cdn/image.png", filename="image.png", content_type="image/png")
+    msg = person(mid=6, name="Hermes", bot=True, embeds=[site_embed("Ricardo", "", "42")], attachments=[att], uid=99)
+    out = tc.serialize_message(msg)
+    assert out["from_site"] is True
+    assert out["attachments"] == [{"url": "https://cdn/image.png", "filename": "image.png", "image": True}]

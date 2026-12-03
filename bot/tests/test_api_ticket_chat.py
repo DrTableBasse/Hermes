@@ -42,8 +42,9 @@ def env(monkeypatch):
         st.fetch_args = (cid, after)
         return st.fetched
 
-    async def post(g, cid, author_id, name, avatar_url, content):
+    async def post(g, cid, author_id, name, avatar_url, content, image=None):
         st.post_args = (cid, author_id, name, avatar_url, content)
+        st.image = image
         return st.posted
 
     monkeypatch.setattr(api, "BOT_API_TOKEN", TOKEN)
@@ -105,3 +106,24 @@ def test_a_discord_error_is_a_502_not_a_crash(env, monkeypatch):
     monkeypatch.setattr(ticket_chat, "post_site_message", boom)
     assert client.get("/tickets/channel/55/messages", headers=H).status_code == 502
     assert client.post("/tickets/channel/55/messages", json=POST, headers=H).status_code == 502
+
+
+def test_an_image_is_decoded_and_relayed(env):
+    import base64
+    st, client = env
+    raw = bytes([0x89]) + b"PNG" + b"0" * 10
+    r = client.post("/tickets/channel/55/messages", json={**POST, "content": "", "image_b64": base64.b64encode(raw).decode()}, headers=H)
+    assert r.status_code == 200 and st.image == raw
+
+
+def test_a_broken_or_oversized_image_payload_is_a_422(env):
+    _, client = env
+    assert client.post("/tickets/channel/55/messages", json={**POST, "image_b64": "!!pas du base64!!"}, headers=H).status_code == 422
+    huge = "A" * (7 * 1024 * 1024 + 10)
+    assert client.post("/tickets/channel/55/messages", json={**POST, "image_b64": huge}, headers=H).status_code == 422
+
+
+def test_without_text_nor_image_the_body_is_refused(env):
+    st, client = env
+    st.posted = {"status": "invalid", "id": None}
+    assert client.post("/tickets/channel/55/messages", json={**POST, "content": ""}, headers=H).status_code == 422

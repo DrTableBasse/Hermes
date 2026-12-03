@@ -1345,7 +1345,20 @@ class TicketMessageIn(BaseModel):
     author_id: int
     author_name: str = Field(min_length=1, max_length=80)
     avatar_url: str | None = Field(default=None, max_length=300)
-    content: str = Field(max_length=1000)
+    content: str = Field(default="", max_length=1000)
+    image_b64: str | None = Field(default=None, max_length=7 * 1024 * 1024)
+
+    @field_validator("image_b64")
+    @classmethod
+    def _valid_base64(cls, value: str | None) -> str | None:
+        if value is not None:
+            import base64
+            import binascii
+            try:
+                base64.b64decode(value, validate=True)
+            except (binascii.Error, ValueError):
+                raise ValueError("Image illisible")
+        return value
 
 
 @app.get("/tickets/channel/{channel_id}/messages", dependencies=[Depends(_require_token)])
@@ -1367,8 +1380,10 @@ async def ticket_post_message(channel_id: int, req: TicketMessageIn):
     """Poste le message d'un membre du site dans le salon de son ticket."""
     from utils import ticket_chat
     try:
+        import base64
+        image = base64.b64decode(req.image_b64) if req.image_b64 else None
         result = await ticket_chat.post_site_message(
-            _get_guild(), channel_id, req.author_id, req.author_name, req.avatar_url, req.content)
+            _get_guild(), channel_id, req.author_id, req.author_name, req.avatar_url, req.content, image=image)
     except discord.HTTPException:
         logging.getLogger(__name__).exception("Envoi dans le ticket %s impossible", channel_id)
         raise HTTPException(status_code=502, detail="Discord injoignable")

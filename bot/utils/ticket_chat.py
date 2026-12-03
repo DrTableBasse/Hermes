@@ -5,6 +5,7 @@ Le salon Discord reste la source de vérité : le bot relit son historique et y 
 """
 from __future__ import annotations
 
+import io
 import logging
 import re
 import time
@@ -19,6 +20,8 @@ logger = logging.getLogger(__name__)
 SITE_FOOTER = "via le site"
 CONTENT_MAX = 1000
 PAGE_SIZE = 50
+IMAGE_MAX = 5 * 1024 * 1024
+PNG_MAGIC = bytes([0x89]) + b"PNG" + bytes([0x0D, 0x0A, 0x1A, 0x0A])
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -39,7 +42,7 @@ def serialize_message(msg) -> Optional[dict]:
                 uid = footer.split("·")[-1].strip() if "·" in footer else ""
                 return {**base, "author_id": uid, "author_name": emb.author.name or "Membre",
                         "avatar_url": emb.author.icon_url or None, "content": emb.description or "",
-                        "from_site": True, "attachments": []}
+                        "from_site": True, "attachments": _attachments(msg)}
         return None
     content = (msg.clean_content or "").strip()
     attachments = _attachments(msg)
@@ -48,6 +51,19 @@ def serialize_message(msg) -> Optional[dict]:
     return {**base, "author_id": str(msg.author.id), "author_name": msg.author.display_name,
             "avatar_url": msg.author.display_avatar.url, "content": content,
             "from_site": False, "attachments": attachments}
+
+
+def sniff_image(data: bytes) -> Optional[str]:
+    """Extension d'une image PNG, JPEG, GIF ou WebP reconnue à ses premiers octets, sinon ``None``."""
+    if data.startswith(PNG_MAGIC):
+        return "png"
+    if data.startswith(bytes([0xFF, 0xD8, 0xFF])):
+        return "jpg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
 
 
 async def _ticket(channel_id: int):
@@ -70,10 +86,11 @@ async def fetch_messages(guild: discord.Guild, channel_id: int, after: Optional[
 
 
 async def post_site_message(guild: discord.Guild, channel_id: int, author_id: int, name: str,
-                            avatar_url: Optional[str], content: str) -> dict:
-    """Poste le message d'un membre du site dans le salon de son ticket."""
+                            avatar_url: Optional[str], content: str, image: Optional[bytes] = None) -> dict:
+    """Poste le message (texte et/ou image) d'un membre du site dans le salon de son ticket."""
     text = _CONTROL.sub("", content or "").strip()
-    if not text or len(text) > CONTENT_MAX:
+    ext = sniff_image(image) if image else None
+    if len(text) > CONTENT_MAX or (not text and image is None) or (image is not None and (ext is None or len(image) > IMAGE_MAX)):
         return {"status": "invalid", "id": None}
     ticket = await _ticket(channel_id)
     channel = guild.get_channel(channel_id)
@@ -81,12 +98,17 @@ async def post_site_message(guild: discord.Guild, channel_id: int, author_id: in
         return {"status": "unknown", "id": None}
     if ticket["status"] != "open":
         return {"status": "closed", "id": None}
-    embed = discord.Embed(description=text, color=discord.Color.blurple())
+    embed = discord.Embed(description=text or None, color=discord.Color.blurple())
     embed.set_author(name=name[:80] or "Membre", icon_url=avatar_url or None)
     embed.set_footer(text=f"{SITE_FOOTER} · {author_id}")
+    kwargs = {}
+    if image is not None:
+        embed.set_image(url=f"attachment://image.{ext}")
+        kwargs["file"] = discord.File(io.BytesIO(image), filename=f"image.{ext}")
     sent = await channel.send(
         embed=embed,
         allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=False),
+        **kwargs,
     )
     return {"status": "sent", "id": str(sent.id)}
 
