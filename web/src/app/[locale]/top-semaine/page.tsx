@@ -39,7 +39,7 @@ export default async function TopWeeklyPage() {
               const grade = gradeForLevel(e.current_level, grades)
               return (
                 <li key={e.user_id}>
-                  <Panel highlight={i === 0} className={cn("flex items-center gap-4 px-5 py-4", i > 0 && i < 3 && "border-violet/25")}>
+                  <Panel highlight={i === 0} className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 max-[480px]:gap-x-3 max-[480px]:px-3", i > 0 && i < 3 && "border-violet/25")}>
                     <span className="w-9 shrink-0 text-center font-display text-lg font-bold tabular-nums">
                       {i < 3 ? (
                         <>
@@ -60,7 +60,7 @@ export default async function TopWeeklyPage() {
                         <span>Niveau {formatNumber(e.current_level)}</span>
                       </p>
                     </div>
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0 text-right max-[480px]:flex max-[480px]:w-full max-[480px]:items-baseline max-[480px]:justify-end max-[480px]:gap-2">
                       <p className="m-0 font-bold text-cyan tabular-nums">+{formatNumber(e.weekly_xp)} XP</p>
                       <p className="m-0 text-xs text-muted tabular-nums">{formatNumber(e.total_xp)} au total</p>
                     </div>

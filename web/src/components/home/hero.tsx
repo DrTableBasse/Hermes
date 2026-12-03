@@ -166,7 +166,7 @@ function Scene({ grades }: { grades: Grade[] | null }) {
 
   return (
     <div
-      className="pointer-events-auto relative z-2 min-[1100px]:absolute min-[1100px]:inset-0 max-[1099px]:mt-12 max-[1099px]:grid max-[1099px]:max-w-[520px] max-[1099px]:gap-4"
+      className="pointer-events-auto relative z-2 min-[1100px]:absolute min-[1100px]:inset-0 max-[1099px]:mt-12 max-[1099px]:grid max-[1099px]:grid-cols-[minmax(0,1fr)] max-[1099px]:max-w-[520px] max-[1099px]:gap-4"
       data-testid="hero-scene"
     >
       <span className={cn(onStage, "z-3 justify-self-start")} style={placed({ x: 1180, y: 96 })}>

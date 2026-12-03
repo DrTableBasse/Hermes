@@ -49,7 +49,7 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
     : DEMO_STATS
 
   return (
-    <div className="grid content-start gap-4" data-testid="character-sheet">
+    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4" data-testid="character-sheet">
       <div className="flex flex-wrap items-center gap-2">
         {member ? (
           <span className="text-xs font-semibold text-cyan">Ta fiche, en direct</span>
@@ -68,8 +68,8 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
           size={76}
           ring={grade?.color ?? "var(--color-violet)"}
         />
-        <div className="grid gap-1.5">
-          <b className="font-display text-2xl">{name}</b>
+        <div className="grid min-w-0 gap-1.5">
+          <b className="font-display text-2xl break-words">{name}</b>
           {grade && <GradeBadge grade={grade} />}
         </div>
       </div>
@@ -89,7 +89,7 @@ export function CharacterSheet({ grades, member = null }: { grades: Grade[] | nu
       </small>
       <dl className="m-0 grid grid-cols-3 gap-2.5">
         {stats.map(([value, label]) => (
-          <div key={label} className="flex flex-col-reverse rounded-xl border border-line bg-[rgb(12_14_26/0.55)] px-3 py-2.5">
+          <div key={label} className="flex flex-col-reverse rounded-xl border border-line bg-[rgb(12_14_26/0.55)] px-3 py-2.5 max-[400px]:px-2">
             <dt className="text-xs text-muted">{label}</dt>
             <dd className="m-0 font-display text-xl font-bold tabular-nums">{value}</dd>
           </div>

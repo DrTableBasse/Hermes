@@ -63,6 +63,14 @@
   color-scheme: dark;
 }
 
+/* Une cellule de grille peut rétrécir sous la largeur de son contenu : sans cela, une ligne
+   insécable ou un tableau élargit toute la colonne et la page est coupée sur mobile. */
+@layer base {
+  :where(.grid) > * {
+    min-width: 0;
+  }
+}
+
 html {
   background: var(--color-bg);
   color: var(--color-fg);

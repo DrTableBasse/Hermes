@@ -44,9 +44,9 @@ function Message({ children }: { children: React.ReactNode }) {
 function Head({ user }: { user: PublicUserStats }) {
   const name = user.nickname ?? user.username
   return (
-    <div className="flex flex-col items-center gap-2 p-4 text-center">
+    <div className="flex min-w-0 flex-col items-center gap-2 p-4 text-center max-[480px]:px-1">
       <Avatar name={name} src={user.discord_avatar} size={64} ring={user.stats.grade.color} labelled />
-      <p className="m-0 font-display font-bold break-words">{name}</p>
+      <p className="m-0 font-display font-bold [overflow-wrap:anywhere]">{name}</p>
       {user.nickname && <p className="m-0 text-xs text-muted">@{user.username}</p>}
       <GradeBadge grade={user.stats.grade} />
     </div>
@@ -64,7 +64,7 @@ function Row({ label, v1, v2 }: { label: string; v1: number | string; v2: number
       <td data-win={win1 ? "true" : undefined} className={cn("px-3 py-3 text-right font-semibold tabular-nums", win1 && "text-green")}>
         {show(v1)}
       </td>
-      <th scope="row" className="px-3 py-3 text-center text-xs font-normal whitespace-nowrap text-muted">
+      <th scope="row" className="px-1 py-3 text-center text-xs font-normal text-muted">
         {label}
       </th>
       <td data-win={win2 ? "true" : undefined} className={cn("px-3 py-3 text-left font-semibold tabular-nums", win2 && "text-green")}>
@@ -110,14 +110,14 @@ export default async function ComparePage({ searchParams }: Props) {
       <div className="relative mx-auto max-w-[900px] px-6">
         <SectionHeading as="h1" title="Comparaison" />
         <Panel className="mt-8 overflow-hidden p-0">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-line">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center border-b border-line">
             <Head user={a} />
             <span className="px-2 font-display text-2xl font-semibold text-muted" aria-hidden="true">
               VS
             </span>
             <Head user={b} />
           </div>
-          <table className="w-full border-collapse">
+          <table className="w-full table-fixed border-collapse">
             <caption className="sr-only">
               {a.nickname ?? a.username} contre {b.nickname ?? b.username}
             </caption>

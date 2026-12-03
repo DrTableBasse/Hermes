@@ -13,7 +13,7 @@ export default async function NotificationsPage() {
   const games = await getGames()
   return (
     <main className="relative pt-10 pb-24">
-      <div className="relative mx-auto grid max-w-[880px] gap-8 px-6">
+      <div className="relative mx-auto grid max-w-[880px] grid-cols-[minmax(0,1fr)] gap-8 px-6">
         <SectionHeading
           as="h1"
           title="Notifications"

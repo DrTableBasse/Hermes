@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }))
 vi.mock("@/lib/auth-client", () => ({
@@ -11,6 +11,8 @@ vi.mock("@/lib/auth-client", () => ({
 }))
 
 import { Navbar } from "@/components/layout/navbar"
+
+afterEach(cleanup)
 
 describe("Navbar, menu mobile", () => {
   it("rend le focus au bouton du menu quand Échap ferme le panneau", () => {
@@ -26,5 +28,15 @@ describe("Navbar, menu mobile", () => {
 
     expect(trigger.getAttribute("aria-expanded")).toBe("false")
     expect(document.activeElement).toBe(trigger)
+  })
+})
+
+describe("Navbar, écran très étroit", () => {
+  it("le menu mobile reprend le lien d'invitation, masqué dans la barre", () => {
+    render(<Navbar inviteUrl="https://discord.gg/x" />)
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir le menu" }))
+    const links = screen.getAllByRole("link", { name: "Rejoindre Discord" })
+    expect(links).toHaveLength(2)
+    expect(links.every(l => l.getAttribute("href") === "https://discord.gg/x")).toBe(true)
   })
 })

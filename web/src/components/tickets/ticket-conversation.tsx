@@ -199,9 +199,9 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
               onChange={e => pick(e.target.files?.[0])}
-              className="text-sm"
+              className="max-w-full min-w-0 text-sm"
             />
-            {file && <span className="text-sm text-muted">{file.name}</span>}
+            {file && <span className="text-sm break-all text-muted">{file.name}</span>}
           </div>
           {error && (
             <p role="alert" className="m-0 text-sm text-orange">

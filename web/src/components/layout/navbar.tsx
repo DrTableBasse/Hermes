@@ -81,7 +81,7 @@ function AccountMenu({ user }: { user: SessionUser }) {
   useDismiss(open, close, ref, triggerRef)
 
   return (
-    <div ref={ref} className="relative max-[820px]:hidden">
+    <div ref={ref} className="relative max-[1099px]:hidden">
       <button
         ref={triggerRef}
         type="button"
@@ -144,11 +144,11 @@ export function Navbar({ inviteUrl }: NavbarProps) {
       <div ref={mobileRef} className="mx-auto max-w-[1360px]">
         <nav
           aria-label="Navigation principale"
-          className={cn(glassClass.nav, "flex items-center justify-between gap-4 py-3 pr-3 pl-4")}
+          className={cn(glassClass.nav, "relative flex items-center justify-between gap-4 py-3 pr-3 pl-4")}
         >
           <Brand hideNameOnMobile />
 
-          <ul className="flex gap-8 text-[15px] font-medium text-muted max-[820px]:hidden">
+          <ul className="flex gap-8 text-[15px] font-medium text-muted max-[1099px]:hidden">
             {MAIN_LINKS.map(l => (
               <li key={l.href}>
                 <Link
@@ -170,13 +170,13 @@ export function Navbar({ inviteUrl }: NavbarProps) {
               <button
                 type="button"
                 onClick={() => signIn(pathname)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-muted hover:text-fg max-[820px]:hidden"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-muted hover:text-fg max-[1099px]:hidden"
               >
                 Connexion
               </button>
             )}
             {inviteUrl && (
-              <Button href={inviteUrl} size="md" className="shadow-none hover:shadow-none">
+              <Button href={inviteUrl} size="md" className="shadow-none hover:shadow-none max-[439px]:hidden">
                 Rejoindre Discord
               </Button>
             )}
@@ -187,7 +187,7 @@ export function Navbar({ inviteUrl }: NavbarProps) {
               aria-controls={mobileId}
               aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
               onClick={() => setMobileOpen(o => !o)}
-              className="grid size-10 place-items-center rounded-xl border border-white/14 bg-white/6 min-[821px]:hidden"
+              className="grid size-10 place-items-center rounded-xl border border-white/14 bg-white/6 min-[1100px]:hidden"
             >
               {mobileOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
             </button>
@@ -197,7 +197,7 @@ export function Navbar({ inviteUrl }: NavbarProps) {
         {mobileOpen && (
           <div
             id={mobileId}
-            className="mt-2 grid gap-1 rounded-2xl border border-white/10 bg-panel-2 p-3 shadow-[0_24px_50px_rgb(0_0_0/0.5)] min-[821px]:hidden"
+            className="mt-2 grid max-h-[calc(100dvh-7rem)] gap-1 overflow-y-auto rounded-2xl border border-white/10 bg-panel-2 p-3 shadow-[0_24px_50px_rgb(0_0_0/0.5)] min-[1100px]:hidden"
           >
             {MAIN_LINKS.map(l => (
               <Link
@@ -210,6 +210,11 @@ export function Navbar({ inviteUrl }: NavbarProps) {
                 {l.label}
               </Link>
             ))}
+            {inviteUrl && (
+              <Button href={inviteUrl} size="md" className="min-[440px]:hidden">
+                Rejoindre Discord
+              </Button>
+            )}
             <hr className="my-1 border-line" />
             {user ? (
               <>
