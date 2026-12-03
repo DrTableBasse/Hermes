@@ -2,6 +2,7 @@ import re
 import logging
 import discord
 from discord.ext import commands
+from utils import shop
 from utils import settings
 from utils.embed_style import hermes_embed, Colors
 
@@ -103,6 +104,7 @@ class BumpTrackerCog(commands.Cog):
             await bump_manager.increment(bumper_id)
             completed_quests = await quest_manager.update_progress(bumper_id, 'bumps', 1)
             await xp_manager.add_xp(bumper_id, xp_manager.XP_BUMP)
+            coins = await shop.bump_reward(bumper_id)
         except Exception as e:
             logger.error("BumpTracker: incrément bump %s échoué: %s", bumper_id, e)
             return
@@ -138,6 +140,8 @@ class BumpTrackerCog(commands.Cog):
         embed.add_field(name="Heure",           value=discord.utils.format_dt(message.created_at, 'F'), inline=False)
         embed.add_field(name="Bumps total 🏅",  value=f"{new_count} bump{'s' if new_count != 1 else ''}", inline=True)
         embed.add_field(name="Progression 🎖️", value=progression, inline=True)
+        if coins:
+            embed.add_field(name="WafiPièces 🪙", value=f"+{coins}", inline=True)
         if role_just_given:
             embed.add_field(name="🎊 Rôle obtenu", value=f"**{role_label}** attribué !", inline=False)
         source = "carl.gg" if message.author.id == CARLGG_ID else "DISBOARD"

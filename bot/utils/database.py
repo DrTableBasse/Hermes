@@ -473,46 +473,18 @@ class QuestManager:
         """, user_id)
         return (row['xp'], row['n']) if row else (0, 0)
 
-    async def create_weekly_quests(self, count: int = 8, force: bool = False):
-        """Pick random templates with category diversity and create quests for the current week."""
-        from datetime import date, timedelta
-        today = date.today()
-        week_start = today - timedelta(days=today.weekday())
-        week_end = week_start + timedelta(days=6)
-
-        active = await self.db.fetchval(
-            "SELECT COUNT(*) FROM weekly_quests WHERE week_start = $1 AND is_active = TRUE", week_start
-        )
-        if active and not force:
-            return
-
-        try:
-            # At most 2 per quest_type to ensure variety
-            templates = await self.db.fetch("""
-                SELECT * FROM (
-                    SELECT *, ROW_NUMBER() OVER (PARTITION BY quest_type ORDER BY RANDOM()) AS rn
-                    FROM quest_templates WHERE is_enabled = TRUE
-                ) t WHERE rn <= 2
-                ORDER BY RANDOM()
-                LIMIT $1
-            """, count)
-        except Exception:
-            templates = []
-
-        if not templates:
-            templates = [
-                {'title': '📬 Bavard de la semaine', 'description': 'Envoyer 200 messages',
-                 'quest_type': 'messages', 'target_value': 200, 'xp_reward': 100, 'icon': '📬'},
-                {'title': '🎤 Vocal de la semaine', 'description': 'Passer 5h en vocal',
-                 'quest_type': 'voice_minutes', 'target_value': 300, 'xp_reward': 100, 'icon': '🎤'},
-            ]
-
-        for t in templates:
-            await self.db.execute("""
-                INSERT INTO weekly_quests (title, description, quest_type, target_value, xp_reward, icon, week_start, week_end)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-            """, t['title'], t['description'], t['quest_type'], t['target_value'],
-                t['xp_reward'], t['icon'], week_start, week_end)
+    async def create_weekly_quests(self, force: bool = False):
+        """Une quête par difficulté pour la semaine et pour le jour (Paris), si elles manquent."""
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo("Europe/Paris")).date()
+        monday = today - timedelta(days=today.weekday())
+        for period, start, end in (("weekly", monday, monday + timedelta(days=6)), ("daily", today, today)):
+            if not force and await self.db.fetchval(
+                    "SELECT 1 FROM weekly_quests WHERE period = $1 AND week_start = $2 AND is_active LIMIT 1",
+                    period, start):
+                continue
+            await self.db.fetchval("SELECT quest_deploy($1, $2, $3)", period, start, end)
 
 
 class NotificationManager:

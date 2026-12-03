@@ -10,7 +10,7 @@ router = APIRouter(prefix="/quests", tags=["quests"])
 # « completed » n'est donc qu'un état transitoire (quelques instants, ou bot hors ligne).
 QUESTS_SQL = """
     SELECT q.id, q.title, q.description, q.quest_type, q.target_value, q.xp_reward, q.icon,
-           q.week_start, q.week_end, q.is_active,
+           q.week_start, q.week_end, q.is_active, q.difficulty, q.period,
            LEAST(COALESCE(up.progress_value, 0), q.target_value) AS current_progress,
            CASE WHEN up.xp_claimed THEN 'claimed'
                 WHEN up.completed THEN 'completed'

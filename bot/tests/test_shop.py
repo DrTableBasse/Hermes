@@ -105,7 +105,7 @@ def db(monkeypatch):
 ROLE_ITEM = {"id": 3, "kind": "role", "name": "VIP", "price": 50, "role_id": 7}
 
 
-@pytest.mark.parametrize("source,xp,coins", [("message", 10, 1), ("voice", 37, 37), ("quest", 160, 25)])
+@pytest.mark.parametrize("source,xp,coins", [("message", 1, 1), ("voice", 3, 3)])
 def test_activity_earns_with_the_daily_cap(db, source, xp, coins):
     run(shop.earn(9, xp, source))
     sql, args = db.sql("wafi_move")[0]
@@ -459,3 +459,15 @@ def test_xp_and_coins_are_capped_independently(monkeypatch, granted, xp_added, c
     monkeypatch.setattr(xp.shop, "earn", earn)
     run(xp.XPCog.award_xp(NS(), 1, 45, "voice"))
     assert (got_xp, got_coins) == (xp_added, coins_earned)
+
+
+def test_quest_coins_are_not_paid_twice_by_the_xp_path(db):
+    from utils import activity
+    assert run(activity.grant(1, "quest", 60)) == (60, 0)
+    run(shop.earn(1, 60, "quest"))
+    assert not db.sql("wafi_move")
+
+
+def test_a_bump_pays_through_the_capped_move(db):
+    run(shop.bump_reward(9))
+    assert db.sql("wafi_move")[0][1] == (9, 5, "bump", "Bump du serveur", None, 60)

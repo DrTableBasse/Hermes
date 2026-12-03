@@ -3,7 +3,7 @@ import asyncio
 import json
 import logging
 import os
-from typing import Optional
+from typing import Literal, Optional
 
 import httpx
 from pathlib import Path
@@ -326,6 +326,8 @@ class QuestTemplateBody(BaseModel):
     xp_reward:    int = 50
     icon:         str = '📋'
     is_enabled:   bool = True
+    difficulty:   Literal['easy', 'medium', 'hard'] = 'easy'
+    period:       Literal['daily', 'weekly'] = 'weekly'
 
     def validate_quest_type(self):
         if self.quest_type not in QUEST_TYPES:
@@ -348,10 +350,11 @@ async def create_quest_template(body: QuestTemplateBody, user: dict = Depends(ge
     require_permission(user, "quests.manage")
     body.validate_quest_type()
     row = await db.fetchrow("""
-        INSERT INTO quest_templates (title, description, quest_type, target_value, xp_reward, icon, is_enabled)
-        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+        INSERT INTO quest_templates (title, description, quest_type, target_value, xp_reward, icon, is_enabled,
+                                     difficulty, period)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *
     """, body.title, body.description, body.quest_type, body.target_value,
-        body.xp_reward, body.icon, body.is_enabled)
+        body.xp_reward, body.icon, body.is_enabled, body.difficulty, body.period)
     await _log('quest_template_create', int(user['sub']), details={"title": body.title})
     return dict(row)
 
@@ -364,10 +367,11 @@ async def update_quest_template(
     body.validate_quest_type()
     row = await db.fetchrow("""
         UPDATE quest_templates
-        SET title=$1, description=$2, quest_type=$3, target_value=$4, xp_reward=$5, icon=$6, is_enabled=$7
+        SET title=$1, description=$2, quest_type=$3, target_value=$4, xp_reward=$5, icon=$6, is_enabled=$7,
+            difficulty=$9, period=$10
         WHERE id=$8 RETURNING *
     """, body.title, body.description, body.quest_type, body.target_value,
-        body.xp_reward, body.icon, body.is_enabled, template_id)
+        body.xp_reward, body.icon, body.is_enabled, template_id, body.difficulty, body.period)
     if not row:
         raise HTTPException(status_code=404, detail="Template introuvable")
     await _log('quest_template_update', int(user['sub']), details={"id": template_id, "title": body.title})
@@ -407,29 +411,10 @@ async def deploy_weekly_quests(body: DeployQuestsBody, user: dict = Depends(get_
     week_start = today - timedelta(days=today.weekday())
     week_end   = week_start + timedelta(days=6)
 
-    # At most 2 per quest_type to ensure category diversity
-    templates = await db.fetch("""
-        SELECT * FROM (
-            SELECT *, ROW_NUMBER() OVER (PARTITION BY quest_type ORDER BY RANDOM()) AS rn
-            FROM quest_templates WHERE is_enabled = TRUE
-        ) t WHERE rn <= 2
-        ORDER BY RANDOM()
-        LIMIT $1
-    """, min(max(body.count, 1), 20))
-    if not templates:
+    # Une quête de la semaine par difficulté ; les quêtes du jour restent au bot. `body.count` est ignoré.
+    deployed = await db.fetchval("SELECT quest_deploy('weekly', $1, $2)", week_start, week_end)
+    if not deployed:
         raise HTTPException(status_code=400, detail="Aucun template de quête activé")
-
-    # Deactivate all current active quests before deploying new ones
-    await db.execute("UPDATE weekly_quests SET is_active = FALSE WHERE is_active = TRUE")
-
-    deployed = 0
-    for t in templates:
-        await db.execute("""
-            INSERT INTO weekly_quests (title, description, quest_type, target_value, xp_reward, icon, week_start, week_end)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        """, t['title'], t['description'], t['quest_type'], t['target_value'],
-            t['xp_reward'], t['icon'], week_start, week_end)
-        deployed += 1
 
     await _log('quest_deploy', int(user['sub']), details={"count": deployed, "week_start": str(week_start)})
     return {"deployed": deployed, "week_start": str(week_start), "week_end": str(week_end)}

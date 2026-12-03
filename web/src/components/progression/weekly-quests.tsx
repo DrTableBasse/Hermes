@@ -2,6 +2,7 @@ import { XpBar } from "@/components/ui/xp-bar"
 import type { Quest } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
+import { questTag } from "@/lib/quest-reward"
 
 type WeeklyQuestsProps = {
   /** `/quests` exige une session : sans elle, invitation à se connecter. */
@@ -50,6 +51,7 @@ export function WeeklyQuests({ signedIn, quests }: WeeklyQuestsProps) {
                     +{formatNumber(q.xp_reward)} XP
                   </span>
                 </div>
+                <small className="text-xs font-semibold text-cyan">{questTag(q)}</small>
                 {q.description && <small className="text-xs text-muted">{q.description}</small>}
                 <XpBar
                   ratio={done ? 1 : ratio}

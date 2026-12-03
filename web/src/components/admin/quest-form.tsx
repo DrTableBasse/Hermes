@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import type { QuestTemplateInput } from "@/lib/api/types"
+import { QUEST_LEVELS } from "@/lib/quest-reward"
 import { FIELD, LABEL } from "./form"
 
 /** Types acceptés par `QUEST_TYPES` (web-api/routes/admin.py). */
@@ -25,6 +26,8 @@ export const EMPTY_QUEST: QuestTemplateInput = {
   xp_reward: 50,
   icon: "📋",
   is_enabled: true,
+  difficulty: "easy",
+  period: "weekly",
 }
 
 type Props = {
@@ -112,9 +115,32 @@ export function QuestForm({ initial, editing, busy, onSubmit, onCancel }: Props)
           <input id={field("xp")} inputMode="numeric" value={String(form.xp_reward)} onChange={e => set("xp_reward", Number(e.target.value))} className={FIELD} />
         </div>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-1.5">
+          <label htmlFor={field("period")} className={LABEL}>
+            Fréquence
+          </label>
+          <select id={field("period")} value={form.period ?? "weekly"} onChange={e => set("period", e.target.value as "daily" | "weekly")} className={FIELD}>
+            <option value="daily">Du jour</option>
+            <option value="weekly">De la semaine</option>
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor={field("difficulty")} className={LABEL}>
+            Difficulté (pièces)
+          </label>
+          <select id={field("difficulty")} value={form.difficulty ?? "easy"} onChange={e => set("difficulty", e.target.value as keyof typeof QUEST_LEVELS)} className={FIELD}>
+            {Object.entries(QUEST_LEVELS).map(([value, l]) => (
+              <option key={value} value={value}>
+                {l.label} ({l.coins} pièces)
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <label className="inline-flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.is_enabled ?? true} onChange={e => set("is_enabled", e.target.checked)} className="size-4 accent-violet" />
-        Dans la rotation hebdomadaire
+        Dans la rotation
       </label>
       {error && <p className="m-0 text-sm text-orange">{error}</p>}
       <div className="flex gap-2">

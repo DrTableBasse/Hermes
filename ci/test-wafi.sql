@@ -77,16 +77,45 @@ BEGIN
 END $$;
 SELECT 'dons OK';
 
--- Vocal au quart d'heure cumulé, 5 pièces l'heure, plafond d'XP quotidien.
+-- Activité : XP au quart d'heure, pièces passives faibles et plafonnées.
 DO $$
-DECLARE r RECORD;
+DECLARE r RECORD; i INTEGER; c INTEGER := 0;
 BEGIN
     SELECT * INTO r FROM activity_grant(301, 'voice', 10, 500); ASSERT r.granted_xp = 0 AND r.coins = 0, '10 min : rien';
-    SELECT * INTO r FROM activity_grant(301, 'voice', 5, 500); ASSERT r.granted_xp = 10 AND r.coins = 1, 'cumul 15 min';
-    SELECT * INTO r FROM activity_grant(301, 'voice', 45, 500); ASSERT r.granted_xp = 30 AND r.coins = 4, '1 h = 40 XP, 5 pieces';
-    SELECT * INTO r FROM activity_grant(301, 'message', 10, 500); ASSERT r.granted_xp = 10 AND r.coins = 1, 'message';
-    SELECT * INTO r FROM activity_grant(301, 'voice', 6000, 500); ASSERT r.granted_xp = 450, 'plafond XP';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 5, 500); ASSERT r.granted_xp = 10 AND r.coins = 0, 'cumul 15 min';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 45, 500); ASSERT r.granted_xp = 30 AND r.coins = 1, '1 h = 40 XP, 1 piece';
+    FOR i IN 1..90 LOOP
+        SELECT * INTO r FROM activity_grant(302, 'message', 10, 5000); c := c + r.coins;
+    END LOOP;
+    ASSERT c = 2, 'messages : 2 pieces au plus';
+    SELECT * INTO r FROM activity_grant(302, 'voice', 600, 5000); ASSERT r.coins = 3, 'passif : 5 par jour';
+    SELECT * INTO r FROM activity_grant(301, 'voice', 6000, 500); ASSERT r.granted_xp = 460, 'plafond XP';
     SELECT * INTO r FROM activity_grant(301, 'message', 10, 500); ASSERT r.granted_xp = 0, 'plafond atteint';
-    ASSERT (SELECT xp FROM activity_daily WHERE user_id = 301) = 500, 'total du jour';
 END $$;
 SELECT 'plafonds OK';
+
+-- Bumps, plafonds jour et semaine, quêtes hors plafonds, tirage par difficulté.
+DO $$
+DECLARE r RECORD; n INTEGER; v_quest INTEGER;
+BEGIN
+    SELECT * INTO r FROM wafi_move(401, 5, 'bump', 'b', NULL, 60); ASSERT r.applied = 5, 'bump 1';
+    SELECT * INTO r FROM wafi_move(401, 5, 'bump', 'b', NULL, 60); ASSERT r.applied = 5, 'bump 2';
+    SELECT * INTO r FROM wafi_move(401, 5, 'bump', 'b', NULL, 60); ASSERT r.applied = 0, '3e bump non paye';
+    SELECT * INTO r FROM wafi_move(401, 80, 'earn', 'e', NULL, 60); ASSERT r.applied = 50, '60 par jour';
+    INSERT INTO wallets (user_id) VALUES (402);
+    INSERT INTO wafi_ledger (user_id, delta, kind, reason, created_at) VALUES (402, 298, 'earn', 'semaine',
+        date_trunc('week', NOW() AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris');
+    SELECT * INTO r FROM wafi_move(402, 5, 'earn', 'e', NULL, 600); ASSERT r.applied = 2, '300 par semaine';
+
+    ASSERT quest_deploy('daily', CURRENT_DATE, CURRENT_DATE) = 3, 'une quete du jour par difficulte';
+    ASSERT quest_deploy('weekly', CURRENT_DATE, CURRENT_DATE + 6) = 3, 'une quete de semaine par difficulte';
+    ASSERT (SELECT count(*) FROM weekly_quests WHERE is_active AND period = 'daily') = 3, 'les deux coexistent';
+    INSERT INTO user_voice_data (user_id, username) VALUES (401, 't') ON CONFLICT DO NOTHING;
+    SELECT id INTO v_quest FROM weekly_quests WHERE is_active AND period = 'daily' AND difficulty = 'hard';
+    INSERT INTO user_quest_progress (user_id, quest_id, progress_value, completed) VALUES (401, v_quest, 999, TRUE);
+    SELECT balance INTO n FROM wallets WHERE user_id = 401;
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 401 AND quest_id = v_quest;
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 401 AND quest_id = v_quest;
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 401) = n + 10, 'quete difficile : 10, une fois, hors plafond';
+END $$;
+SELECT 'quetes OK';

@@ -41,7 +41,7 @@ export function ShopView({ data }: { data: ShopOverview }) {
           🪙 {data.infinite ? "-1 WafiPièces (= ∞)" : `${formatNumber(balance)} WafiPièces`}
         </p>
         <p className="m-0 text-sm text-muted">
-          Gagnées en parlant, en vocal et avec les quêtes : {data.daily_cap} par jour au plus.
+          Surtout avec les quêtes et /bump, un peu en vocal et en parlant. Hors quêtes : {data.daily_cap} par jour au plus.
         </p>
       </Panel>
 

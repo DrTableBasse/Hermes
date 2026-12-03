@@ -10,12 +10,13 @@ from utils.database import db_manager
 
 logger = logging.getLogger(__name__)
 
-DAILY_CAP = 50
+DAILY_CAP = 60  # activité et bumps ; 300 par semaine (dans wafi_move). Les quêtes sont hors plafond.
+BUMP_COINS = 5  # deux bumps payés par membre et par jour
 GIFT_CAP = 100  # pièces données, et reçues, par jour
 GIFT_ACCOUNT_DAYS, GIFT_MEMBER_DAYS = 30, 7  # contre les doubles comptes
 INFINITE_ROLE_ID = 777118790369804309  # GroFlex : solde « -1 » (= infini), achats gratuits
-# Pièces par évènement : 1 par message récompensé, le vocal arrive déjà converti (5 à l'heure), 25 par quête.
-COINS = {"message": lambda n: 1, "voice": lambda n: n, "quest": lambda n: 25}
+# Gains passifs, déjà convertis en pièces par `utils.activity`. Les quêtes sont payées par la base.
+EARNING_SOURCES = ("message", "voice")
 # Un rôle qui donne l'un de ces pouvoirs ne se vend pas.
 POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "manage_messages",
           "manage_webhooks", "manage_nicknames", "manage_expressions", "manage_threads", "manage_events",
@@ -35,13 +36,24 @@ _USED_ROLE = (
 
 async def earn(user_id: int, amount: int, source: str) -> None:
     """Gain d'activité, plafonné par jour. Ne lève jamais : l'XP ne dépend pas de la monnaie."""
-    if source not in COINS or amount <= 0:
+    if source not in EARNING_SOURCES or amount <= 0:
         return
     try:
         await db_manager.fetchrow("SELECT * FROM wafi_move($1, $2, $3, $4, $5, $6)",
-                                  user_id, int(COINS[source](amount)), "earn", f"Activité : {source}", None, DAILY_CAP)
+                                  user_id, int(amount), "earn", f"Activité : {source}", None, DAILY_CAP)
     except Exception as e:
         logger.warning("Gain de WafiPiece impossible pour %s : %s", user_id, e)
+
+
+async def bump_reward(user_id: int) -> int:
+    """Pièces d'un bump réussi (0 au-delà de deux par jour ou d'un plafond). Ne lève jamais."""
+    try:
+        row = await db_manager.fetchrow("SELECT * FROM wafi_move($1, $2, $3, $4, $5, $6)",
+                                        user_id, BUMP_COINS, "bump", "Bump du serveur", None, DAILY_CAP)
+        return row["applied"]
+    except Exception as e:
+        logger.warning("Pièces de bump impossibles pour %s : %s", user_id, e)
+        return 0
 
 
 async def balance(user_id: int) -> int:

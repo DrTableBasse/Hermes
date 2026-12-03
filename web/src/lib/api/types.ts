@@ -552,7 +552,12 @@ export interface DailyActivity {
 
 export type QuestStatus = "active" | "completed" | "claimed"
 
+export type QuestDifficulty = "easy" | "medium" | "hard"
+export type QuestPeriod = "daily" | "weekly"
+
 export interface Quest {
+  difficulty?: QuestDifficulty
+  period?: QuestPeriod
   id: number
   title: string
   description: string | null
@@ -799,6 +804,8 @@ export interface UserSearchResult {
 }
 
 export interface QuestTemplate {
+  difficulty?: QuestDifficulty
+  period?: QuestPeriod
   id: number
   title: string
   description: string | null
@@ -811,6 +818,8 @@ export interface QuestTemplate {
 }
 
 export interface QuestTemplateInput {
+  difficulty?: QuestDifficulty
+  period?: QuestPeriod
   title: string
   description?: string | null
   quest_type: string

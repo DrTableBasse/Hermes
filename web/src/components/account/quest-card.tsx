@@ -2,6 +2,7 @@ import { XpBar } from "@/components/ui/xp-bar"
 import type { Quest } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
+import { questTag } from "@/lib/quest-reward"
 
 /** Quête de la semaine. La récompense est versée automatiquement par Hermes dès qu'elle est terminée. */
 export function QuestCard({ quest }: { quest: Quest }) {
@@ -15,6 +16,7 @@ export function QuestCard({ quest }: { quest: Quest }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="m-0 text-sm font-semibold">{quest.title}</h3>
+          <p className="m-0 mt-0.5 text-xs font-semibold text-cyan">{questTag(quest)}</p>
           {quest.description && <p className="m-0 mt-0.5 text-xs text-muted">{quest.description}</p>}
         </div>
         <span className={cn("font-display text-sm font-bold whitespace-nowrap", done ? "text-green" : "text-cyan")}>

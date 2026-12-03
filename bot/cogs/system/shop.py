@@ -75,8 +75,8 @@ class ShopCog(commands.Cog):
         amount = await shop.balance(interaction.user.id)
         infinite = isinstance(interaction.user, discord.Member) and await shop.mark_infinite(interaction.user)
         await interaction.response.send_message(
-            f"🪙 Tu as {shop.shown(amount, infinite)} WafiPièces. On en gagne en parlant, en vocal et avec les quêtes "
-            f"({shop.DAILY_CAP} par jour au plus).", ephemeral=True)
+            f"🪙 Tu as {shop.shown(amount, infinite)} WafiPièces. On en gagne surtout avec les /quests et /bump, "
+            f"un peu en vocal et en parlant ({shop.DAILY_CAP} par jour au plus, quêtes non comprises).", ephemeral=True)
 
     @app_commands.command(name="boutique", description="Les articles en vente")
     @command_enabled()

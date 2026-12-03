@@ -6,10 +6,11 @@ Statut : décidé par Claude (carte blanche de l'utilisateur, 2026-12-03). Modif
 La WafiPiece ne s'achète jamais avec de l'argent réel et ne se convertit en rien de réel.
 
 ## Tranche 1 : le socle (cette livraison)
-- **Barème** (fixé par l'utilisateur le 2026-12-03) : message récompensé (un par minute) : 10 XP et 1 pièce ;
-  vocal : 10 XP par quart d'heure cumulé dans la journée et 5 pièces à l'heure ; quête : 25 pièces.
-- **Plafonds par jour** (Europe/Paris, valeurs choisies par Claude, modifiables) : 500 XP d'activité (messages et
-  vocal, avant bonus et boost ; quêtes à part) et 50 pièces toutes sources d'activité. L'XP ne se dépense pas.
+- **Barème** (fixé avec l'utilisateur le 2026-12-03 : les pièces se méritent) : quêtes du jour et de la semaine,
+  une par difficulté, 3 / 6 / 10 pièces, hors plafonds ; bump 5 pièces (2 payés par membre et par jour) ; passif
+  faible : vocal 1 par heure, messages 1 pour 30 récompensés (2 au plus), 5 par jour en tout.
+- **Plafonds hors quêtes** : 60 pièces par jour, 300 par semaine (lundi, Europe/Paris).
+- **XP** (ne se dépense pas) : message récompensé (un par minute) 10 ; vocal 10 par quart d'heure ; 500 par jour.
 - **Registre** : `wafi_ledger` (jamais modifié) et `wallets` (solde `>= 0`). Tout mouvement passe par la
   fonction SQL `wafi_move`, tout achat par `wafi_buy` : débit, registre et achat dans une transaction.
 - **Boutique** : trois sortes d'articles, entièrement automatiques : rôle (temporaire ou définitif, choisi par

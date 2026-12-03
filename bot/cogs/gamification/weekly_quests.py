@@ -3,14 +3,18 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
-from datetime import date, time, timezone
+from datetime import time
 from typing import Optional
+from zoneinfo import ZoneInfo
 from utils.database import quest_manager, db_manager, notification_manager
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
 from utils.embed_style import hermes_embed, progress_bar, Colors
 
 logger = logging.getLogger(__name__)
+
+COINS = {"easy": 3, "medium": 6, "hard": 10}  # versées par la base (déclencheur `quest_coins`)
+LEVELS = {"easy": "Facile", "medium": "Moyen", "hard": "Difficile"}
 
 
 class WeeklyQuestsCog(commands.Cog):
@@ -21,20 +25,20 @@ class WeeklyQuestsCog(commands.Cog):
     def cog_unload(self):
         self.weekly_quest_reset.cancel()
 
-    @app_commands.command(name="quests", description="Afficher vos défis hebdomadaires")
+    @app_commands.command(name="quests", description="Vos quêtes du jour et de la semaine")
     @command_enabled(guild_specific=True)
     async def quests_cmd(self, interaction: discord.Interaction):
         await interaction.response.defer()
         progress_list = await quest_manager.get_user_progress(interaction.user.id)
 
         embed = hermes_embed(
-            title="📋  Défis de la semaine",
-            description="Complète les défis : l'XP bonus est ajouté automatiquement !",
+            title="📋  Quêtes du jour et de la semaine",
+            description="Complète-les : XP et pièces sont ajoutées automatiquement !",
             color=Colors.BLUE,
         )
 
         if not progress_list:
-            embed.description = "*Aucun défi actif cette semaine.*"
+            embed.description = "*Aucune quête active pour le moment.*"
         else:
             completed = sum(1 for q in progress_list if q['completed'])
             embed.description = f"**{completed}/{len(progress_list)}** défis complétés"
@@ -42,12 +46,12 @@ class WeeklyQuestsCog(commands.Cog):
             for q in progress_list:
                 bar = progress_bar(q['progress'], q['target_value'], length=8)
                 status = "✅" if q['completed'] else "⏳"
-                if q['xp_claimed']:
-                    xp_tag = f" *(+{q['xp_reward']} XP gagnés)*"
-                else:
-                    xp_tag = f" · +{q['xp_reward']} XP"
+                level = q.get('difficulty') or 'easy'
+                when = "Jour" if q.get('period') == 'daily' else "Semaine"
+                reward = f"+{q['xp_reward']} XP, +{COINS[level]} 🪙"
+                tag = f" *({reward} gagnés)*" if q['xp_claimed'] else f" · {reward}"
                 embed.add_field(
-                    name=f"{status} {q['icon']} {q['title']}{xp_tag}",
+                    name=f"{status} {q['icon']} {when} · {LEVELS[level]} · {q['title']}{tag}"[:256],
                     value=f"{q['description']}\n{bar}  ·  {q['progress']}/{q['target_value']}",
                     inline=False,
                 )
@@ -132,7 +136,6 @@ class WeeklyQuestsCog(commands.Cog):
     @administration_only()
     async def reset_quests_cmd(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        await db_manager.execute("UPDATE weekly_quests SET is_active = FALSE WHERE is_active = TRUE")
         await quest_manager.create_weekly_quests(force=True)
         new_quests = await quest_manager.get_active_quests()
 
@@ -150,15 +153,10 @@ class WeeklyQuestsCog(commands.Cog):
         await interaction.followup.send(embed=embed, ephemeral=True)
         logger.info("Weekly quests manually reset by %s", interaction.user)
 
-    @tasks.loop(time=time(0, 0, tzinfo=timezone.utc))
+    @tasks.loop(time=time(0, 0, tzinfo=ZoneInfo("Europe/Paris")))
     async def weekly_quest_reset(self):
-        today = date.today()
-        if today.weekday() == 0:
-            await db_manager.execute(
-                "UPDATE weekly_quests SET is_active = FALSE WHERE week_end < $1", today
-            )
-            await quest_manager.create_weekly_quests()
-            logger.info("Weekly quests reset and created")
+        await quest_manager.create_weekly_quests()  # nouvelles quêtes du jour ; de la semaine le lundi
+        logger.info("Quêtes à jour")
 
     @weekly_quest_reset.before_loop
     async def before_quest_reset(self):

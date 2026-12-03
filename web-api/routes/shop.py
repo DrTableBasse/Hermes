@@ -10,7 +10,7 @@ from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
 
 router = APIRouter(prefix="/shop", tags=["shop"])
-DAILY_CAP = 50  # même valeur que le bot (`utils/shop.py`)
+DAILY_CAP = 60  # même valeur que le bot (`utils/shop.py`)
 
 _REFUSALS = {
     "funds": (409, "Tu n'as pas assez de WafiPièces."),
