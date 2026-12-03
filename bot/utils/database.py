@@ -479,6 +479,8 @@ class QuestManager:
         from zoneinfo import ZoneInfo
         today = datetime.now(ZoneInfo("Europe/Paris")).date()
         monday = today - timedelta(days=today.weekday())
+        # Une quête échue ne doit plus progresser ni payer, même si le renouvellement a été manqué.
+        await self.db.execute("UPDATE weekly_quests SET is_active = FALSE WHERE is_active AND week_end < $1", today)
         for period, start, end in (("weekly", monday, monday + timedelta(days=6)), ("daily", today, today)):
             if not force and await self.db.fetchval(
                     "SELECT 1 FROM weekly_quests WHERE period = $1 AND week_start = $2 AND is_active LIMIT 1",

@@ -471,3 +471,10 @@ def test_quest_coins_are_not_paid_twice_by_the_xp_path(db):
 def test_a_bump_pays_through_the_capped_move(db):
     run(shop.bump_reward(9))
     assert db.sql("wafi_move")[0][1] == (9, 5, "bump", "Bump du serveur", None, 60)
+
+
+def test_expired_quests_are_switched_off_before_anything_else(db):
+    from utils.database import QuestManager
+    db.other = 1  # les quêtes courantes existent déjà
+    run(QuestManager(db).create_weekly_quests())
+    assert "week_end < $1" in db.calls[0][0] and "is_active = FALSE" in db.calls[0][0]
