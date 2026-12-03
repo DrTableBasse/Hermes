@@ -28,6 +28,7 @@ class XPCog(commands.Cog):
         try:
             streak = await streak_manager.get_streak(user_id)
             multiplier = float(streak['xp_multiplier']) if streak else 1.0
+            multiplier *= await shop.xp_boost(user_id)
             final_amount = max(1, int(amount * multiplier))
 
             result = await xp_manager.add_xp(user_id, final_amount)

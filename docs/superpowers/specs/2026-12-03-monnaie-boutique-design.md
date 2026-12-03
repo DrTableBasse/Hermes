@@ -28,6 +28,14 @@ La WafiPiece ne s'achète jamais avec de l'argent réel et ne se convertit en ri
 - Tranche 3 : salon vocal personnel et publicité payante (validation du staff).
 - Pas de texte libre (nom ou couleur de rôle personnalisés) sans modération.
 
+## Tranche 2a : dons et boost (décisions)
+- **Portefeuille infini** : seulement les articles de la boutique sont gratuits. Dons, mises et billets débitent le
+  solde réel : l'infini ne crée jamais de pièces (le staff a `/pieces`, qui laisse une trace).
+- **`/donner`** : 100 pièces par jour envoyées, 100 reçues ; compte Discord de 30 jours et 7 jours sur le serveur.
+- **Boost d'XP** : ×2, cumulé (multiplié) avec le bonus de série, un seul actif à la fois ; compte dans le
+  classement de la semaine ; n'augmente pas les gains de pièces.
+- **Tombola et paris** (à venir) : lots internes au serveur uniquement, jamais de valeur réelle.
+
 ## Approches envisagées
 - Solde calculé à chaque lecture : simple, mais débit concurrent difficile à interdire. Rejeté.
 - Logique dupliquée bot / web-api : deux endroits à tenir d'accord. Rejeté.

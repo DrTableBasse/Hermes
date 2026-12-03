@@ -23,6 +23,16 @@ REFUSALS = {
 }
 
 
+GIFT_REFUSALS = {
+    "self": "Tu ne peux pas te donner des pièces.",
+    "bot": "Les bots n'ont pas de portefeuille.",
+    "too_new": f"Il faut un compte de {shop.GIFT_ACCOUNT_DAYS} jours et {shop.GIFT_MEMBER_DAYS} jours sur le serveur.",
+    "funds": "Tu n'as pas assez de WafiPièces.",
+    "send_cap": f"Tu ne peux donner que {shop.GIFT_CAP} pièces par jour.",
+    "receive_cap": f"Ce membre ne peut recevoir que {shop.GIFT_CAP} pièces par jour.",
+}
+
+
 def describe(item) -> str:
     days = item["duration_days"]
     length = f" · {days} j" if days else ""
@@ -93,6 +103,20 @@ class ShopCog(commands.Cog):
         needle = current.lower()
         return [app_commands.Choice(name=f"{i['name']} ({i['price']} pièces)"[:100], value=i["id"])
                 for i in await shop.enabled_items() if needle in i["name"].lower()][:25]
+
+    @app_commands.command(name="donner", description="Donner des WafiPièces à un membre")
+    @app_commands.guild_only()
+    @command_enabled()
+    async def donner(self, interaction: discord.Interaction, membre: discord.Member,
+                     montant: app_commands.Range[int, 1, shop.GIFT_CAP]):
+        result = await shop.give(interaction.user, membre, montant)
+        if result["status"] == "sent":
+            await interaction.response.send_message(
+                f"🎁 {interaction.user.mention} donne **{montant}** WafiPièces à {membre.mention}.",
+                allowed_mentions=discord.AllowedMentions(users=[membre]))
+            return
+        await interaction.response.send_message(
+            GIFT_REFUSALS.get(result["status"], "Don impossible."), ephemeral=True)
 
     @app_commands.command(name="pieces", description="Staff : ajouter ou retirer des WafiPièces")
     @app_commands.describe(montant="Négatif pour retirer", motif="Obligatoire, conservé au registre")

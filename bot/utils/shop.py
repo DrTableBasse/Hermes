@@ -11,6 +11,8 @@ from utils.database import db_manager
 logger = logging.getLogger(__name__)
 
 DAILY_CAP = 100
+GIFT_CAP = 100  # pièces données, et reçues, par jour
+GIFT_ACCOUNT_DAYS, GIFT_MEMBER_DAYS = 30, 7  # contre les doubles comptes
 INFINITE_ROLE_ID = 777118790369804309  # GroFlex : solde « -1 » (= infini), achats gratuits
 # Pièces par évènement ; le vocal rapporte une pièce par minute. L'XP (10 par message) remplirait le plafond
 # en dix messages : le barème est donc séparé.
@@ -68,6 +70,32 @@ async def sync_infinite(guild) -> None:
         "ON CONFLICT (user_id) DO UPDATE SET infinite = TRUE", ids)
     await db_manager.execute(
         "UPDATE wallets SET infinite = FALSE WHERE infinite AND NOT (user_id = ANY($1::bigint[]))", ids)
+
+
+async def give(giver, receiver, amount: int) -> dict:
+    """Statuts : sent, self, bot, too_new, funds, send_cap, receive_cap, invalid."""
+    if giver.id == receiver.id:
+        return {"status": "self"}
+    if receiver.bot:
+        return {"status": "bot"}
+    now = discord.utils.utcnow()
+    if ((now - giver.created_at).days < GIFT_ACCOUNT_DAYS
+            or giver.joined_at is None or (now - giver.joined_at).days < GIFT_MEMBER_DAYS):
+        return {"status": "too_new"}
+    row = await db_manager.fetchrow("SELECT * FROM wafi_give($1, $2, $3, $4)", giver.id, receiver.id, amount, GIFT_CAP)
+    return {"status": row["status"], "balance": row["new_balance"]}
+
+
+async def xp_boost(user_id: int) -> int:
+    """2 pendant un boost acheté, 1 sinon. Ne lève jamais : l'XP ne dépend pas de la boutique."""
+    try:
+        active = await db_manager.fetchval(
+            "SELECT 1 FROM shop_purchases WHERE user_id = $1 AND kind = 'xp_boost' AND status = 'active' "
+            "AND expires_at > NOW()", user_id)
+    except Exception as e:
+        logger.warning("Boost d'XP illisible pour %s : %s", user_id, e)
+        return 1
+    return 2 if active else 1
 
 
 async def enabled_items() -> list:

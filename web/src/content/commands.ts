@@ -51,6 +51,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "portefeuille", group: "services", comment: "Ton solde de WafiPièces. Je compte pour toi, je ne prête pas." },
   { name: "boutique", group: "services", comment: "Les articles en vente. Le lèche-vitrine est gratuit." },
   { name: "acheter", group: "services", comment: "Achète un article. Remboursé si Discord boude." },
+  { name: "donner", group: "services", comment: "Donne des WafiPièces à un membre. La générosité est plafonnée." },
   { name: "contester", group: "services", comment: "Conteste une sanction : le staff relit ton dossier. Je ne juge pas, je transmets." },
   { name: "rappel-bump", group: "services", comment: "Je t’envoie un MP quand le bump est de nouveau possible. J’insiste avec tact." },
   { name: "warns", group: "services", comment: "Les avertissements d’un membre. La liste est courte, j’espère." },

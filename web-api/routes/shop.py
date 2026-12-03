@@ -77,7 +77,7 @@ async def title(user_id: int = Path(ge=1, le=9_223_372_036_854_775_807)):
 # ── Administration ───────────────────────────────────────────────────────────
 
 class ItemIn(BaseModel):
-    kind: Literal["role", "title", "streak_shield"]
+    kind: Literal["role", "title", "streak_shield", "xp_boost"]
     name: str = Field(min_length=1, max_length=60)
     description: str = Field(default="", max_length=200)
     price: int = Field(ge=1, le=1_000_000)
@@ -89,6 +89,8 @@ class ItemIn(BaseModel):
     def coherent(self):
         if (self.kind == "role") != (self.role_id is not None):
             raise ValueError("Un rôle est requis pour un article de type rôle, et lui seul.")
+        if self.kind == "xp_boost" and self.duration_days is None:
+            raise ValueError("Un boost d'XP a une durée.")
         if self.kind == "streak_shield":
             self.duration_days = None  # consommé à l'usage, pas à la date
         return self

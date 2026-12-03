@@ -54,3 +54,25 @@ BEGIN
     SELECT count(*) INTO n FROM wafi_ledger WHERE user_id = 77; ASSERT n = 0, 'aucun mouvement';
 END $$;
 SELECT 'infini OK';
+
+-- Dons : transfert atomique, deux lignes au registre, plafonds d'envoi ET de réception, pas de solde négatif.
+DO $$
+DECLARE r RECORD;
+BEGIN
+    INSERT INTO wallets (user_id, balance) VALUES (201, 300), (202, 0), (203, 300);
+    INSERT INTO wallets (user_id, balance, infinite) VALUES (204, 0, TRUE);
+    SELECT * INTO r FROM wafi_give(201, 202, 60, 100); ASSERT r.status = 'sent' AND r.new_balance = 240, 'don';
+    SELECT * INTO r FROM wafi_give(201, 203, 50, 100); ASSERT r.status = 'send_cap', 'plafond envoi';
+    SELECT * INTO r FROM wafi_give(203, 202, 50, 100); ASSERT r.status = 'receive_cap', 'plafond reception';
+    SELECT * INTO r FROM wafi_give(202, 201, 61, 100); ASSERT r.status = 'funds', 'solde';
+    SELECT * INTO r FROM wafi_give(204, 201, 10, 100); ASSERT r.status = 'funds', 'l infini ne cree pas de pieces';
+    SELECT * INTO r FROM wafi_give(201, 201, 10, 100); ASSERT r.status = 'invalid', 'a soi meme';
+    SELECT * INTO r FROM wafi_give(201, 202, -5, 100); ASSERT r.status = 'invalid', 'montant negatif';
+    ASSERT (SELECT sum(delta) FROM wafi_ledger WHERE kind = 'gift') = 0, 'conservation';
+    ASSERT (SELECT count(*) FROM wafi_ledger WHERE kind = 'gift') = 2, 'deux lignes';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 202) = 60, 'recu';
+    INSERT INTO shop_items (id, kind, name, price, duration_days) VALUES (903, 'xp_boost', 'B1', 10, 1), (904, 'xp_boost', 'B7', 20, 7);
+    SELECT * INTO r FROM wafi_buy(201, 903); ASSERT r.status = 'bought', 'boost';
+    SELECT * INTO r FROM wafi_buy(201, 904); ASSERT r.status = 'owned', 'un seul boost a la fois';
+END $$;
+SELECT 'dons OK';

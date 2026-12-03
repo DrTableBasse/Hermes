@@ -1411,7 +1411,7 @@ export interface AutomodGap {
 }
 
 // ── Boutique WafiPiece ──
-export type ShopKind = "role" | "title" | "streak_shield"
+export type ShopKind = "role" | "title" | "streak_shield" | "xp_boost"
 
 export interface ShopItem {
   id: number

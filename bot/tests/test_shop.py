@@ -25,6 +25,8 @@ class Db:
         self.calls.append((sql, a))
         if "FROM shop_items" in sql:
             return self.item
+        if "wafi_give" in sql:
+            return {"status": "sent", "new_balance": 40}
         if "wafi_buy" in sql:
             return {"status": self.buy_status, "purchase_id": 5 if self.buy_status == "bought" else None, "new_balance": 40}
         if "wafi_move" in sql:
@@ -307,3 +309,56 @@ def test_losing_the_role_removes_the_privilege(db):
 
 def test_the_joke_balance_shows_minus_one():
     assert shop.shown(50, False) == "**50**" and shop.shown(50, True) == "**-1** (= ∞)"
+
+
+# ── Dons et boost d'XP ───────────────────────────────────────────────────────
+
+def person(uid, age=100, joined=100, bot=False):
+    now = discord.utils.utcnow()
+    return NS(id=uid, bot=bot, created_at=now - timedelta(days=age), joined_at=now - timedelta(days=joined))
+
+
+@pytest.mark.parametrize("giver,receiver,status", [
+    (person(1), person(1), "self"),
+    (person(1), person(2, bot=True), "bot"),
+    (person(1, age=10), person(2), "too_new"),
+    (person(1, joined=2), person(2), "too_new"),
+])
+def test_gifts_refused_before_touching_the_database(db, giver, receiver, status):
+    assert run(shop.give(giver, receiver, 10))["status"] == status
+    assert not db.sql("wafi_give")
+
+
+def test_a_gift_goes_through_one_atomic_function(db):
+    assert run(shop.give(person(1), person(2), 10)) == {"status": "sent", "balance": 40}
+    assert db.sql("wafi_give")[0][1] == (1, 2, 10, shop.GIFT_CAP)
+
+
+@pytest.mark.parametrize("active,multiplier", [(1, 2), (None, 1)])
+def test_the_xp_boost_doubles_only_while_active(db, active, multiplier):
+    db.other = active
+    assert run(shop.xp_boost(1)) == multiplier
+
+
+def test_a_boost_multiplies_xp_and_never_coins(monkeypatch):
+    from cogs.gamification import xp
+    got = {}
+
+    async def streak(uid):
+        return {"xp_multiplier": 1.5}
+
+    async def add_xp(uid, amount):
+        got["xp"] = amount
+        return {"leveled_up": False}
+
+    async def boost(uid):
+        return 2
+
+    async def earn(uid, amount, source):
+        got["coins_base"] = amount
+    monkeypatch.setattr(xp, "streak_manager", NS(get_streak=streak))
+    monkeypatch.setattr(xp, "xp_manager", NS(add_xp=add_xp))
+    monkeypatch.setattr(xp.shop, "xp_boost", boost)
+    monkeypatch.setattr(xp.shop, "earn", earn)
+    run(xp.XPCog.award_xp(NS(), 1, 10, "message"))
+    assert got == {"xp": 30, "coins_base": 10}

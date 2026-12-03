@@ -9,7 +9,7 @@ import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { AdminShopItem, ShopItemInput, ShopKind, UserSearchResult } from "@/lib/api/types"
 
-const KINDS: Record<ShopKind, string> = { title: "Titre de profil", role: "Rôle Discord", streak_shield: "Protège-série" }
+const KINDS: Record<ShopKind, string> = { title: "Titre de profil", role: "Rôle Discord", streak_shield: "Protège-série", xp_boost: "Boost d’XP ×2" }
 const EMPTY: ShopItemInput = {
   kind: "title", name: "", description: "", price: 100, role_id: null, duration_days: null, enabled: true,
 }
@@ -105,8 +105,8 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
           </label>
           {form.kind !== "streak_shield" && (
             <label className={LABEL}>
-              Durée en jours (vide : définitif)
-              <input className={FIELD} type="number" min={1} value={form.duration_days ?? ""}
+              {form.kind === "xp_boost" ? "Durée en jours" : "Durée en jours (vide : définitif)"}
+              <input className={FIELD} type="number" min={1} required={form.kind === "xp_boost"} value={form.duration_days ?? ""}
                 onChange={e => set({ duration_days: e.target.value ? Number(e.target.value) : null })} />
             </label>
           )}
