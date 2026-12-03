@@ -388,8 +388,9 @@ async def delete_quest_template(template_id: int, user: dict = Depends(get_curre
 @router.get("/quests/active")
 async def get_active_quests(user: dict = Depends(get_current_user)):
     require_permission(user, "quests.manage")
-    from datetime import date
-    today = date.today()
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
     rows = await db.fetch("""
         SELECT q.*,
                COUNT(uqp.user_id)                                  AS participant_count,
@@ -406,8 +407,9 @@ async def get_active_quests(user: dict = Depends(get_current_user)):
 @router.post("/quests/deploy")
 async def deploy_weekly_quests(body: DeployQuestsBody, user: dict = Depends(get_current_user)):
     require_permission(user, "quests.manage")
-    from datetime import date, timedelta
-    today      = date.today()
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    today      = datetime.now(ZoneInfo("Europe/Paris")).date()
     week_start = today - timedelta(days=today.weekday())
     week_end   = week_start + timedelta(days=6)
 

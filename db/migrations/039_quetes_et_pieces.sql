@@ -28,9 +28,7 @@ RETURNS INTEGER LANGUAGE plpgsql AS $$
 DECLARE v_count INTEGER;
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtext('quest_deploy'));
-    IF NOT EXISTS (SELECT 1 FROM quest_templates WHERE is_enabled AND period = p_period) THEN
-        RETURN 0;
-    END IF;
+    -- Désactiver d'abord : sans modèle actif, les anciennes quêtes ne doivent pas rester payables.
     UPDATE weekly_quests SET is_active = FALSE WHERE is_active AND period = p_period;
     INSERT INTO weekly_quests (title, description, quest_type, target_value, xp_reward, icon, week_start, week_end, difficulty, period)
     SELECT DISTINCT ON (t.difficulty) t.title, t.description, t.quest_type, t.target_value, t.xp_reward, t.icon,

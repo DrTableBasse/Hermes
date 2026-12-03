@@ -117,5 +117,9 @@ BEGIN
     UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 401 AND quest_id = v_quest;
     UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 401 AND quest_id = v_quest;
     ASSERT (SELECT balance FROM wallets WHERE user_id = 401) = n + 10, 'quete difficile : 10, une fois, hors plafond';
+    UPDATE quest_templates SET is_enabled = FALSE WHERE period = 'daily';
+    ASSERT quest_deploy('daily', CURRENT_DATE, CURRENT_DATE) = 0, 'aucun modele';
+    ASSERT (SELECT count(*) FROM weekly_quests WHERE is_active AND period = 'daily') = 0, 'rien de perime ne reste payable';
+    UPDATE quest_templates SET is_enabled = TRUE WHERE period = 'daily';
 END $$;
 SELECT 'quetes OK';

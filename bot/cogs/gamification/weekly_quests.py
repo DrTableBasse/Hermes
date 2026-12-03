@@ -153,7 +153,7 @@ class WeeklyQuestsCog(commands.Cog):
         await interaction.followup.send(embed=embed, ephemeral=True)
         logger.info("Weekly quests manually reset by %s", interaction.user)
 
-    @tasks.loop(time=time(0, 0, tzinfo=ZoneInfo("Europe/Paris")))
+    @tasks.loop(time=time(0, 1, tzinfo=ZoneInfo("Europe/Paris")))
     async def weekly_quest_reset(self):
         await quest_manager.create_weekly_quests()  # nouvelles quêtes du jour ; de la semaine le lundi
         logger.info("Quêtes à jour")
