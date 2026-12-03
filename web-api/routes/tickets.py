@@ -4,6 +4,8 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
+import re
+
 from pydantic import BaseModel, Field, field_validator
 
 import bot_client
@@ -117,8 +119,16 @@ def _fields(raw) -> list[dict]:
              "placeholder": f.get("placeholder")} for f in data]
 
 
+def _stripped(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Ne peut pas être vide")
+    return value
+
+
 class TicketFieldIn(BaseModel):
     label: str = Field(min_length=1, max_length=45)
+    _trim = field_validator("label")(lambda cls, v: _stripped(v))
     required: bool = False
     long: bool = False
     placeholder: str | None = Field(default=None, max_length=100)
@@ -132,6 +142,20 @@ class TicketTypeUpdate(BaseModel):
     position: int = Field(default=0, ge=0, le=1000)
     enabled: bool = True
     fields: list[TicketFieldIn] = Field(min_length=1, max_length=5)
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v: str) -> str:
+        return _stripped(v)
+
+    @field_validator("emoji")
+    @classmethod
+    def _emoji(cls, v: str) -> str:
+        v = _stripped(v)
+        # Du texte (« Support ») ferait refuser toute la liste par Discord.
+        if re.fullmatch(r"[A-Za-z0-9_ ]+", v):
+            raise ValueError("L'emoji doit être un emoji, pas du texte")
+        return v
 
 
 class TicketTypeCreate(TicketTypeUpdate):

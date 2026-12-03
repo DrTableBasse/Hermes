@@ -196,3 +196,8 @@ def test_two_simultaneous_requests_from_one_member_create_a_single_ticket(monkey
 
     results = run(both())
     assert sorted(r.status for r in results) == ["already", "opened"] and len(st.created) == 1
+
+
+def test_a_type_without_fields_is_not_offered(monkeypatch):
+    monkeypatch.setattr(tt, "db_manager", FakeDb(rows=[row("vide", fields=[]), row("support", tid=2)]))
+    assert [t.slug for t in run(tt.load_types(1))] == ["support"]

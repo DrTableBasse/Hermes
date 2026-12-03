@@ -76,7 +76,8 @@ _SELECT = ("SELECT id, slug, label, emoji, description, prefix, position, enable
 async def load_types(guild_id: int, *, only_enabled: bool = True) -> list[TicketType]:
     where = "WHERE guild_id = $1" + (" AND enabled = TRUE" if only_enabled else "")
     rows = await db_manager.fetch(f"{_SELECT} {where} ORDER BY position, id", guild_id)
-    return [_to_type(r) for r in rows]
+    # Un type sans champ (ancien assistant) ne produirait qu'un formulaire vide.
+    return [t for t in (_to_type(r) for r in rows) if t.fields]
 
 
 async def get_type(type_id: int) -> Optional[TicketType]:
@@ -88,7 +89,7 @@ def validate_answers(ticket_type: TicketType,
                      answers: Sequence[str]) -> tuple[list[tuple[str, str]], list[str]]:
     """Associe chaque réponse à son libellé ; renvoie ``(paires nettoyées, erreurs)``."""
     if len(answers) != len(ticket_type.fields):
-        return [], ["Le formulaire ne correspond plus à ce type de ticket, recharge la page."]
+        return [], ["Le formulaire ne correspond plus à ce type de ticket, rouvre le formulaire."]
     clean: list[tuple[str, str]] = []
     errors: list[str] = []
     for spec, raw in zip(ticket_type.fields, answers):

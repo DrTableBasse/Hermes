@@ -47,3 +47,9 @@ def test_every_field_set_respects_the_discord_modal_limits():
             assert 1 <= len(field["label"]) <= 45
             assert isinstance(field["required"], bool) and isinstance(field["long"], bool)
         assert any(f["required"] for f in fields)
+
+
+def test_legacy_types_are_disabled_before_they_get_a_slug():
+    sql = _sql()
+    disable = sql.index("SET enabled = FALSE WHERE slug IS NULL")
+    assert disable < sql.index("SET slug = 'type-'")

@@ -255,3 +255,26 @@ def test_manual_refresh_reports_the_bot_answer(env, as_user):
     assert env["client"].post("/tickets/admin/panel/refresh").json() == {"panel_refreshed": False}
     env["bot_down"] = True
     assert env["client"].post("/tickets/admin/panel/refresh").status_code == 502
+
+
+@pytest.mark.parametrize("bad", [
+    mutate(emoji="Support"),
+    mutate(emoji="  "),
+    mutate(label="   "),
+    mutate(fields=[{**FIELDS[0], "label": "   "}]),
+])
+def test_text_emoji_and_blank_labels_are_rejected(env, as_user, bad):
+    as_user(perms=("tickets.manage",))
+    assert env["client"].post("/tickets/admin/types", json=bad).status_code == 422
+    assert not any("INSERT" in c[1] for c in env["db"].calls)
+
+
+def test_labels_are_trimmed_before_writing(env, as_user):
+    as_user(perms=("tickets.manage",))
+    env["db"].on("FROM ticket_panels", {"id": 3})
+    env["db"].on("SELECT 1 FROM ticket_types WHERE slug", None)
+    env["db"].on("COUNT(*) FROM ticket_types", 1)
+    env["db"].on("INSERT INTO ticket_types", {"id": 9})
+    env["client"].post("/tickets/admin/types", json=mutate(label="  Bug  ", emoji=" 🐛 "))
+    insert = next(c for c in env["db"].calls if "INSERT INTO ticket_types" in c[1])
+    assert "Bug" in insert[2] and "🐛" in insert[2]

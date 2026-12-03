@@ -8,6 +8,8 @@ ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFA
 ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS enabled  BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS fields   JSONB   NOT NULL DEFAULT '[]'::jsonb;
 
+-- Lignes de l'ancien assistant (migration 005) : sans formulaire, elles ne doivent pas apparaître dans la liste.
+UPDATE ticket_types SET enabled = FALSE WHERE slug IS NULL;
 UPDATE ticket_types SET slug = 'type-' || id WHERE slug IS NULL;
 ALTER TABLE ticket_types ALTER COLUMN slug SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS ticket_types_slug_idx ON ticket_types (slug);
