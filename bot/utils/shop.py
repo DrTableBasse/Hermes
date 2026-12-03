@@ -10,7 +10,9 @@ from utils.database import db_manager
 logger = logging.getLogger(__name__)
 
 DAILY_CAP = 100
-EARNING_SOURCES = ("message", "voice", "quest")
+# Pièces par évènement ; le vocal rapporte une pièce par minute. L'XP (10 par message) remplirait le plafond
+# en dix messages : le barème est donc séparé.
+COINS = {"message": lambda xp: 2, "voice": lambda xp: xp, "quest": lambda xp: 25}
 # Un rôle qui donne l'un de ces pouvoirs ne se vend pas.
 POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "manage_messages",
           "manage_webhooks", "manage_nicknames", "manage_expressions", "manage_threads", "manage_events",
@@ -20,11 +22,11 @@ POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "m
 
 async def earn(user_id: int, amount: int, source: str) -> None:
     """Gain d'activité, plafonné par jour. Ne lève jamais : l'XP ne dépend pas de la monnaie."""
-    if source not in EARNING_SOURCES or amount <= 0:
+    if source not in COINS or amount <= 0:
         return
     try:
         await db_manager.fetchrow("SELECT * FROM wafi_move($1, $2, $3, $4, $5, $6)",
-                                  user_id, int(amount), "earn", f"Activité : {source}", None, DAILY_CAP)
+                                  user_id, int(COINS[source](amount)), "earn", f"Activité : {source}", None, DAILY_CAP)
     except Exception as e:
         logger.warning("Gain de WafiPiece impossible pour %s : %s", user_id, e)
 
@@ -86,13 +88,34 @@ async def buy(guild, user_id: int, item_id: int) -> dict:
     if row["status"] != "bought":
         return {"status": row["status"]}
     if role is not None:
-        try:
-            await member.add_roles(role, reason="Achat à la boutique")
-        except discord.HTTPException as e:
-            logger.warning("Rôle acheté impossible à donner à %s : %s", user_id, e)
-            await refund(row["purchase_id"])
+        if not await _grant(member, role, row["purchase_id"]):
             return {"status": "failed"}
     return {"status": "bought", "balance": row["new_balance"]}
+
+
+async def _grant(member, role, purchase_id: int) -> bool:
+    """Donne le rôle payé ; au moindre échec (refus, réseau, délai), rembourse."""
+    try:
+        await member.add_roles(role, reason="Achat à la boutique")
+    except Exception as e:
+        logger.warning("Rôle acheté impossible à donner à %s : %s", member.id, e)
+        await refund(purchase_id)
+        return False
+    await db_manager.execute("UPDATE shop_purchases SET granted = TRUE WHERE id = $1", purchase_id)
+    return True
+
+
+async def repair_ungranted(guild) -> None:
+    """Achats débités dont le rôle n'a jamais été donné (bot arrêté entre les deux)."""
+    rows = await db_manager.fetch(
+        "SELECT id, user_id, role_id FROM shop_purchases WHERE status = 'active' AND kind = 'role' "
+        "AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id")
+    for row in rows:
+        member, role = guild.get_member(row["user_id"]), guild.get_role(row["role_id"])
+        if member is None or role is None:
+            await refund(row["id"])
+        else:
+            await _grant(member, role, row["id"])
 
 
 async def expire_due(guild) -> None:

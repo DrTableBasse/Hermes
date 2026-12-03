@@ -40,6 +40,7 @@ class ShopCog(commands.Cog):
     async def expire_loop(self):
         for guild in self.bot.guilds:
             try:
+                await shop.repair_ungranted(guild)
                 await shop.expire_due(guild)
             except Exception as e:
                 logger.error("Expiration de la boutique : %s", e)

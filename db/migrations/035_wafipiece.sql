@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS shop_purchases (
     name       VARCHAR(60) NOT NULL,
     price      INTEGER NOT NULL,
     role_id    BIGINT,
+    granted    BOOLEAN NOT NULL DEFAULT FALSE,
     status     VARCHAR(10) NOT NULL DEFAULT 'active'
                CHECK (status IN ('active', 'expired', 'used', 'refunded')),
     expires_at TIMESTAMPTZ,

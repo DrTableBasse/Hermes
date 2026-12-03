@@ -87,10 +87,11 @@ def db(monkeypatch):
 ROLE_ITEM = {"id": 3, "kind": "role", "name": "VIP", "price": 50, "role_id": 7}
 
 
-def test_activity_earns_with_the_daily_cap(db):
-    run(shop.earn(9, 12, "message"))
+@pytest.mark.parametrize("source,xp,coins", [("message", 10, 2), ("voice", 37, 37), ("quest", 160, 25)])
+def test_activity_earns_with_the_daily_cap(db, source, xp, coins):
+    run(shop.earn(9, xp, source))
     sql, args = db.sql("wafi_move")[0]
-    assert args == (9, 12, "earn", "Activité : message", None, shop.DAILY_CAP)
+    assert args == (9, coins, "earn", f"Activité : {source}", None, shop.DAILY_CAP)
 
 
 def test_other_sources_and_errors_earn_nothing(db, monkeypatch):
@@ -135,6 +136,37 @@ def test_discord_refusal_refunds(db):
     assert run(shop.buy(guild(Role(), Member(fail=True)), 1, 3))["status"] == "failed"
     sql, args = db.sql("'refunded'")[0]
     assert args == (5,) and "wafi_move" in sql
+
+
+@pytest.mark.parametrize("error", [asyncio.TimeoutError(), RuntimeError("reseau")])
+def test_any_failure_to_grant_refunds(db, error):
+    db.item = ROLE_ITEM
+    m = Member()
+
+    async def boom(role, reason=None):
+        raise error
+    m.add_roles = boom
+    assert run(shop.buy(guild(Role(), m), 1, 3))["status"] == "failed"
+    assert db.sql("'refunded'")
+
+
+def test_a_granted_role_is_marked_as_such(db):
+    db.item = ROLE_ITEM
+    run(shop.buy(guild(Role(), Member()), 1, 3))
+    assert db.sql("SET granted = TRUE")[0][1] == (5,)
+
+
+def test_a_role_paid_but_never_given_is_given_later(db):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    r, m = Role(), Member()
+    run(shop.repair_ungranted(guild(r, m)))
+    assert m.added == [r] and db.sql("SET granted = TRUE")
+
+
+def test_or_refunded_if_it_still_cannot_be_given(db):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    run(shop.repair_ungranted(guild(Role(), Member(fail=True))))
+    assert db.sql("'refunded'") and not db.sql("SET granted = TRUE")
 
 
 @pytest.mark.parametrize("status", ["funds", "owned", "unavailable"])

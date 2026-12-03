@@ -15,4 +15,30 @@ BEGIN
     ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 1) = (SELECT balance FROM wallets WHERE user_id = 1), 'registre = solde';
     ASSERT (SELECT expires_at > NOW() + INTERVAL '6 days' FROM shop_purchases WHERE user_id = 1), 'expiration';
 END $$;
+
+-- Requêtes telles qu'écrites dans le code : remboursement (deux fois), protège-série, achats à reprendre.
+WITH p AS (UPDATE shop_purchases SET status = 'refunded' WHERE id = (SELECT max(id) FROM shop_purchases WHERE user_id = 1 AND name = 'Titre') AND status = 'active' RETURNING user_id, price, name)
+SELECT m.* FROM p, LATERAL wafi_move(p.user_id, p.price, 'refund', 'Remboursement : ' || p.name) m;
+WITH p AS (UPDATE shop_purchases SET status = 'refunded' WHERE id = (SELECT max(id) FROM shop_purchases WHERE user_id = 1 AND name = 'Titre') AND status = 'active' RETURNING user_id, price, name)
+SELECT m.* FROM p, LATERAL wafi_move(p.user_id, p.price, 'refund', 'Remboursement : ' || p.name) m;
+DO $$
+DECLARE r RECORD; v_shield INTEGER;
+BEGIN
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 1) = 150, 'remboursement unique';
+    ASSERT (SELECT status FROM shop_purchases WHERE user_id = 1 AND name = 'Titre') = 'refunded', 'statut';
+    INSERT INTO shop_items (id, kind, name, price) VALUES (901, 'streak_shield', 'Bouclier', 10);
+    SELECT * INTO r FROM wafi_buy(1, 901); ASSERT r.status = 'bought', 'bouclier';
+    FOR i IN 1..2 LOOP
+        v_shield := NULL;
+        UPDATE shop_purchases SET status = 'used' WHERE id = (SELECT id FROM shop_purchases
+            WHERE user_id = 1 AND kind = 'streak_shield' AND status = 'active' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING id INTO v_shield;
+        ASSERT (v_shield IS NOT NULL) = (i = 1), 'bouclier consomme une fois';
+    END LOOP;
+    PERFORM id, user_id, role_id FROM shop_purchases WHERE status = 'active' AND kind = 'role'
+        AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id;
+    PERFORM 1 FROM shop_purchases WHERE user_id = 1 AND role_id = 5 AND status = 'active'
+        AND id <> 0 AND (expires_at IS NULL OR expires_at > NOW());
+    ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 1) = (SELECT balance FROM wallets WHERE user_id = 1), 'registre = solde';
+END $$;
 SELECT 'wafi OK';
