@@ -1,7 +1,7 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
-from utils.command_manager import CommandStatusManager
+from utils.command_manager import CommandStatusManager, toggleable_names
 from utils.decorators import administration_only
 from utils.embed_style import hermes_embed, Colors
 
@@ -10,9 +10,28 @@ class CommandManagementCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
+    async def _known_command(self, interaction: discord.Interaction, command_name: str) -> str | None:
+        """Nom complet normalisé, ou ``None`` après avoir répondu que la commande est inconnue."""
+        name = " ".join(command_name.lstrip("/ ").split()).lower()
+        tree = self.bot.tree
+        known = toggleable_names([*tree.get_commands(), *tree.get_commands(guild=interaction.guild)])
+        if name in known:
+            return name
+        close = sorted(k for k in known if name in k.split())
+        hint = " Essayez : " + ", ".join(f"`/{k}`" for k in close) + "." if close else ""
+        await interaction.response.send_message(
+            embed=hermes_embed(description=f"❌ `/{name}` est inconnue ou non désactivable.{hint}",
+                               color=Colors.RED),
+            ephemeral=True,
+        )
+        return None
+
     @app_commands.command(name="enable-command", description="Activer une commande")
     @administration_only()
     async def enable_command(self, interaction: discord.Interaction, command_name: str):
+        command_name = await self._known_command(interaction, command_name)
+        if command_name is None:
+            return
         await CommandStatusManager.set(command_name, True, interaction.guild_id,
                                        actor_name=interaction.user.display_name)
         await interaction.response.send_message(
@@ -23,6 +42,9 @@ class CommandManagementCog(commands.Cog):
     @app_commands.command(name="disable-command", description="Désactiver une commande")
     @administration_only()
     async def disable_command(self, interaction: discord.Interaction, command_name: str):
+        command_name = await self._known_command(interaction, command_name)
+        if command_name is None:
+            return
         await CommandStatusManager.set(command_name, False, interaction.guild_id,
                                        actor_name=interaction.user.display_name)
         await interaction.response.send_message(

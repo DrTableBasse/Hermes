@@ -30,7 +30,7 @@ class MyCog(commands.Cog):
         ...
 ```
 
-`@command_enabled()` always queries the DB (cache bypassed) and sends an ephemeral error if the command is disabled. **Never skip this decorator.**
+`@command_enabled()` always queries the DB (cache bypassed) and sends an ephemeral error if the command is disabled. The key in `command_status` is the full name (`qualified_name`, e.g. `tombola creer`), read per guild; only decorated commands can be disabled. **Never skip this decorator.**
 
 ---
 

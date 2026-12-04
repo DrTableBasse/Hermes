@@ -137,6 +137,6 @@ def test_report_command_is_for_the_staff_like_the_buttons(monkeypatch):
         async def send_message(self, text=None, **kw):
             sent.append(text)
 
-    inter = NS(user=NS(), guild=NS(id=1), guild_id=1, command=NS(name="rapport"), response=Resp())
+    inter = NS(user=NS(), guild=NS(id=1), guild_id=1, command=NS(name="rapport", qualified_name="moderation rapport"), response=Resp())
     run(cog.rapport.callback(cog, inter))
     assert sent and "staff" in sent[0].lower() and st.stats_calls == []
