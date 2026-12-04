@@ -19,7 +19,11 @@ REFUSALS = {
     "unavailable": "Cet article n'est plus en vente.",
     "not_member": "Membre introuvable sur le serveur.",
     "role_unavailable": "Ce rôle n'est pas disponible pour le moment.",
-    "failed": "Discord a refusé le rôle : tu as été remboursé.",
+    "failed": "Discord a refusé : tu as été remboursé.",
+    "muted": "Impossible tant que tu es mute.",
+    "banned": "La location de salon t'est interdite.",
+    "full": "Tous les salons sont loués pour le moment.",
+    "no_category": "La location de salons n'est pas encore ouverte.",
 }
 
 

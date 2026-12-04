@@ -159,6 +159,10 @@ async def buy(guild, user_id: int, item_id: int) -> dict:
     item = await db_manager.fetchrow("SELECT * FROM shop_items WHERE id = $1 AND enabled", item_id)
     if item is None:
         return {"status": "unavailable"}
+    if item["kind"] == "voice_room":  # un salon se loue : jamais de débit par wafi_buy
+        from utils import voice_rooms
+        result = await voice_rooms.rent(guild, user_id)
+        return {**result, "status": "bought"} if result["status"] == "rented" else result
     member = guild.get_member(user_id)
     if member is None:
         return {"status": "not_member"}

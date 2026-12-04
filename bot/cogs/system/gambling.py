@@ -219,7 +219,7 @@ class GamblingCog(commands.Cog):
                             billets: app_commands.Range[int, 1, 20] = 5, article: int | None = None):
         await interaction.response.defer(ephemeral=True)
         if article is not None:
-            item = next((i for i in await shop.enabled_items() if i["id"] == article), None)
+            item = next((i for i in await shop.enabled_items() if i["id"] == article and i["kind"] != "voice_room"), None)
             if item is None:
                 await interaction.followup.send("Cet article n'est pas en vente.", ephemeral=True)
                 return
@@ -237,7 +237,7 @@ class GamblingCog(commands.Cog):
     async def prize_choices(self, interaction: discord.Interaction, current: str):
         needle = current.lower()
         return [app_commands.Choice(name=i["name"][:100], value=i["id"])
-                for i in await shop.enabled_items() if needle in i["name"].lower()][:25]
+                for i in await shop.enabled_items() if i["kind"] != "voice_room" and needle in i["name"].lower()][:25]
 
     @pari.command(name="creer", description="Ouvrir un pari dans ce salon (tu ne pourras pas y miser)")
     @app_commands.describe(question="La question du pari", choix1="Premier choix", choix2="Deuxième choix",
