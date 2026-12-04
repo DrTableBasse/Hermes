@@ -90,7 +90,7 @@ export function NotificationBell() {
       {open && (
         <div
           id={panelId}
-          className="absolute top-[calc(100%+10px)] right-0 z-50 w-80 max-w-full rounded-2xl border border-white/10 bg-panel-2 shadow-[0_24px_50px_rgb(0_0_0/0.5)]"
+          className="absolute top-[calc(100%+10px)] right-0 z-50 w-80 max-[640px]:max-w-full rounded-2xl border border-white/10 bg-panel-2 shadow-[0_24px_50px_rgb(0_0_0/0.5)]"
         >
           <div className="flex items-center justify-between border-b border-line p-3">
             <span className="text-sm font-semibold">Notifications</span>

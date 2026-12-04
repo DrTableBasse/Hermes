@@ -109,6 +109,15 @@ describe("NotificationBell", () => {
     expect(screen.getByRole("link", { name: /Ton salon vocal expire/ }).getAttribute("href")).toBe("/boutique")
   })
 
+  // jsdom ne calcule pas la mise en page : on garde la règle qui l'écrasait à la largeur du bouton.
+  it("le panneau n’est borné au parent que sur petit écran", async () => {
+    await mount()
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))
+    const classes = screen.getByText("Notifications").parentElement!.parentElement!.className.split(" ")
+    expect(classes).not.toContain("max-w-full")
+    expect(classes).toContain("max-[640px]:max-w-full")
+  })
+
   it("les autres notifications ne sont pas des liens", async () => {
     await mount()
     fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))
