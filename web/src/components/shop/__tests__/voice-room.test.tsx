@@ -118,7 +118,7 @@ describe("VoiceRoomAdmin : droits et pagination", () => {
     await click("Journal")
     await click("Messages plus anciens")
     expect(rooms.messages).toHaveBeenLastCalledWith(7, "90")
-    expect(document.body.textContent).toMatch(/ancien[sS]*récent/)
+    expect(document.body.textContent).toMatch(/ancien[^]*récent/)
     expect(screen.queryByRole("button", { name: "Messages plus anciens" })).toBeNull()
   })
 })
