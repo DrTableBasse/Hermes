@@ -18,7 +18,11 @@ _REFUSALS = {
     "unavailable": (404, "Cet article n'est plus en vente."),
     "not_member": (403, "Rejoins d'abord le serveur Discord."),
     "role_unavailable": (409, "Ce rôle n'est pas disponible pour le moment."),
-    "failed": (502, "Discord a refusé le rôle : tu as été remboursé."),
+    "failed": (502, "Discord a refusé : tu as été remboursé."),
+    "muted": (403, "Impossible tant que tu es mute."),
+    "banned": (403, "La location de salon t'est interdite."),
+    "full": (409, "Tous les salons sont loués pour le moment."),
+    "no_category": (409, "La location de salons n'est pas encore ouverte."),
 }
 
 
@@ -77,7 +81,7 @@ async def title(user_id: int = Path(ge=1, le=9_223_372_036_854_775_807)):
 # ── Administration ───────────────────────────────────────────────────────────
 
 class ItemIn(BaseModel):
-    kind: Literal["role", "title", "streak_shield", "xp_boost"]
+    kind: Literal["role", "title", "streak_shield", "xp_boost", "voice_room"]
     name: str = Field(min_length=1, max_length=60)
     description: str = Field(default="", max_length=200)
     price: int = Field(ge=1, le=1_000_000)
@@ -93,6 +97,8 @@ class ItemIn(BaseModel):
             raise ValueError("Un boost d'XP a une durée.")
         if self.kind == "streak_shield":
             self.duration_days = None  # consommé à l'usage, pas à la date
+        if self.kind == "voice_room":
+            self.duration_days = 7  # le prix est à la semaine
         return self
 
 
@@ -105,6 +111,12 @@ async def _check_role(item: ItemIn) -> int | None:
     if result.get("problem"):
         raise HTTPException(status_code=422, detail=result["problem"])
     return int(item.role_id)
+
+
+async def _single_voice_room(item: ItemIn, item_id: int = 0) -> None:
+    if item.kind == "voice_room" and await db.fetchval(
+            "SELECT id FROM shop_items WHERE kind = 'voice_room' AND id <> $1", item_id):
+        raise HTTPException(status_code=409, detail="La boutique a déjà un article de salon vocal.")
 
 
 def _values(item: ItemIn, role_id: int | None) -> tuple:
@@ -122,6 +134,7 @@ async def admin_items(user: dict = Depends(get_current_user)):
 @router.post("/admin/items")
 async def create_item(body: ItemIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
+    await _single_voice_room(body)
     row = await db.fetchrow(
         "INSERT INTO shop_items (kind, name, description, price, role_id, duration_days, enabled) "
         "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id", *_values(body, await _check_role(body)))
@@ -131,6 +144,7 @@ async def create_item(body: ItemIn, user: dict = Depends(get_current_user)):
 @router.put("/admin/items/{item_id}")
 async def update_item(item_id: int, body: ItemIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
+    await _single_voice_room(body, item_id)
     row = await db.fetchrow(
         "UPDATE shop_items SET kind = $1, name = $2, description = $3, price = $4, role_id = $5, "
         "duration_days = $6, enabled = $7 WHERE id = $8 RETURNING id",

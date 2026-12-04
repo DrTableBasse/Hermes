@@ -1648,3 +1648,27 @@ async def shop_pieces(req: ShopPiecesIn):
 async def shop_role_check(role_id: int):
     from utils import shop
     return {"problem": await shop.role_problem(_get_guild(), role_id)}
+
+
+# ── Salons vocaux loués ───────────────────────────────────────────────────────
+
+class VoiceRoomMemberIn(BaseModel):
+    user_id: int
+
+
+@app.post("/voice-rooms/renew", dependencies=[Depends(_require_token)])
+async def voice_room_renew(req: VoiceRoomMemberIn):
+    from utils import voice_rooms
+    return await voice_rooms.renew(_get_guild(), req.user_id)
+
+
+@app.post("/voice-rooms/abandon", dependencies=[Depends(_require_token)])
+async def voice_room_abandon(req: VoiceRoomMemberIn):
+    from utils import voice_rooms
+    return await voice_rooms.abandon(req.user_id)
+
+
+@app.post("/voice-rooms/{rental_id}/end", dependencies=[Depends(_require_token)])
+async def voice_room_end(rental_id: int):
+    from utils import voice_rooms
+    return {"ended": await voice_rooms.end(_get_guild(), rental_id, "staff")}
