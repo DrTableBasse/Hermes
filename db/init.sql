@@ -946,6 +946,7 @@ CREATE TABLE IF NOT EXISTS shop_purchases (
     status     VARCHAR(10) NOT NULL DEFAULT 'active'
                CHECK (status IN ('active', 'expired', 'used', 'refunded')),
     expires_at TIMESTAMPTZ,
+    reminded_for TIMESTAMPTZ,  -- échéance dont le rappel est parti
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_shop_purchases_user ON shop_purchases (user_id, status);
