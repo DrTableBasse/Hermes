@@ -24,6 +24,8 @@ POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "m
           "mute_members", "deafen_members", "move_members")
 
 
+# Rôles vendables bien qu'ils ouvrent un salon (voir le salon seulement, jamais un pouvoir).
+CHANNEL_ROLE_IDS = frozenset({1336395680209698997})  # ⭐ Super-Membre
 RESERVED_NAMES = {"administration", "modération", "rédacteur", "mute"}
 _USED_ROLE = (
     "SELECT 1 WHERE EXISTS (SELECT 1 FROM role_rules WHERE role_id = $1) "
@@ -140,7 +142,8 @@ async def role_problem(guild, role_id: int) -> str | None:
         return "Ce rôle sert déjà à Hermes (réglage, droits, règle ou automod)."
     for channel in guild.channels:
         allow = channel.overwrites_for(role).pair()[0]
-        if allow.view_channel or any(getattr(allow, p, False) for p in POWERS):
+        opens = allow.view_channel and role_id not in CHANNEL_ROLE_IDS
+        if opens or any(getattr(allow, p, False) for p in POWERS):
             return "Ce rôle ouvre un salon ou y donne des pouvoirs."
     return None
 
@@ -227,6 +230,34 @@ async def _compensate(member, row) -> None:
                           "et la valeur du lot (au plus le pot) est versée sur ton /portefeuille.")
     except discord.HTTPException as e:
         logger.info("MP de compensation impossible à %s : %s", member.id, e)
+
+
+async def remind_expiring(guild) -> None:
+    """Prévient une fois par échéance, 48 h avant la fin d'un rôle loué plus de 48 h."""
+    # Réservé avant l'envoi : un MP fermé n'est pas retenté, une échéance prolongée redonne un rappel.
+    rows = await db_manager.fetch(
+        "UPDATE shop_purchases SET reminded_for = expires_at WHERE kind = 'role' AND status = 'active' AND granted "
+        "AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '48 hours' "
+        "AND expires_at - created_at > INTERVAL '48 hours' AND reminded_for IS DISTINCT FROM expires_at "
+        "RETURNING user_id, name, expires_at")
+    for row in rows:
+        member = guild.get_member(row["user_id"])
+        if member is None:
+            continue
+        try:
+            await member.send(f"⏳ Ton rôle « {row['name']} » se termine "
+                              f"{discord.utils.format_dt(row['expires_at'], 'R')}. "
+                              "Tu pourras le racheter à la /boutique après l’échéance.")
+        except discord.HTTPException as e:
+            logger.info("Rappel de rôle impossible à %s : %s", row["user_id"], e)
+
+
+async def make_permanent(user_id: int) -> list[str]:
+    """Retire l'échéance des rôles loués en cours (donateur) ; les pièces ne sont pas rendues."""
+    rows = await db_manager.fetch(
+        "UPDATE shop_purchases SET expires_at = NULL WHERE user_id = $1 AND kind = 'role' AND status = 'active' "
+        "AND expires_at > NOW() RETURNING name", user_id)
+    return [row["name"] for row in rows]
 
 
 async def expire_due(guild) -> None:
