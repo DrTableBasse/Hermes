@@ -125,3 +125,30 @@ def test_an_item_used_by_an_open_raffle_is_not_deleted(env):
     env["db"].on("DELETE FROM shop_items", refuse)
     r = env["client"].delete("/shop/admin/items/3")
     assert r.status_code == 409 and "tombola" in r.json()["detail"]
+
+
+def test_events_need_a_session_and_use_its_identity(env):
+    assert env["client"].get("/shop/events").status_code == 401
+    assert env["client"].post("/shop/events/3/stake", json={"qty": 1}).status_code == 401
+    env["as_user"]()
+    env["check"] = {"events": [{"id": 3}]}
+    assert env["client"].get("/shop/events").json() == {"events": [{"id": 3}]}
+    env["result"] = {"status": "ok", "balance": 2}
+    r = env["client"].post("/shop/events/3/stake", json={"qty": 2, "choice": 1, "user_id": 1})
+    assert r.json() == {"balance": 2}
+    assert env["posts"] == [("/shop/events/3/stake", {"user_id": 9, "choice": 1, "qty": 2})]
+
+
+@pytest.mark.parametrize("status,code", [("closed", 409), ("funds", 409), ("creator", 403), ("other_choice", 409),
+                                         ("max", 409), ("not_member", 403)])
+def test_stake_refusals(env, status, code):
+    env["as_user"]()
+    env["result"] = {"status": status}
+    assert env["client"].post("/shop/events/3/stake", json={"qty": 1}).status_code == code
+
+
+@pytest.mark.parametrize("body", [{"qty": 0}, {"qty": 101}, {"qty": 1, "choice": 4}, {}])
+def test_stake_validation(env, body):
+    env["as_user"]()
+    assert env["client"].post("/shop/events/3/stake", json=body).status_code == 422
+    assert env["posts"] == []

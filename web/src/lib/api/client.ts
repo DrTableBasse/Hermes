@@ -4,6 +4,7 @@
  */
 import type {
   AdminShopItem,
+  ShopEvent,
   VoiceRoomAdminData,
   VoiceRoomMessage,
   ShopItemInput,
@@ -204,6 +205,9 @@ export const api = {
   },
   shop: {
     buy: (itemId: number) => request<{ balance: number }>("/shop/buy", send("POST", { item_id: itemId })),
+    events: () => request<{ events: ShopEvent[] }>("/shop/events"),
+    stake: (eventId: number, choice: number, qty: number) =>
+      request<{ balance: number }>(`/shop/events/${seg(eventId)}/stake`, send("POST", { choice, qty })),
     adminItems: () => request<{ items: AdminShopItem[] }>("/shop/admin/items"),
     createItem: (data: ShopItemInput) => request<{ id: number }>("/shop/admin/items", send("POST", data)),
     updateItem: (id: number, data: ShopItemInput) =>

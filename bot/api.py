@@ -1655,6 +1655,31 @@ async def shop_role_check(role_id: int):
     return {"problem": await shop.role_problem(_get_guild(), role_id)}
 
 
+class EventStakeIn(BaseModel):
+    user_id: int
+    choice: int = Field(ge=0, le=3)
+    qty: int = Field(ge=1, le=100)
+
+
+@app.get("/shop/events", dependencies=[Depends(_require_token)])
+async def shop_events(user_id: int):
+    from utils import site_events
+    return {"events": await site_events.listing(_get_guild(), user_id)}
+
+
+@app.post("/shop/events/{event_id}/stake", dependencies=[Depends(_require_token)])
+async def shop_event_stake(event_id: int, req: EventStakeIn):
+    from cogs.system.gambling import refresh
+    from utils import site_events
+    result = await site_events.stake(_get_guild(), req.user_id, event_id, req.choice, req.qty)
+    if result["status"] == "ok":
+        try:  # la mise est faite : une annonce non rafraîchie ne doit pas la faire croire perdue
+            await refresh(_get_bot(), event_id)
+        except Exception as e:
+            logging.getLogger(__name__).warning("Annonce %s non rafraîchie : %s", event_id, e)
+    return result
+
+
 # ── Salons vocaux loués ───────────────────────────────────────────────────────
 
 class VoiceRoomMemberIn(BaseModel):
