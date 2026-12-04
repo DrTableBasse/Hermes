@@ -196,3 +196,54 @@ BEGIN
     ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 501) = (SELECT balance - 100 FROM wallets WHERE user_id = 501), 'registre = mouvements';
 END $$;
 SELECT 'paris OK';
+
+-- Quêtes : un seul paiement (XP et pièces) par membre et par (period, week_start, difficulty), même après redéploiement.
+DO $$
+DECLARE
+    v_q INTEGER; v_n INTEGER; v_coins INTEGER;
+BEGIN
+    INSERT INTO user_voice_data (user_id, username) VALUES (7700, 'q1'), (7701, 'q2') ON CONFLICT DO NOTHING;
+    PERFORM quest_deploy('daily', DATE '2031-01-06', DATE '2031-01-06');
+    SELECT id INTO v_q FROM weekly_quests WHERE is_active AND period = 'daily' AND difficulty = 'easy';
+    INSERT INTO user_quest_progress (user_id, quest_id, completed) VALUES (7700, v_q, TRUE);
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 7700 AND quest_id = v_q;
+    GET DIAGNOSTICS v_n = ROW_COUNT; ASSERT v_n = 1, 'premier paiement';
+    SELECT balance INTO v_coins FROM wallets WHERE user_id = 7700; ASSERT v_coins = 3, 'pieces de quete';
+
+    PERFORM quest_deploy('daily', DATE '2031-01-06', DATE '2031-01-06');  -- redéploiement forcé
+    SELECT id INTO v_q FROM weekly_quests WHERE is_active AND period = 'daily' AND difficulty = 'easy';
+    INSERT INTO user_quest_progress (user_id, quest_id, completed) VALUES (7700, v_q, TRUE), (7701, v_q, TRUE);
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 7700 AND quest_id = v_q;
+    GET DIAGNOSTICS v_n = ROW_COUNT; ASSERT v_n = 0, 'redeploiement : aucun versement XP';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 7700) = 3, 'redeploiement : aucune piece';
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 7701 AND quest_id = v_q;
+    GET DIAGNOSTICS v_n = ROW_COUNT; ASSERT v_n = 1, 'autre membre paye';
+
+    PERFORM quest_deploy('daily', DATE '2031-01-07', DATE '2031-01-07');  -- lendemain
+    SELECT id INTO v_q FROM weekly_quests WHERE is_active AND period = 'daily' AND difficulty = 'easy';
+    INSERT INTO user_quest_progress (user_id, quest_id, completed) VALUES (7700, v_q, TRUE);
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 7700 AND quest_id = v_q;
+    GET DIAGNOSTICS v_n = ROW_COUNT; ASSERT v_n = 1, 'lendemain paye';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 7700) = 6, 'lendemain : pieces';
+
+    -- Même date, autre période : payé. Deux hebdos de même clé réclamées d'un seul coup : une seule.
+    FOR i IN 1..2 LOOP
+        PERFORM quest_deploy('weekly', DATE '2031-01-06', DATE '2031-01-12');
+        SELECT id INTO v_q FROM weekly_quests WHERE is_active AND period = 'weekly' AND difficulty = 'easy';
+        INSERT INTO user_quest_progress (user_id, quest_id, completed) VALUES (7700, v_q, TRUE);
+    END LOOP;
+    UPDATE user_quest_progress SET xp_claimed = TRUE WHERE user_id = 7700 AND completed AND NOT xp_claimed
+        AND quest_id IN (SELECT id FROM weekly_quests WHERE period = 'weekly');
+    GET DIAGNOSTICS v_n = ROW_COUNT; ASSERT v_n = 1, 'une seule hebdo payee';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 7700) = 9, 'hebdo : pieces une fois';
+END $$;
+-- Rattrapage (requête de QuestManager.pending_users) : les quêtes non payables ne reviennent pas.
+DO $$
+BEGIN
+    ASSERT NOT EXISTS (SELECT DISTINCT p.user_id FROM user_quest_progress p
+            JOIN weekly_quests q ON q.id = p.quest_id
+            WHERE p.completed = TRUE AND p.xp_claimed = FALSE AND p.user_id IN (7700, 7701)
+              AND NOT EXISTS (SELECT 1 FROM quest_payouts d WHERE d.user_id = p.user_id AND d.period = q.period
+                              AND d.week_start = q.week_start AND d.difficulty = q.difficulty)), 'rattrapage';
+END $$;
+SELECT 'quetes sans double paiement OK';

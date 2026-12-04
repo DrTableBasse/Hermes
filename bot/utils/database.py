@@ -473,8 +473,11 @@ class QuestManager:
     async def pending_users(self) -> List[int]:
         """Membres ayant des défis terminés (toutes semaines) dont la récompense n'est pas versée."""
         rows = await self.db.fetch("""
-            SELECT DISTINCT user_id FROM user_quest_progress
-            WHERE completed = TRUE AND xp_claimed = FALSE
+            SELECT DISTINCT p.user_id FROM user_quest_progress p
+            JOIN weekly_quests q ON q.id = p.quest_id
+            WHERE p.completed = TRUE AND p.xp_claimed = FALSE
+              AND NOT EXISTS (SELECT 1 FROM quest_payouts d WHERE d.user_id = p.user_id AND d.period = q.period
+                              AND d.week_start = q.week_start AND d.difficulty = q.difficulty)
         """)
         return [r['user_id'] for r in rows]
 

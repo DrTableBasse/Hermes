@@ -468,6 +468,47 @@ def test_quest_coins_are_not_paid_twice_by_the_xp_path(db):
     assert not db.sql("wafi_move")
 
 
+def test_a_redeployed_quest_pays_nothing_and_the_next_period_pays(db, monkeypatch):
+    """La base refuse le second paiement d'une même clé (ci/test-wafi.sql) ; ici, le bot ne verse alors rien."""
+    from cogs.gamification import weekly_quests as wq
+    paid, awarded, notes = set(), [], []
+
+    async def claim_xp(uid, quest_id):
+        key = (uid, {1: "lundi", 2: "lundi", 3: "mardi"}[quest_id])  # 2 : redéploiement du même jour
+        if key in paid:
+            return None
+        paid.add(key)
+        return 20
+
+    async def award_xp(uid, amount, source):
+        awarded.append(amount)
+
+    async def create(*a):
+        notes.append(a)
+
+    async def nothing(uid):
+        return None
+
+    monkeypatch.setattr(wq, "quest_manager", NS(claim_xp=claim_xp))
+    monkeypatch.setattr(wq, "notification_manager", NS(create=create))
+    cog = NS(bot=NS(get_cog=lambda name: NS(award_xp=award_xp)), _check_quest_achievements=nothing)
+    got = [run(wq.WeeklyQuestsCog.grant(cog, 1, {"id": i, "title": "q"})) for i in (1, 2, 3)]
+    assert got == [20, None, 20]
+    assert awarded == [20, 20] and len(notes) == 2
+
+
+def test_catch_up_ignores_unpayable_quests():
+    from utils.database import QuestManager
+    seen = []
+
+    async def fetch(sql, *a):
+        seen.append(sql)
+        return []
+
+    assert run(QuestManager(NS(fetch=fetch)).pending_users()) == []
+    assert "NOT EXISTS (SELECT 1 FROM quest_payouts" in seen[0]
+
+
 def test_a_bump_pays_through_the_capped_move(db):
     run(shop.bump_reward(9))
     assert db.sql("wafi_move")[0][1] == (9, 5, "bump", "Bump du serveur", None, 60)
