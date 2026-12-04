@@ -81,10 +81,9 @@ async def refresh(bot, event_id: int) -> None:
     event = await events.get(event_id)
     if event is None or not event["message_id"]:
         return
-    channel = bot.get_channel(event["channel_id"])
-    if channel is None:
-        return
     try:
+        # Fil archivé ou cache incomplet : on va chercher le salon.
+        channel = bot.get_channel(event["channel_id"]) or await bot.fetch_channel(event["channel_id"])
         message = channel.get_partial_message(event["message_id"])
         await message.edit(embed=render(event, await events.totals(event_id)), view=view_for(event))
     except discord.HTTPException as e:
