@@ -29,7 +29,7 @@ class VoiceRoomsCog(commands.Cog):
         guild = self.bot.get_guild(int(os.getenv("GUILD_ID", "0")))
         if guild is None or not guild.chunked:
             return
-        for job in (rooms.repair_pending, rooms.expire, rooms.remind):
+        for job in (rooms.repair_pending, rooms.expire, rooms.restore_access, rooms.remind):
             try:
                 await job(guild)
             except Exception as e:
@@ -59,13 +59,17 @@ class VoiceRoomsCog(commands.Cog):
         if before.roles == after.roles:
             return
         role_id = await rooms.mute_role_id(after.guild.id)
-        if not any(r.id == role_id for r in after.roles) or any(r.id == role_id for r in before.roles):
+        muted = any(r.id == role_id for r in after.roles)
+        if muted == any(r.id == role_id for r in before.roles):
             return
-        for row in await db_manager.fetch("SELECT channel_id FROM voice_rentals WHERE status = 'active'"):
+        if not muted:
+            await rooms.restore_access(after.guild, after.id)
+            return
+        for row in await db_manager.fetch("SELECT user_id, channel_id FROM voice_rentals WHERE status = 'active'"):
             channel = after.guild.get_channel(row["channel_id"])
             if channel is not None:
                 try:
-                    await perms.revoke_allows(channel, after)
+                    await perms.revoke_allows(channel, after, keep_view=row["user_id"] == after.id)
                 except discord.HTTPException as e:
                     logger.warning("Droits d'un membre muté non retirés sur %s : %s", channel.id, e)
 

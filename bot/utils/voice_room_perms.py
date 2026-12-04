@@ -99,10 +99,21 @@ async def unblock(channel, member) -> None:
         await channel.set_permissions(member, overwrite=None, reason="Débloqué par le locataire")
 
 
-async def revoke_allows(channel, member) -> None:
-    """Retire une autorisation propre (mute) sans lever un blocage."""
+async def revoke_allows(channel, member, *, keep_view: bool = False) -> None:
+    """Retire une autorisation propre (mute) sans lever un blocage.
+
+    `keep_view` (le locataire) : « voir » reste, sans « se connecter » ; c'est ce qui dit, à la levée,
+    qu'il avait son accès à lui (salon verrouillé)."""
     if channel.overwrites_for(member).connect:
-        await channel.set_permissions(member, overwrite=None, reason="Membre muté")
+        left = discord.PermissionOverwrite(view_channel=True) if keep_view else None
+        await channel.set_permissions(member, overwrite=left, reason="Membre muté")
+
+
+async def restore_renter(channel, renter) -> None:
+    """Mute levé : rend « se connecter » au locataire marqué par `revoke_allows`."""
+    overwrite = channel.overwrites_for(renter)
+    if overwrite.view_channel and overwrite.connect is None:
+        await channel.set_permissions(renter, overwrite=_access(), reason="Mute levé")
 
 
 def rename_problem(cfg, name: str) -> str | None:

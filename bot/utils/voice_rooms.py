@@ -232,6 +232,27 @@ async def _notify(member, rental, hours: int) -> None:
         logger.info("MP fermés pour %s : rappel sur le site seulement", member.id)
 
 
+async def restore_access(guild, user_id: int | None = None) -> None:
+    """Accorde l'accès des locataires à leur mute : retiré s'il manque encore, rendu une fois levé.
+
+    Seul le rôle compte, comme pour le retrait : à la levée, le cas est encore ouvert."""
+    rows = await db_manager.fetch("SELECT user_id, channel_id FROM voice_rentals WHERE status = 'active'")
+    role_id = await mute_role_id(guild.id)
+    for row in rows:
+        if user_id is not None and row["user_id"] != user_id:
+            continue
+        member, channel = guild.get_member(row["user_id"]), guild.get_channel(row["channel_id"])
+        if member is None or channel is None:
+            continue
+        try:
+            if any(r.id == role_id for r in member.roles):
+                await perms.revoke_allows(channel, member, keep_view=True)
+            else:
+                await perms.restore_renter(channel, member)
+        except discord.HTTPException as e:
+            logger.warning("Accès du locataire non réglé sur %s : %s", channel.id, e)
+
+
 async def expire(guild) -> None:
     """Salons échus, et ceux dont le locataire est parti pendant que le bot était arrêté."""
     rows = await db_manager.fetch(

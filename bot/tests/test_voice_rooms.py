@@ -412,6 +412,56 @@ def test_gaining_mute_role_removes_member_allows_only(db):
     assert invited not in channel.overwrites and blocked in channel.overwrites
 
 
+@pytest.mark.parametrize("locked,muted,restored", [
+    (True, False, True),    # mute levé : le locataire retrouve son salon verrouillé
+    (True, True, False),    # toujours mute : rien
+    (False, False, False),  # salon ouvert : les rôles suffisent
+])
+def test_restore_access_after_mute(db, locked, muted, restored):
+    guild, channel = base()
+    renter = guild.get_member(1)
+    if locked:
+        run(perms.lock(guild, channel, renter))
+        run(perms.revoke_allows(channel, renter, keep_view=True))
+    renter.roles = [guild.get_role(MUTE.id) or MUTE] if muted else []
+    guild.channels_by_id[100] = channel
+    db.rows = [{"user_id": 1, "channel_id": 100}]
+    run(rooms.restore_access(guild))
+    assert perms.is_locked(channel, renter) is restored
+
+
+def test_restore_access_targets_one_member(db):
+    guild, channel = base()
+    renter = guild.get_member(1)
+    run(perms.lock(guild, channel, renter))
+    run(perms.revoke_allows(channel, renter, keep_view=True))
+    guild.channels_by_id[100] = channel
+    db.rows = [{"user_id": 1, "channel_id": 100}]
+    run(rooms.restore_access(guild, user_id=2))
+    assert not perms.is_locked(channel, renter)
+
+
+def test_never_locked_room_in_private_category_gets_no_allow(db):
+    guild, channel = base()
+    channel.overwrites[EVERYONE] = discord.PermissionOverwrite(connect=False)  # héritée de la catégorie
+    guild.channels_by_id[100] = channel
+    db.rows = [{"user_id": 1, "channel_id": 100}]
+    run(rooms.restore_access(guild))
+    assert guild.get_member(1) not in channel.overwrites
+
+
+def test_muted_renter_keeps_view_only_even_if_revoke_was_missed(db):
+    guild, channel = base()
+    renter = guild.get_member(1)
+    run(perms.lock(guild, channel, renter))
+    renter.roles = [MUTE]
+    guild.channels_by_id[100] = channel
+    db.rows = [{"user_id": 1, "channel_id": 100}]
+    run(rooms.restore_access(guild))
+    allow, deny = channel.overwrites[renter].pair()
+    assert allow == discord.Permissions(view_channel=True) and deny.value == 0
+
+
 def test_refusals(db):
     assert run(rooms.refusal(Target(2), rental(), "lock"))
     assert run(rooms.refusal(Target(1), rental(status="ended"), "lock"))

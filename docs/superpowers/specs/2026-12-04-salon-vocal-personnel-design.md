@@ -56,7 +56,7 @@ Donner aux membres une nouvelle raison de dépenser leurs WafiPièces : louer un
 
 - Le locataire quitte le serveur ou est banni : la location se termine, salon supprimé, sans remboursement.
 - Salon supprimé à la main par le staff : location terminée, sans remboursement automatique (le staff dispose de `/pieces`).
-- Locataire sous mute automod : il ne peut pas louer ; une location en cours continue. Il peut renouveler ou abandonner, mais tous les boutons de gestion lui sont refusés (renommer serait un moyen d'écrire en public). *(choix du rédacteur)*
+- Locataire sous mute automod : il ne peut pas louer ; une location en cours continue. Il peut renouveler ou abandonner, mais tous les boutons de gestion lui sont refusés (renommer serait un moyen d'écrire en public). À la levée, le locataire d'un salon verrouillé retrouve son accès (aussitôt, et par la boucle si le bot était arrêté) ; les invités mutés sont à réinviter. *(choix du rédacteur)*
 
 ## Pouvoirs du staff
 
