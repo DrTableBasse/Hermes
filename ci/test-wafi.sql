@@ -331,3 +331,21 @@ BEGIN
     ASSERT v_ids = ARRAY[701, 703]::BIGINT[], 'rappels attendus';
 END $$;
 SELECT 'rappel de role OK';
+
+-- Publicités : débit, une seule en attente, refus remboursé une fois, délai de 7 jours.
+DO $$
+DECLARE r RECORD;
+BEGIN
+    PERFORM wafi_move(801, 1200, 'staff', 'x');
+    SELECT * INTO r FROM ad_submit(801, 'Une annonce', NULL, 500); ASSERT r.status = 'ok' AND r.new_balance = 700, 'depot';
+    ASSERT (SELECT status FROM ad_submit(801, 'Une autre', NULL, 500)) = 'pending', 'une seule en attente';
+    ASSERT ad_reject(r.ad_id, 1), 'refus';
+    ASSERT NOT ad_reject(r.ad_id, 1), 'pas de double remboursement';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 801) = 1200, 'rembourse';
+    SELECT * INTO r FROM ad_submit(801, 'Une annonce', NULL, 500);
+    UPDATE ad_requests SET status = 'published', decided_at = NOW() WHERE id = r.ad_id;
+    ASSERT (SELECT status FROM ad_submit(801, 'Encore', NULL, 500)) = 'cooldown', 'delai';
+    ASSERT (SELECT status FROM ad_submit(802, 'Sans argent', NULL, 500)) = 'funds', 'solde';
+    ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 801) = (SELECT balance FROM wallets WHERE user_id = 801), 'registre';
+END $$;
+SELECT 'publicites OK';
