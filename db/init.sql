@@ -1058,7 +1058,7 @@ END $$;
 -- Boost d'XP (article) et dons entre membres.
 ALTER TABLE shop_items DROP CONSTRAINT IF EXISTS shop_items_kind_check;
 ALTER TABLE shop_items ADD CONSTRAINT shop_items_kind_check
-    CHECK (kind IN ('role', 'title', 'streak_shield', 'xp_boost'));
+    CHECK (kind IN ('role', 'title', 'streak_shield', 'xp_boost', 'voice_room'));  -- voice_room : 041, pour le rejeu
 
 -- Achat atomique : statut 'bought', 'unavailable', 'owned' ou 'funds'.
 CREATE OR REPLACE FUNCTION wafi_buy(p_user BIGINT, p_item INTEGER)

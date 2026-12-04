@@ -1,14 +1,14 @@
 """Salons vocaux loués : le site lit la base, le bot seul débite et touche aux salons."""
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 import bot_client
 import database as db
 from limiter import limiter
-from middleware.auth_middleware import get_current_user, require_permission
+from middleware.auth_middleware import get_current_user, require_any_permission, require_permission
 
 router = APIRouter(prefix="/voice-rooms", tags=["voice-rooms"])
 
@@ -68,7 +68,7 @@ async def abandon(request: Request, user: dict = Depends(get_current_user)):
 
 @router.get("/admin")
 async def admin_overview(user: dict = Depends(get_current_user)):
-    require_permission(user, "moderation.view")
+    require_any_permission(user, "settings.manage", "moderation.view")
     config = await db.fetchrow("SELECT category_id, max_active FROM voice_room_config")
     rentals = await db.fetch(
         "SELECT r.id, r.user_id, COALESCE(u.nickname, u.username) AS name, r.status, r.expires_at, r.abandoned, "
@@ -89,18 +89,21 @@ async def admin_overview(user: dict = Depends(get_current_user)):
 
 
 @router.get("/admin/{rental_id}/messages")
-async def messages(rental_id: int = Path(ge=1, le=2_147_483_647), user: dict = Depends(get_current_user)):
+async def messages(rental_id: int = Path(ge=1, le=2_147_483_647),
+                   before: int | None = Query(default=None, ge=1, le=_SNOWFLAKE_MAX),
+                   user: dict = Depends(get_current_user)):
     require_permission(user, "moderation.view")
     rows = await db.fetch(
         "SELECT message_id, author_id, author_name, original_content, content, attachments, created_at, "
-        "edited_at, deleted_at FROM voice_rental_messages WHERE rental_id = $1 ORDER BY message_id LIMIT 2000",
-        rental_id)
+        "edited_at, deleted_at FROM voice_rental_messages WHERE rental_id = $1 "
+        "AND ($2::bigint IS NULL OR message_id < $2) ORDER BY message_id DESC LIMIT 500",
+        rental_id, before)
     return JSONResponse(
-        {"messages": [{
+        {"more": len(rows) == 500, "messages": [{
             **dict(m), "message_id": str(m["message_id"]), "author_id": str(m["author_id"]),
             "attachments": json.loads(m["attachments"]) if isinstance(m["attachments"], str) else m["attachments"],
             "created_at": _iso(m["created_at"]), "edited_at": _iso(m["edited_at"]),
-            "deleted_at": _iso(m["deleted_at"])} for m in rows]},
+            "deleted_at": _iso(m["deleted_at"])} for m in reversed(rows)]},
         headers={"Cache-Control": "private, no-store"})
 
 

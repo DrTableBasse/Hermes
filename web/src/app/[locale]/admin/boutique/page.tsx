@@ -5,18 +5,19 @@ import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { getDiscordRoles } from "@/lib/api/server"
 
-/** Catalogue de la boutique et pièces des membres (droit `settings.manage`). */
+/** Catalogue et pièces (`settings.manage`) ; salons loués, dont les journaux (`moderation.view`). */
 export default async function AdminShopPage() {
-  const gate = await adminGate("settings.manage")
+  const gate = await adminGate(["settings.manage", "moderation.view"])
   if (gate.kind !== "ok") return <AdminDenied gate={gate} />
   // Sans droit de lire les rôles (ou API muette) : seuls titres et protège-séries restent créables.
-  const found = await getDiscordRoles(gate.token)
+  const manage = gate.permissions.includes("settings.manage")
+  const found = manage ? await getDiscordRoles(gate.token) : null
   const roles = Array.isArray(found) ? found : []
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <SectionHeading as="h1" title="Boutique" />
-      <ShopAdmin roles={roles.map(r => ({ id: String(r.id), name: r.name }))} />
-      <VoiceRoomAdmin />
+      {manage && <ShopAdmin roles={roles.map(r => ({ id: String(r.id), name: r.name }))} />}
+      <VoiceRoomAdmin canManage={manage} canRead={gate.permissions.includes("moderation.view")} />
     </div>
   )
 }

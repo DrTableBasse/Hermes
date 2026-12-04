@@ -83,3 +83,16 @@ def test_messages_are_private_json(client, fake_db, as_user):
     assert r.headers["cache-control"] == "private, no-store"
     message = r.json()["messages"][0]
     assert message["author_id"] == "5" and message["attachments"][0]["name"] == "x"
+
+
+def test_settings_manager_reads_the_config_but_not_the_logs(client, fake_db, as_user):
+    as_user(100, "settings.manage")
+    assert client.get("/voice-rooms/admin").status_code == 200
+    assert client.get("/voice-rooms/admin/7/messages").status_code == 403
+
+
+def test_older_messages_are_reachable(client, fake_db, as_user):
+    as_user(100, "moderation.view")
+    assert client.get("/voice-rooms/admin/7/messages?before=900").json() == {"messages": [], "more": False}
+    sql, args = fake_db.calls[-1][1], fake_db.calls[-1][2]
+    assert "desc" in sql.lower() and args == (7, 900)

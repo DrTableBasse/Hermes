@@ -89,8 +89,19 @@ async def _create(guild, member, category, rental_id: int) -> bool:
         logger.warning("Salon loué impossible à créer pour %s : %s", member.id, e)
         await db_manager.fetchrow("SELECT voice_refund($1)", rental_id)
         return False
-    await db_manager.execute(
-        "UPDATE voice_rentals SET status = 'active', channel_id = $2 WHERE id = $1", rental_id, channel.id)
+    try:
+        activated = await db_manager.fetchrow(
+            "UPDATE voice_rentals SET status = 'active', channel_id = $2 "
+            "WHERE id = $1 AND status = 'pending' RETURNING id", rental_id, channel.id)
+    except Exception as e:  # la location reste en attente : la reprise recréera un salon
+        logger.error("Salon %s créé mais non enregistré : %s", channel.id, e)
+        activated = None
+    if activated is None:  # terminée, remboursée ou déjà servie pendant la création : pas d'orphelin
+        try:
+            await channel.delete(reason="Location annulée pendant la création")
+        except discord.HTTPException as e:
+            logger.error("Salon orphelin %s à supprimer à la main : %s", channel.id, e)
+        return False
     try:
         message = await send_controls(channel, rental_id)
         if message is not None:
@@ -104,11 +115,13 @@ async def _create(guild, member, category, rental_id: int) -> bool:
 async def repair_pending(guild) -> None:
     """Locations débitées dont le salon n'a jamais été créé (bot arrêté entre les deux)."""
     rows = await db_manager.fetch(
-        "SELECT id, user_id FROM voice_rentals WHERE status = 'pending' "
+        "SELECT id, user_id, created_at < NOW() - INTERVAL '1 hour' AS stale FROM voice_rentals "
+        "WHERE status = 'pending' "
         "AND created_at < NOW() - INTERVAL '2 minutes'")
     for row in rows:
         member, category = guild.get_member(row["user_id"]), await _category(guild)
-        if member is None or category is None:
+        # Trop ancienne : le temps payé est entamé, on rend les pièces.
+        if row["stale"] or member is None or category is None:
             await db_manager.fetchrow("SELECT voice_refund($1)", row["id"])
         else:
             await _create(guild, member, category, row["id"])
@@ -121,6 +134,9 @@ async def renew(guild, user_id: int, weeks: int = 1) -> dict:
     member = guild.get_member(user_id)
     if member is None:
         return {"status": "not_member"}
+    if rental["status"] == "active" and guild.get_channel(rental["channel_id"]) is None:
+        await channel_deleted(rental["channel_id"])  # supprimé pendant que le bot était arrêté
+        return {"status": "not_found"}
     await shop.mark_infinite(member)
     row = await db_manager.fetchrow("SELECT * FROM voice_renew($1, $2, $3)", user_id, rental["id"], weeks)
     expires = row["new_expires_at"]
@@ -142,6 +158,9 @@ async def end(guild, rental_id: int, reason: str) -> bool:
     rental = await get(rental_id)
     if rental is None or rental["status"] == "ended":
         return False
+    if rental["status"] == "pending":  # aucun salon livré : on rend les pièces
+        await db_manager.fetchrow("SELECT voice_refund($1)", rental_id)
+        return True
     # Écrit avant la suppression : l'écoute de suppression de salon ne remplace pas ce motif.
     await db_manager.execute("UPDATE voice_rentals SET end_reason = $2 WHERE id = $1", rental_id, reason)
     channel = guild.get_channel(rental["channel_id"]) if rental["channel_id"] else None
@@ -204,8 +223,11 @@ async def _notify(member, rental, hours: int) -> None:
 async def expire(guild) -> None:
     """Salons échus, et ceux dont le locataire est parti pendant que le bot était arrêté."""
     rows = await db_manager.fetch(
-        "SELECT id, user_id, expires_at <= NOW() AS due FROM voice_rentals WHERE status = 'active'")
+        "SELECT id, user_id, channel_id, expires_at <= NOW() AS due FROM voice_rentals WHERE status = 'active'")
     for row in rows:
+        if guild.get_channel(row["channel_id"]) is None:
+            await channel_deleted(row["channel_id"])
+            continue
         gone = guild.get_member(row["user_id"]) is None
         if row["due"] or gone:
             await end(guild, row["id"], "left" if gone else "expired")

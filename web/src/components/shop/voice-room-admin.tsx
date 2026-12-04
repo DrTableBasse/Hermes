@@ -12,11 +12,11 @@ import { formatDate } from "@/lib/format"
 const text = (e: unknown) => (e instanceof Error ? e.message : "Action impossible.")
 
 /** Réglages, locations, interdictions et journaux des salons loués. */
-export function VoiceRoomAdmin() {
+export function VoiceRoomAdmin({ canManage = true, canRead = true }: { canManage?: boolean; canRead?: boolean }) {
   const [data, setData] = useState<VoiceRoomAdminData | null>(null)
   const [category, setCategory] = useState("")
   const [max, setMax] = useState(10)
-  const [log, setLog] = useState<{ id: number; messages: VoiceRoomMessage[] } | null>(null)
+  const [log, setLog] = useState<{ id: number; messages: VoiceRoomMessage[]; more: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -43,10 +43,11 @@ export function VoiceRoomAdmin() {
     }
   }
 
-  async function openLog(id: number) {
+  async function openLog(id: number, older: VoiceRoomMessage[] = []) {
     setError(null)
     try {
-      setLog({ id, messages: (await api.voiceRooms.messages(id)).messages })
+      const page = await api.voiceRooms.messages(id, older[0]?.message_id)
+      setLog({ id, messages: [...page.messages, ...older], more: page.more })
     } catch (e) {
       setError(text(e))
     }
@@ -59,7 +60,7 @@ export function VoiceRoomAdmin() {
       <h2 className="m-0 text-lg font-semibold">Salons vocaux loués</h2>
       {error && <p role="alert" className="m-0 text-orange">{error}</p>}
 
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={e => {
+      {data && canManage && <form className="grid gap-4 sm:grid-cols-2" onSubmit={e => {
         e.preventDefault()
         void act(() => api.voiceRooms.setConfig(category.trim() || null, max))
       }}>
@@ -72,7 +73,7 @@ export function VoiceRoomAdmin() {
           <input className={FIELD} type="number" min={0} max={50} required value={max} onChange={e => setMax(Number(e.target.value))} />
         </label>
         <div><Button type="submit">Enregistrer</Button></div>
-      </form>
+      </form>}
 
       {data && data.rentals.length === 0 && <p className="m-0 text-sm text-muted">Aucune location.</p>}
       <ul className="m-0 grid list-none gap-3 p-0">
@@ -85,13 +86,13 @@ export function VoiceRoomAdmin() {
               </span>
             </span>
             <span className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" onClick={() => openLog(r.id)}>Journal</Button>
-              {r.status !== "ended" && (
+              {canRead && <Button variant="ghost" size="sm" onClick={() => openLog(r.id)}>Journal</Button>}
+              {canManage && r.status !== "ended" && (
                 <ConfirmButton question="Supprimer ce salon, sans remboursement ?" onConfirm={() => act(() => api.voiceRooms.end(r.id))}>
                   Terminer
                 </ConfirmButton>
               )}
-              {!banned.has(r.user_id) && (
+              {canManage && !banned.has(r.user_id) && (
                 <ConfirmButton question="Interdire la location à ce membre ?" onConfirm={() => act(() => api.voiceRooms.ban(r.user_id))}>
                   Interdire
                 </ConfirmButton>
@@ -108,7 +109,7 @@ export function VoiceRoomAdmin() {
             {data.bans.map(b => (
               <li key={b.user_id} className="flex flex-wrap items-center justify-between gap-3">
                 <span className="break-words">{b.name ?? b.user_id}</span>
-                <Button variant="ghost" size="sm" onClick={() => act(() => api.voiceRooms.unban(b.user_id))}>Lever</Button>
+                {canManage && <Button variant="ghost" size="sm" onClick={() => act(() => api.voiceRooms.unban(b.user_id))}>Lever</Button>}
               </li>
             ))}
           </ul>
@@ -120,6 +121,9 @@ export function VoiceRoomAdmin() {
           <h3 className="m-0 text-base font-semibold">Journal de la location n° {log.id}</h3>
           <p className="mt-1 mb-0 text-xs text-muted">Les liens de pièces jointes Discord peuvent avoir expiré.</p>
           {log.messages.length === 0 && <p className="mb-0 text-sm text-muted">Aucun message.</p>}
+          {log.more && (
+            <Button variant="ghost" size="sm" onClick={() => openLog(log.id, log.messages)}>Messages plus anciens</Button>
+          )}
           <ul className="m-0 mt-2 grid max-h-[28rem] list-none gap-3 overflow-y-auto p-0 text-sm">
             {log.messages.map(m => (
               <li key={m.message_id} className="min-w-0 break-words">

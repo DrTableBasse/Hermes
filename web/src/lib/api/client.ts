@@ -193,7 +193,9 @@ export const api = {
     renew: () => request<{ balance: number; expires_at: string }>("/voice-rooms/renew", send("POST")),
     abandon: () => request<{ ok: boolean }>("/voice-rooms/abandon", send("POST")),
     admin: () => request<VoiceRoomAdminData>("/voice-rooms/admin"),
-    messages: (id: number) => request<{ messages: VoiceRoomMessage[] }>(`/voice-rooms/admin/${seg(id)}/messages`),
+    messages: (id: number, before?: string) =>
+      request<{ messages: VoiceRoomMessage[]; more: boolean }>(
+        `/voice-rooms/admin/${seg(id)}/messages${before ? `?before=${seg(before)}` : ""}`),
     setConfig: (category_id: string | null, max_active: number) =>
       request<{ ok: boolean }>("/voice-rooms/admin/config", send("PUT", { category_id, max_active })),
     end: (id: number) => request<{ ok: boolean }>(`/voice-rooms/admin/${seg(id)}/end`, send("POST")),

@@ -31,7 +31,8 @@ def staff_roles(guild) -> list:
 
 def base_overwrites(guild, category, mute_role) -> dict:
     """Celles de la catégorie, plus l'accès du bot et du staff, et le refus du rôle mute."""
-    result = {target: _copy(ow) for target, ow in category.overwrites.items()}
+    inherited = category.overwrites if category is not None else {}
+    result = {target: _copy(ow) for target, ow in inherited.items()}
     for target in [guild.me, *staff_roles(guild)]:
         result.setdefault(target, discord.PermissionOverwrite()).update(view_channel=True, connect=True)
     result[guild.me].update(send_messages=True)
@@ -64,8 +65,7 @@ async def lock(guild, channel, renter) -> None:
 
 async def unlock(guild, channel, renter, mute_role) -> None:
     """Rôles remis comme à la création ; les invités et les bloqués restent."""
-    category = getattr(channel, "category", None) or guild.category
-    overwrites = base_overwrites(guild, category, mute_role)
+    overwrites = base_overwrites(guild, channel.category, mute_role)
     for target, overwrite in channel.overwrites.items():
         if guild.get_role(target.id) is None and target.id not in (renter.id, guild.me.id):
             overwrites[target] = _copy(overwrite)

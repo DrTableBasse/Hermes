@@ -30,6 +30,7 @@ class Db:
     def __init__(self):
         self.calls, self.rows, self.rent_status, self.rental = [], [], "rented", None
         self.category, self.item, self.open_case = 10, {"id": 3, "price": 50}, None
+        self.ended_meanwhile = False
 
     async def fetchrow(self, sql, *a):
         self.calls.append((sql, a))
@@ -39,6 +40,8 @@ class Db:
             return {"status": "renewed", "new_balance": 10, "new_expires_at": NOW}
         if "FROM shop_items" in sql:
             return self.item
+        if "SET status = 'active'" in sql:
+            return None if self.ended_meanwhile else {"id": 7}
         if "FROM voice_rentals" in sql:
             return self.rental
         return None
@@ -87,6 +90,7 @@ class Target:
 
 class Channel:
     def __init__(self, cid=100, overwrites=None, fail=False):
+        self.category = None
         self.id, self.overwrites, self.fail, self.deleted = cid, dict(overwrites or {}), fail, False
 
     def overwrites_for(self, target):
@@ -213,7 +217,43 @@ def test_sql_refusal_creates_nothing(db):
 
 def test_renew_allowed_when_muted(db):
     db.rental = rental()
-    assert run(rooms.renew(Guild([Target(1, roles=[MUTE])]), 1))["status"] == "renewed"
+    assert run(rooms.renew(Guild([Target(1, roles=[MUTE])], channel=Channel()), 1))["status"] == "renewed"
+
+
+def test_rental_ended_during_creation_leaves_no_channel(db):
+    db.ended_meanwhile = True
+    guild = Guild([Target(1)])
+    assert run(rooms.rent(guild, 1))["status"] == "failed"
+    assert guild.created[0].deleted
+
+
+def test_ending_a_pending_rental_refunds(db):
+    db.rental = rental(status="pending", channel_id=None)
+    assert run(rooms.end(Guild(), 7, "staff")) is True
+    assert db.sql("voice_refund")
+
+
+def test_stale_pending_is_refunded_not_created(db):
+    db.rows = [{"id": 7, "user_id": 1, "stale": True}]
+    guild = Guild([Target(1)])
+    run(rooms.repair_pending(guild))
+    assert db.sql("voice_refund") and not guild.created
+
+
+def test_channel_deleted_while_offline_ends_and_cannot_be_renewed(db):
+    db.rows, db.rental = [{"id": 7, "user_id": 1, "due": False, "channel_id": 100}], rental()
+    run(rooms.expire(Guild([Target(1)])))
+    assert db.sql("status = 'ended'")
+    assert run(rooms.renew(Guild([Target(1)]), 1))["status"] == "not_found"
+    assert not db.sql("voice_renew(")
+
+
+def test_unlock_without_category(db):
+    guild, channel = base()
+    renter = guild.get_member(1)
+    run(perms.lock(guild, channel, renter))
+    run(perms.unlock(guild, channel, renter, MUTE))
+    assert MEMBRE not in channel.overwrites and channel.overwrites[STAFF].connect
 
 
 def test_shop_buy_voice_room_goes_through_rent(db, monkeypatch):
@@ -280,11 +320,11 @@ def test_closed_dm_still_writes_site_notification(db):
 
 def test_due_and_orphaned_rentals_end(db):
     channel = Channel()
-    db.rows, db.rental = [{"id": 7, "user_id": 1, "due": True}], rental()
+    db.rows, db.rental = [{"id": 7, "user_id": 1, "due": True, "channel_id": 100}], rental()
     run(rooms.expire(Guild([Target(1)], channel=channel)))
     assert channel.deleted
     channel = Channel()
-    db.rows = [{"id": 7, "user_id": 1, "due": False}]
+    db.rows = [{"id": 7, "user_id": 1, "due": False, "channel_id": 100}]
     run(rooms.expire(Guild([], channel=channel)))  # parti pendant l'arrêt du bot
     assert channel.deleted
 
@@ -316,6 +356,7 @@ def test_unlock_restores_category_base_and_keeps_blocks(db):
     renter, other = guild.get_member(1), Target(5)
     run(perms.lock(guild, channel, renter))
     run(perms.block(channel, renter, other))
+    channel.category = guild.category
     run(perms.unlock(guild, channel, renter, MUTE))
     assert channel.overwrites[MEMBRE].connect is True and EVERYONE not in channel.overwrites
     assert renter not in channel.overwrites and channel.overwrites[other].connect is False

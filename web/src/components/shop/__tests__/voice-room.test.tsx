@@ -90,3 +90,35 @@ describe("VoiceRoomAdmin", () => {
     expect(screen.queryByRole("link", { name: "piege" })).toBeNull()
   })
 })
+
+describe("VoiceRoomAdmin : droits et pagination", () => {
+  it("ne propose aucun réglage tant que la configuration n’est pas lue", async () => {
+    rooms.admin.mockRejectedValue(new Error("Droit requis"))
+    await act(async () => { render(<VoiceRoomAdmin />) })
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull()
+  })
+
+  it("lecture seule sans settings.manage, et pas de journal sans moderation.view", async () => {
+    await act(async () => { render(<VoiceRoomAdmin canManage={false} />) })
+    expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull()
+    cleanup()
+    await act(async () => { render(<VoiceRoomAdmin canRead={false} />) })
+    expect(screen.queryByRole("button", { name: "Journal" })).toBeNull()
+  })
+
+  it("remonte aux messages plus anciens", async () => {
+    const message = (id: string, content: string) => ({
+      message_id: id, author_id: "5", author_name: "bob", original_content: content, content,
+      created_at: "2026-12-04T10:00:00Z", edited_at: null, deleted_at: null, attachments: [],
+    })
+    rooms.messages.mockResolvedValueOnce({ messages: [message("90", "récent")], more: true })
+      .mockResolvedValueOnce({ messages: [message("10", "ancien")], more: false })
+    await act(async () => { render(<VoiceRoomAdmin />) })
+    await click("Journal")
+    await click("Messages plus anciens")
+    expect(rooms.messages).toHaveBeenLastCalledWith(7, "90")
+    expect(document.body.textContent).toMatch(/ancien.*récent/s)
+    expect(screen.queryByRole("button", { name: "Messages plus anciens" })).toBeNull()
+  })
+})
