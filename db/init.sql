@@ -1821,13 +1821,14 @@ CREATE TABLE IF NOT EXISTS ad_requests (
     body       VARCHAR(500) NOT NULL,
     link       VARCHAR(200),
     price      INTEGER NOT NULL CHECK (price >= 0),
-    status     VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'rejected')),
+    status     VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'publishing', 'published', 'rejected')),
     decided_by BIGINT,
     decided_at TIMESTAMPTZ,
+    message_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- Une seule demande en attente par membre.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_requests_pending ON ad_requests (user_id) WHERE status = 'pending';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_requests_pending ON ad_requests (user_id) WHERE status IN ('pending', 'publishing');
 
 -- Statuts : ok, pending, cooldown (une publication tous les 7 jours), funds.
 CREATE OR REPLACE FUNCTION ad_submit(p_user BIGINT, p_body TEXT, p_link TEXT, p_price INTEGER)
@@ -1841,7 +1842,7 @@ BEGIN
     INSERT INTO wallets (user_id) VALUES (p_user) ON CONFLICT (user_id) DO NOTHING;
     -- Le verrou du portefeuille sérialise deux dépôts simultanés.
     SELECT w.balance, w.infinite INTO v_balance, v_free FROM wallets w WHERE w.user_id = p_user FOR UPDATE;
-    IF EXISTS (SELECT 1 FROM ad_requests a WHERE a.user_id = p_user AND a.status = 'pending') THEN
+    IF EXISTS (SELECT 1 FROM ad_requests a WHERE a.user_id = p_user AND a.status IN ('pending', 'publishing')) THEN
         RETURN QUERY SELECT 'pending'::TEXT, NULL::INTEGER, v_balance; RETURN;
     END IF;
     IF EXISTS (SELECT 1 FROM ad_requests a WHERE a.user_id = p_user AND a.status = 'published'

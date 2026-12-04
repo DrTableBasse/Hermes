@@ -5,14 +5,16 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from utils import ads, automod_actions
+from utils import ads, automod_actions, shop
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
 
 logger = logging.getLogger(__name__)
 
 ANSWERS = {
-    "invalid": "Texte de 10 à 500 caractères ; le lien, facultatif, commence par https://.",
+    "invalid": ("Texte de 10 à 500 caractères, sans adresse web ni invitation ; le lien, facultatif, "
+                "va dans le champ « lien » et commence par https://."),
+    "blocked": "Ton texte contient un mot ou une invitation interdits : rien n'a été débité.",
     "closed": "Les publicités ne sont pas encore ouvertes.",
     "pending": "Tu as déjà une publicité en attente du staff.",
     "cooldown": "Une seule publicité publiée tous les 7 jours.",
@@ -104,7 +106,8 @@ class AdsCog(commands.Cog):
                       lien: app_commands.Range[str, 1, 200] | None = None):
         await interaction.response.defer(ephemeral=True)
         result = await ads.submit(interaction.guild, interaction.user, texte, lien, view=review_view)
-        message = (f"✅ Envoyée au staff. Il te reste {result['balance']} WafiPièces ; sans réponse sous "
+        infinite = any(r.id == shop.INFINITE_ROLE_ID for r in interaction.user.roles)
+        message = (f"✅ Envoyée au staff. Il te reste {shop.shown(result.get('balance', 0), infinite)} WafiPièces ; sans réponse sous "
                    f"{ads.EXPIRY_DAYS} jours, tu es remboursé." if result["status"] == "sent"
                    else ANSWERS.get(result["status"], "Impossible."))
         await interaction.followup.send(message, ephemeral=True)

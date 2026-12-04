@@ -345,6 +345,9 @@ BEGIN
     SELECT * INTO r FROM ad_submit(801, 'Une annonce', NULL, 500);
     UPDATE ad_requests SET status = 'published', decided_at = NOW() WHERE id = r.ad_id;
     ASSERT (SELECT status FROM ad_submit(801, 'Encore', NULL, 500)) = 'cooldown', 'delai';
+    UPDATE ad_requests SET status = 'publishing' WHERE id = r.ad_id;
+    ASSERT (SELECT status FROM ad_submit(801, 'Pendant', NULL, 500)) = 'pending', 'envoi en cours';
+    UPDATE ad_requests SET status = 'published' WHERE id = r.ad_id;
     ASSERT (SELECT status FROM ad_submit(802, 'Sans argent', NULL, 500)) = 'funds', 'solde';
     ASSERT (SELECT SUM(delta) FROM wafi_ledger WHERE user_id = 801) = (SELECT balance FROM wallets WHERE user_id = 801), 'registre';
 END $$;
