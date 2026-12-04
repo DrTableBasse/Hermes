@@ -247,3 +247,63 @@ BEGIN
                               AND d.week_start = q.week_start AND d.difficulty = q.difficulty)), 'rattrapage';
 END $$;
 SELECT 'quetes sans double paiement OK';
+
+-- Correctifs des tombolas (044).
+DO $$
+DECLARE v_id INTEGER; v_item INTEGER; v_exp TIMESTAMPTZ; v_before BIGINT; v_after BIGINT;
+BEGIN
+    INSERT INTO wallets (user_id, balance) VALUES (601, 100), (602, 100);
+    INSERT INTO shop_items (id, kind, name, price, duration_days) VALUES
+        (960, 'title', 'Reserve', 40, 7), (961, 'xp_boost', 'Boost A', 40, 2), (962, 'xp_boost', 'Boost B', 40, 3);
+    INSERT INTO shop_items (id, kind, name, price, role_id, duration_days) VALUES (963, 'role', 'Role lot', 40, 4242, 7);
+
+    -- Article d'une tombola ouverte : suppression refusée ; possible une fois la tombola finie.
+    INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'D', 960, 5, 3, NOW() - INTERVAL '1 minute', 605, 1) RETURNING id INTO v_id;
+    BEGIN
+        DELETE FROM shop_items WHERE id = 960;
+        ASSERT FALSE, 'suppression acceptee';
+    EXCEPTION WHEN restrict_violation THEN NULL;
+    END;
+    ASSERT (SELECT item_id FROM wafi_events WHERE id = v_id) = 960, 'lot conserve';
+    PERFORM wafi_cancel(v_id);
+    DELETE FROM shop_items WHERE id = 960;
+
+    -- Annulation par un porteur de billets : refusée ; sans acteur (automatique) : remboursée.
+    INSERT INTO wafi_events (kind, title, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'E', 5, 3, NOW() + INTERVAL '1 hour', 605, 1) RETURNING id INTO v_id;
+    ASSERT (SELECT status FROM wafi_stake(601, v_id, 0, 1)) = 'ok', 'billet';
+    ASSERT wafi_cancel(v_id, 601) = 'staked', 'annulation par un porteur';
+    ASSERT (SELECT status = 'open' FROM wafi_events WHERE id = v_id), 'toujours ouverte';
+    ASSERT wafi_cancel(v_id) = 'cancelled', 'annulation automatique';
+    ASSERT (SELECT balance FROM wallets WHERE user_id = 601) = 100, 'rembourse';
+
+    -- Boost gagné pendant un boost actif : prolongé (autre article, puis même article).
+    SELECT SUM(balance) INTO v_before FROM wallets;
+    FOREACH v_item IN ARRAY ARRAY[961, 962, 961] LOOP
+        INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+            VALUES ('raffle', 'F', v_item, 5, 1, NOW() + INTERVAL '1 hour', 605, 1) RETURNING id INTO v_id;
+        PERFORM wafi_stake(602, v_id, 0, 1);
+        ASSERT wafi_settle(v_id) = 'done', 'tirage boost';
+    END LOOP;
+    ASSERT (SELECT count(*) FROM shop_purchases WHERE user_id = 602 AND kind = 'xp_boost' AND status = 'active') = 1, 'un seul boost';
+    SELECT expires_at INTO v_exp FROM shop_purchases WHERE user_id = 602 AND kind = 'xp_boost';
+    ASSERT v_exp = NOW() + INTERVAL '7 days', 'durees cumulees 2 + 3 + 2';
+    SELECT SUM(balance) INTO v_after FROM wallets;
+    ASSERT v_after = v_before - 15, 'aucune piece creee';
+    -- Boost échu mais pas encore marqué : repart de maintenant.
+    UPDATE shop_purchases SET expires_at = NOW() - INTERVAL '1 day' WHERE user_id = 602;
+    INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'G', 961, 5, 1, NOW() + INTERVAL '1 hour', 605, 1) RETURNING id INTO v_id;
+    PERFORM wafi_stake(602, v_id, 0, 1);
+    ASSERT wafi_settle(v_id) = 'done', 'tirage boost echu';
+    ASSERT (SELECT expires_at = NOW() + INTERVAL '2 days' FROM shop_purchases WHERE user_id = 602), 'repart de maintenant';
+
+    -- Un lot est marqué comme tel, pour que le bot ne retire jamais un rôle déjà détenu.
+    INSERT INTO wafi_events (kind, title, item_id, ticket_price, max_per_user, closes_at, created_by, channel_id)
+        VALUES ('raffle', 'H', 963, 5, 1, NOW() + INTERVAL '1 hour', 605, 1) RETURNING id INTO v_id;
+    PERFORM wafi_stake(601, v_id, 0, 1);
+    ASSERT wafi_settle(v_id) = 'done', 'tirage role';
+    ASSERT (SELECT prize AND price = 5 AND NOT granted FROM shop_purchases WHERE user_id = 601 AND item_id = 963), 'lot marque';
+END $$;
+SELECT 'correctifs tombolas OK';

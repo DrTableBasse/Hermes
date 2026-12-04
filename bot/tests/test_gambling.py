@@ -1,6 +1,9 @@
 import asyncio
+import inspect
 from datetime import datetime, timezone
 from types import SimpleNamespace as NS
+
+import pytest
 
 from cogs.system import gambling
 
@@ -84,3 +87,61 @@ def test_a_non_number_stakes_nothing(monkeypatch):
         await modal.on_submit(NS(response=NS(send_message=reply)))
     run(go())
     assert calls == [] and replies == ["Entre un nombre entier."]
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("reseau"), asyncio.TimeoutError(), None])
+def test_a_failed_announcement_is_retried_then_sent_once(monkeypatch, failure):
+    sent, claimed, attempts = [], [], []
+
+    async def get(_):
+        return event(status="done", winning=0, message_id=None)
+
+    async def totals(_):
+        return {0: 30}
+
+    async def claim(i):
+        if claimed:
+            return False
+        claimed.append(i)
+        return True
+
+    async def release(i):
+        claimed.remove(i)
+
+    async def send(**kwargs):
+        sent.append(kwargs)
+
+    async def broken(**kwargs):
+        raise failure
+
+    monkeypatch.setattr(gambling.events, "get", get)
+    monkeypatch.setattr(gambling.events, "totals", totals)
+    monkeypatch.setattr(gambling.events, "claim_announcement", claim)
+    monkeypatch.setattr(gambling.events, "release_announcement", release)
+
+    def channel(_):
+        attempts.append(1)
+        if len(attempts) > 1:
+            return NS(send=send)
+        return None if failure is None else NS(send=broken)  # None : salon absent du cache
+
+    bot = NS(get_channel=channel)
+    for _ in range(3):
+        run(gambling.announce(bot, 4))
+    assert len(sent) == 1 and claimed == [4]
+
+
+def test_cancelling_a_raffle_passes_the_staff_member(monkeypatch):
+    calls = []
+
+    async def cancel(event_id, actor=None):
+        calls.append((event_id, actor))
+
+    async def finish(self, interaction, event_id, kind, action):
+        await action()
+
+    monkeypatch.setattr(gambling.events, "cancel", cancel)
+    monkeypatch.setattr(gambling.GamblingCog, "_finish", finish)
+    cog = gambling.GamblingCog(None)
+    run(inspect.unwrap(gambling.GamblingCog.raffle_cancel.callback)(cog, NS(user=NS(id=9)), 4))
+    assert calls == [(4, 9)]

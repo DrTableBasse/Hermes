@@ -92,20 +92,23 @@ async def refresh(bot, event_id: int) -> None:
 
 
 async def announce(bot, event_id: int) -> None:
-    """Publie une seule fois l'issue d'un événement."""
-    event = await events.get(event_id)
-    if event is None or not await events.claim_announcement(event_id):
+    """Publie une seule fois l'issue d'un événement ; un envoi échoué est retenté par la boucle."""
+    if not await events.claim_announcement(event_id):
         return
-    await refresh(bot, event_id)
-    channel = bot.get_channel(event["channel_id"])
-    if channel is not None:
+    try:
+        event = await events.get(event_id)
+        await refresh(bot, event_id)
+        channel = bot.get_channel(event["channel_id"])
+        if channel is None:  # cache incomplet (ou salon supprimé) : on réessaiera
+            await events.release_announcement(event_id)
+            return
         mention = discord.AllowedMentions(users=True, everyone=False, roles=False)
         text = f"<@{event['winner_id']}> remporte la tombola !" if event["winner_id"] else None
-        try:
-            await channel.send(content=text, embed=render(event, await events.totals(event_id)),
-                               allowed_mentions=mention)
-        except discord.HTTPException as e:
-            logger.warning("Résultat %s non publié : %s", event_id, e)
+        await channel.send(content=text, embed=render(event, await events.totals(event_id)),
+                           allowed_mentions=mention)
+    except Exception as e:
+        logger.warning("Résultat %s non publié, nouvel essai à venir : %s", event_id, e)
+        await events.release_announcement(event_id)
 
 
 class AmountModal(discord.ui.Modal):
@@ -283,7 +286,7 @@ class GamblingCog(commands.Cog):
     @command_enabled()
     @administration_only()
     async def raffle_cancel(self, interaction: discord.Interaction, tombola: int):
-        await self._finish(interaction, tombola, "raffle", lambda: events.cancel(tombola))
+        await self._finish(interaction, tombola, "raffle", lambda: events.cancel(tombola, interaction.user.id))
 
     @pari.command(name="resultat", description="Donner le bon choix et payer les gagnants")
     @app_commands.describe(choix="Numéro du bon choix, comme dans l'annonce")

@@ -1,4 +1,5 @@
 """Boutique côté site : lecture, achat relayé au bot, administration."""
+import asyncpg
 import pytest
 
 from limiter import limiter
@@ -114,3 +115,13 @@ def test_public_title(env):
     env["db"].on("kind = 'title'", "Roi")
     assert env["client"].get("/shop/titles/5").json() == {"title": "Roi"}
     assert env["client"].get("/shop/titles/abc").status_code == 422
+
+
+def test_an_item_used_by_an_open_raffle_is_not_deleted(env):
+    env["as_user"](("settings.manage",))
+
+    def refuse(sql, *args):
+        raise asyncpg.RestrictViolationError("tombola ouverte")
+    env["db"].on("DELETE FROM shop_items", refuse)
+    r = env["client"].delete("/shop/admin/items/3")
+    assert r.status_code == 409 and "tombola" in r.json()["detail"]

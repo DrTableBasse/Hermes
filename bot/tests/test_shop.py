@@ -175,14 +175,14 @@ def test_a_granted_role_is_marked_as_such(db):
 
 
 def test_a_role_paid_but_never_given_is_given_later(db):
-    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "name": "VIP", "prize": False}]
     r, m = Role(), Member()
     run(shop.repair_ungranted(guild(r, m)))
     assert m.added == [r] and db.sql("SET granted = TRUE")
 
 
 def test_or_refunded_if_it_still_cannot_be_given(db):
-    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "name": "VIP", "prize": False}]
     run(shop.repair_ungranted(guild(Role(), Member(fail=True))))
     assert db.sql("'refunded'") and not db.sql("SET granted = TRUE")
 
@@ -263,7 +263,7 @@ def test_a_role_discord_did_give_is_not_refunded(db):
 
 
 def test_repair_refunds_a_role_that_became_dangerous(db):
-    db.due = [{"id": 5, "user_id": 1, "role_id": 7}]
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "name": "VIP", "prize": False}]
     m = Member()
     run(shop.repair_ungranted(guild(Role(administrator=True), m)))
     assert m.added == [] and db.sql("'refunded'")
@@ -519,3 +519,29 @@ def test_expired_quests_are_switched_off_before_anything_else(db):
     db.other = 1  # les quêtes courantes existent déjà
     run(QuestManager(db).create_weekly_quests())
     assert "week_end < $1" in db.calls[0][0] and "is_active = FALSE" in db.calls[0][0]
+
+
+@pytest.mark.parametrize("prize", [True, False])
+def test_a_prize_role_already_held_is_paid_in_coins_and_never_tracked(db, prize):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "prize": prize, "name": "VIP"}]
+    r = Role()
+    m, dms = Member(roles=[r]), []
+
+    async def send(text):
+        dms.append(text)
+    m.send = send
+    run(shop.repair_ungranted(guild(r, m)))
+    assert bool(db.sql("'refunded'")) is prize and len(dms) == int(prize)
+    assert bool(db.sql("SET granted = TRUE")) is not prize and m.removed == []
+
+
+def test_a_closed_dm_does_not_block_the_compensation(db):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "prize": True, "name": "VIP"}]
+    r = Role()
+    m = Member(roles=[r])
+
+    async def send(text):
+        raise discord.Forbidden(NS(status=403, reason="x"), "mp fermes")
+    m.send = send
+    run(shop.repair_ungranted(guild(r, m)))
+    assert db.sql("'refunded'")

@@ -1,6 +1,7 @@
 """Boutique WafiPiece : le site lit la base, le bot seul débite et crédite."""
 from typing import Literal
 
+import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, Field, model_validator
 
@@ -158,7 +159,11 @@ async def update_item(item_id: int, body: ItemIn, user: dict = Depends(get_curre
 async def delete_item(item_id: int, user: dict = Depends(get_current_user)):
     """Les achats déjà faits restent (et expirent normalement)."""
     require_permission(user, "settings.manage")
-    row = await db.fetchrow("DELETE FROM shop_items WHERE id = $1 RETURNING id", item_id)
+    try:
+        row = await db.fetchrow("DELETE FROM shop_items WHERE id = $1 RETURNING id", item_id)
+    except asyncpg.RestrictViolationError:  # déclencheur `shop_items_open_raffle`
+        raise HTTPException(status_code=409, detail="Cet article est le lot d'une tombola ouverte : "
+                            "attends le tirage ou annule la tombola avant de le supprimer.")
     if row is None:
         raise HTTPException(status_code=404, detail="Article introuvable")
     return {"id": row["id"]}

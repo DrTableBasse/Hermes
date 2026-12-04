@@ -199,14 +199,26 @@ async def _grant(member, role, purchase_id: int) -> bool:
 async def repair_ungranted(guild) -> None:
     """Achats débités dont le rôle n'a jamais été donné (bot arrêté entre les deux)."""
     rows = await db_manager.fetch(
-        "SELECT id, user_id, role_id FROM shop_purchases WHERE status = 'active' AND kind = 'role' "
+        "SELECT id, user_id, role_id, name, prize FROM shop_purchases WHERE status = 'active' AND kind = 'role' "
         "AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id")
     for row in rows:
         member, role = guild.get_member(row["user_id"]), guild.get_role(row["role_id"])
         if member is None or role is None or await role_problem(guild, row["role_id"]):
             await refund(row["id"])
+        elif row["prize"] and role in member.roles:
+            await _compensate(member, row)
         else:
             await _grant(member, role, row["id"])
+
+
+async def _compensate(member, row) -> None:
+    """Rôle gagné mais déjà détenu : jamais suivi (il serait retiré à l'échéance), sa valeur est versée."""
+    await refund(row["id"])
+    try:
+        await member.send(f"🎟️ Tu avais déjà le rôle « {row['name']} » gagné à la tombola : tu le gardes, "
+                          "et la valeur du lot (au plus le pot) est versée sur ton /portefeuille.")
+    except discord.HTTPException as e:
+        logger.info("MP de compensation impossible à %s : %s", member.id, e)
 
 
 async def expire_due(guild) -> None:

@@ -74,3 +74,8 @@ async def claim_announcement(event_id: int) -> bool:
     return bool(await db_manager.fetchval(
         "UPDATE wafi_events SET announced = TRUE WHERE id = $1 AND status <> 'open' AND NOT announced RETURNING id",
         event_id))
+
+
+async def release_announcement(event_id: int) -> None:
+    """Envoi échoué : la boucle réessaiera."""
+    await db_manager.execute("UPDATE wafi_events SET announced = FALSE WHERE id = $1", event_id)
