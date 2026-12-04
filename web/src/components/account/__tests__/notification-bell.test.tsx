@@ -102,6 +102,13 @@ describe("NotificationBell", () => {
     expect(screen.getByRole("link", { name: /Réponse sur ton ticket #0023/ }).getAttribute("href")).toBe("/tickets/23")
   })
 
+  it("un rappel de salon vocal renvoie vers la boutique", async () => {
+    list.mockResolvedValue({ notifications: [{ ...notif(1, false, "Ton salon vocal expire"), type: "voice_room", related_id: 7 }] })
+    await mount()
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))
+    expect(screen.getByRole("link", { name: /Ton salon vocal expire/ }).getAttribute("href")).toBe("/boutique")
+  })
+
   it("les autres notifications ne sont pas des liens", async () => {
     await mount()
     fireEvent.click(screen.getByRole("button", { name: /Notifications/ }))

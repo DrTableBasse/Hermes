@@ -10,6 +10,12 @@ import { formatAgo } from "@/lib/format"
 const SHOWN = 20
 
 /** Cloche des notifications du membre connecté (`/notifications`, session requise). */
+/** Page où agir sur une notification ; `null` : simple information. */
+function linkOf(n: { type?: string; related_id?: number | null }): string | null {
+  if (n.type === "voice_room") return "/boutique"
+  return n.type === "ticket_reply" && n.related_id ? `/tickets/${n.related_id}` : null
+}
+
 export function NotificationBell() {
   const [notifs, setNotifs] = useState<Notification[]>([])
   const [open, setOpen] = useState(false)
@@ -101,8 +107,8 @@ export function NotificationBell() {
               <ul className="m-0 list-none p-0">
                 {notifs.slice(0, SHOWN).map(n => (
                   <li key={n.id} className={n.is_read ? "border-b border-line/60 p-3 opacity-60" : "border-b border-line/60 p-3"}>
-                    {n.type === "ticket_reply" && n.related_id ? (
-                      <Link href={`/tickets/${n.related_id}`} prefetch={false} onClick={() => setOpen(false)} className="m-0 block text-sm font-medium text-cyan hover:underline">
+                    {linkOf(n) ? (
+                      <Link href={linkOf(n)!} prefetch={false} onClick={() => setOpen(false)} className="m-0 block text-sm font-medium text-cyan hover:underline">
                         {n.title}
                       </Link>
                     ) : (

@@ -132,12 +132,20 @@ class Guild:
         if channel:
             self.channels_by_id[channel.id] = channel
         self.create_fails, self.created, self.chunked = create_fails, [], True
+        self.remote, self.api_down = {}, False
 
     def get_member(self, uid):
         return self.members.get(uid)
 
     def get_channel(self, cid):
         return self.channels_by_id.get(cid)
+
+    async def fetch_channel(self, cid):
+        if cid in self.remote:
+            return self.remote[cid]
+        if self.api_down:
+            raise http_error()
+        raise discord.NotFound(NS(status=404, reason="x"), "x")
 
     def get_role(self, rid):
         return {1: EVERYONE, 2: MEMBRE, 3: STAFF, 4: MUTE}.get(rid)
@@ -246,6 +254,19 @@ def test_channel_deleted_while_offline_ends_and_cannot_be_renewed(db):
     assert db.sql("status = 'ended'")
     assert run(rooms.renew(Guild([Target(1)]), 1))["status"] == "not_found"
     assert not db.sql("voice_renew(")
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_channel_missing_from_cache_is_not_taken_for_deleted(db, known):
+    db.rows = [{"id": 7, "user_id": 1, "due": False, "channel_id": 100}]
+    db.rental = rental()
+    guild = Guild([Target(1)])
+    if known:
+        guild.remote[100] = Channel()  # créé à l'instant, pas encore dans le cache
+    else:
+        guild.api_down = True
+    run(rooms.expire(guild))
+    assert not db.sql("status = 'ended'")
 
 
 def test_unlock_without_category(db):

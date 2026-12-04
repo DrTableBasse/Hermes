@@ -39,6 +39,18 @@ async def get(rental_id: int):
     return await db_manager.fetchrow("SELECT * FROM voice_rentals WHERE id = $1", rental_id)
 
 
+async def _channel(guild, channel_id: int):
+    """Le salon, ou `None` s'il n'existe plus. Un salon tout neuf n'est pas encore dans le cache :
+    seul Discord peut dire qu'il a disparu (toute autre erreur remonte)."""
+    channel = guild.get_channel(channel_id)
+    if channel is not None:
+        return channel
+    try:
+        return await guild.fetch_channel(channel_id)
+    except discord.NotFound:
+        return None
+
+
 async def refusal(user, rental, action: str) -> str | None:
     """Pourquoi ce membre ne peut pas faire cette action sur cette location (`None` : il peut)."""
     if rental is None or rental["status"] == "ended":
@@ -134,7 +146,7 @@ async def renew(guild, user_id: int, weeks: int = 1) -> dict:
     member = guild.get_member(user_id)
     if member is None:
         return {"status": "not_member"}
-    if rental["status"] == "active" and guild.get_channel(rental["channel_id"]) is None:
+    if rental["status"] == "active" and await _channel(guild, rental["channel_id"]) is None:
         await channel_deleted(rental["channel_id"])  # supprimé pendant que le bot était arrêté
         return {"status": "not_found"}
     await shop.mark_infinite(member)
@@ -163,15 +175,15 @@ async def end(guild, rental_id: int, reason: str) -> bool:
         return True
     # Écrit avant la suppression : l'écoute de suppression de salon ne remplace pas ce motif.
     await db_manager.execute("UPDATE voice_rentals SET end_reason = $2 WHERE id = $1", rental_id, reason)
-    channel = guild.get_channel(rental["channel_id"]) if rental["channel_id"] else None
-    if channel is not None:
-        try:
+    try:
+        channel = await _channel(guild, rental["channel_id"]) if rental["channel_id"] else None
+        if channel is not None:
             await channel.delete(reason=f"Location terminée ({reason})")
-        except discord.NotFound:
-            pass
-        except discord.HTTPException as e:
-            logger.warning("Salon loué %s impossible à supprimer : %s", channel.id, e)
-            return False
+    except discord.NotFound:
+        pass
+    except discord.HTTPException as e:
+        logger.warning("Salon loué %s impossible à supprimer : %s", rental["channel_id"], e)
+        return False
     await db_manager.execute(
         "UPDATE voice_rentals SET status = 'ended', ended_at = NOW() WHERE id = $1 AND status <> 'ended'",
         rental_id)
@@ -225,8 +237,12 @@ async def expire(guild) -> None:
     rows = await db_manager.fetch(
         "SELECT id, user_id, channel_id, expires_at <= NOW() AS due FROM voice_rentals WHERE status = 'active'")
     for row in rows:
-        if guild.get_channel(row["channel_id"]) is None:
-            await channel_deleted(row["channel_id"])
+        try:
+            if await _channel(guild, row["channel_id"]) is None:
+                await channel_deleted(row["channel_id"])
+                continue
+        except discord.HTTPException as e:
+            logger.warning("Salon loué %s illisible, nouvel essai plus tard : %s", row["channel_id"], e)
             continue
         gone = guild.get_member(row["user_id"]) is None
         if row["due"] or gone:
