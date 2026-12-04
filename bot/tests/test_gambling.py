@@ -3,6 +3,7 @@ import inspect
 from datetime import datetime, timezone
 from types import SimpleNamespace as NS
 
+import discord
 import pytest
 
 from cogs.system import gambling
@@ -125,7 +126,10 @@ def test_a_failed_announcement_is_retried_then_sent_once(monkeypatch, failure):
             return NS(send=send)
         return None if failure is None else NS(send=broken)  # None : salon absent du cache
 
-    bot = NS(get_channel=channel)
+    async def unreachable(_):
+        raise RuntimeError("reseau")
+
+    bot = NS(get_channel=channel, fetch_channel=unreachable)
     for _ in range(3):
         run(gambling.announce(bot, 4))
     assert len(sent) == 1 and claimed == [4]
@@ -145,3 +149,51 @@ def test_cancelling_a_raffle_passes_the_staff_member(monkeypatch):
     cog = gambling.GamblingCog(None)
     run(inspect.unwrap(gambling.GamblingCog.raffle_cancel.callback)(cog, NS(user=NS(id=9)), 4))
     assert calls == [(4, 9)]
+
+
+def _error(cls, status):
+    return cls(NS(status=status, reason="x"), "x")
+
+
+NOT_FOUND, FORBIDDEN = _error(discord.NotFound, 404), _error(discord.Forbidden, 403)
+SERVER = _error(discord.HTTPException, 500)
+
+
+@pytest.mark.parametrize("cached,send_error,fetch_error,abandoned", [
+    (False, None, NOT_FOUND, True), (False, None, FORBIDDEN, True), (False, None, SERVER, False),
+    (True, FORBIDDEN, None, True), (True, NOT_FOUND, NOT_FOUND, True), (True, NOT_FOUND, None, False),
+    (True, SERVER, None, False),
+])
+def test_only_a_definitive_failure_abandons_the_announcement(monkeypatch, caplog, cached, send_error,
+                                                            fetch_error, abandoned):
+    released = []
+
+    async def get(_):
+        return event(status="done", winning=0, message_id=None)
+
+    async def totals(_):
+        return {0: 30}
+
+    async def claim(_):
+        return True
+
+    async def release(i):
+        released.append(i)
+
+    async def send(**kwargs):
+        if send_error:
+            raise send_error
+
+    async def fetch_channel(_):
+        if fetch_error:
+            raise fetch_error
+        return NS(send=send)
+
+    monkeypatch.setattr(gambling.events, "get", get)
+    monkeypatch.setattr(gambling.events, "totals", totals)
+    monkeypatch.setattr(gambling.events, "claim_announcement", claim)
+    monkeypatch.setattr(gambling.events, "release_announcement", release)
+    run(gambling.announce(NS(get_channel=lambda _: NS(send=send) if cached else None,
+                             fetch_channel=fetch_channel), 4))
+    assert released == ([] if abandoned else [4])
+    assert len([r for r in caplog.records if r.levelname == "WARNING"]) == 1

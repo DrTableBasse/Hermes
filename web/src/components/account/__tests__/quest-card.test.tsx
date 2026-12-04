@@ -52,6 +52,14 @@ describe("QuestCard", () => {
     expect(screen.queryByRole("button")).toBeNull()
   })
 
+  it("déjà récompensée : aucune récompense annoncée, avancement réel", () => {
+    renderCard(quest({ status: "already_rewarded", current_progress: 20 }))
+    expect(screen.getByText("Déjà récompensée")).toBeTruthy()
+    expect(screen.queryByText(/XP/)).toBeNull()
+    expect(screen.queryByText(/pièces/)).toBeNull()
+    expect(screen.getByText("40 %")).toBeTruthy()
+  })
+
   it("cible nulle : pas de division par zéro", () => {
     renderCard(quest({ status: "active", target_value: 0, current_progress: 0 }))
     expect(screen.getByText("0 %")).toBeTruthy()

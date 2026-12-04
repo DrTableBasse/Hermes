@@ -15,8 +15,9 @@ export function sortQuests<T extends Pick<Quest, "difficulty" | "period">>(quest
   return [...quests].sort((a, b) => rank(a) - rank(b))
 }
 
-/** « Du jour · Facile · +3 pièces » */
-export function questTag(quest: Pick<Quest, "difficulty" | "period">): string {
+/** « Du jour · Facile · +3 pièces » ; sans les pièces si la récompense a déjà été versée. */
+export function questTag(quest: Pick<Quest, "difficulty" | "period"> & Partial<Pick<Quest, "status">>): string {
   const level = QUEST_LEVELS[quest.difficulty ?? "easy"]
-  return `${quest.period === "daily" ? "Du jour" : "Semaine"} · ${level.label} · +${level.coins}\u00a0pièces`
+  const tag = `${quest.period === "daily" ? "Du jour" : "Semaine"} · ${level.label}`
+  return quest.status === "already_rewarded" ? tag : `${tag} · +${level.coins}\u00a0pièces`
 }

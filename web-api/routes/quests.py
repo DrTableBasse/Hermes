@@ -13,6 +13,8 @@ QUESTS_SQL = """
            q.week_start, q.week_end, q.is_active, q.difficulty, q.period,
            LEAST(COALESCE(up.progress_value, 0), q.target_value) AS current_progress,
            CASE WHEN up.xp_claimed THEN 'claimed'
+                WHEN EXISTS (SELECT 1 FROM quest_payouts d WHERE d.user_id = $1 AND d.period = q.period
+                             AND d.week_start = q.week_start AND d.difficulty = q.difficulty) THEN 'already_rewarded'
                 WHEN up.completed THEN 'completed'
                 ELSE 'active' END AS status
     FROM weekly_quests q

@@ -304,6 +304,7 @@ BEGIN
         VALUES ('raffle', 'H', 963, 5, 1, NOW() + INTERVAL '1 hour', 605, 1) RETURNING id INTO v_id;
     PERFORM wafi_stake(601, v_id, 0, 1);
     ASSERT wafi_settle(v_id) = 'done', 'tirage role';
-    ASSERT (SELECT prize AND price = 5 AND NOT granted FROM shop_purchases WHERE user_id = 601 AND item_id = 963), 'lot marque';
+    ASSERT (SELECT prize AND price = 5 AND NOT granted AND NOT grant_started
+            FROM shop_purchases WHERE user_id = 601 AND item_id = 963), 'lot marque';
 END $$;
 SELECT 'correctifs tombolas OK';

@@ -185,6 +185,8 @@ async def buy(guild, user_id: int, item_id: int) -> dict:
 
 async def _grant(member, role, purchase_id: int) -> bool:
     """Donne le rôle payé ; au moindre échec (refus, réseau, délai), rembourse."""
+    # Noté avant : si le bot s'arrête ici, la reprise ne prend pas ce rôle pour un rôle déjà détenu.
+    await db_manager.execute("UPDATE shop_purchases SET grant_started = TRUE WHERE id = $1", purchase_id)
     try:
         await member.add_roles(role, reason="Achat à la boutique")
     except Exception as e:
@@ -192,19 +194,25 @@ async def _grant(member, role, purchase_id: int) -> bool:
         if role not in member.roles:  # réponse perdue mais rôle bien donné : pas de remboursement
             await refund(purchase_id)
             return False
-    await db_manager.execute("UPDATE shop_purchases SET granted = TRUE WHERE id = $1", purchase_id)
+    await _mark_granted(purchase_id)
     return True
+
+
+async def _mark_granted(purchase_id: int) -> None:
+    await db_manager.execute("UPDATE shop_purchases SET granted = TRUE WHERE id = $1", purchase_id)
 
 
 async def repair_ungranted(guild) -> None:
     """Achats débités dont le rôle n'a jamais été donné (bot arrêté entre les deux)."""
     rows = await db_manager.fetch(
-        "SELECT id, user_id, role_id, name, prize FROM shop_purchases WHERE status = 'active' AND kind = 'role' "
-        "AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id")
+        "SELECT id, user_id, role_id, name, prize, grant_started FROM shop_purchases "
+        "WHERE status = 'active' AND kind = 'role' AND NOT granted AND created_at < NOW() - INTERVAL '2 minutes' ORDER BY id")
     for row in rows:
         member, role = guild.get_member(row["user_id"]), guild.get_role(row["role_id"])
         if member is None or role is None or await role_problem(guild, row["role_id"]):
             await refund(row["id"])
+        elif row.get("grant_started") and role in member.roles:
+            await _mark_granted(row["id"])  # donné juste avant l'arrêt ; l'échéance ne change pas
         elif row["prize"] and role in member.roles:
             await _compensate(member, row)
         else:
@@ -229,9 +237,10 @@ async def expire_due(guild) -> None:
     for row in rows:
         if row["kind"] == "role":
             member, role = guild.get_member(row["user_id"]), guild.get_role(row["role_id"])
+            # Payé par un autre achat, ou celui-ci prolongé depuis la lecture : le rôle reste.
             still_paid = await db_manager.fetchval(
-                "SELECT 1 FROM shop_purchases WHERE user_id = $1 AND role_id = $2 AND status = 'active' "
-                "AND id <> $3 AND (expires_at IS NULL OR expires_at > NOW())",
+                "SELECT 1 FROM shop_purchases WHERE (id = $3 AND expires_at > NOW()) OR (user_id = $1 "
+                "AND role_id = $2 AND status = 'active' AND id <> $3 AND (expires_at IS NULL OR expires_at > NOW()))",
                 row["user_id"], row["role_id"], row["id"])
             if member is not None and role is not None and not still_paid:
                 try:
@@ -239,4 +248,6 @@ async def expire_due(guild) -> None:
                 except discord.HTTPException as e:
                     logger.warning("Rôle expiré impossible à retirer à %s : %s", row["user_id"], e)
                     continue
-        await db_manager.execute("UPDATE shop_purchases SET status = 'expired' WHERE id = $1", row["id"])
+        # Un tirage a pu prolonger l'achat pendant la boucle : il reste alors actif.
+        await db_manager.execute(
+            "UPDATE shop_purchases SET status = 'expired' WHERE id = $1 AND expires_at <= NOW()", row["id"])

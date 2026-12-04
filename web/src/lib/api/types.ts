@@ -552,7 +552,8 @@ export interface DailyActivity {
   messages: number
 }
 
-export type QuestStatus = "active" | "completed" | "claimed"
+/** `already_rewarded` : quête redéployée dont la récompense a déjà été versée pour la période. */
+export type QuestStatus = "active" | "completed" | "claimed" | "already_rewarded"
 
 export type QuestDifficulty = "easy" | "medium" | "hard"
 export type QuestPeriod = "daily" | "weekly"

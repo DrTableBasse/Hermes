@@ -7,7 +7,8 @@ import { questTag } from "@/lib/quest-reward"
 /** Quête de la semaine. La récompense est versée automatiquement par Hermes dès qu'elle est terminée. */
 export function QuestCard({ quest }: { quest: Quest }) {
   const claimed = quest.status === "claimed"
-  const done = quest.status !== "active"
+  const rewarded = quest.status === "already_rewarded"
+  const done = claimed || quest.status === "completed"
   const ratio = done ? 1 : quest.target_value > 0 ? quest.current_progress / quest.target_value : 0
   const percent = Math.min(100, Math.round(ratio * 100))
 
@@ -20,7 +21,7 @@ export function QuestCard({ quest }: { quest: Quest }) {
           {quest.description && <p className="m-0 mt-0.5 text-xs text-muted">{quest.description}</p>}
         </div>
         <span className={cn("font-display text-sm font-bold whitespace-nowrap", done ? "text-green" : "text-cyan")}>
-          +{formatNumber(quest.xp_reward)} XP
+          {rewarded ? "Déjà récompensée" : `+${formatNumber(quest.xp_reward)} XP`}
         </span>
       </div>
       <div>

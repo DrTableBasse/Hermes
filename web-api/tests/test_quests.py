@@ -25,6 +25,12 @@ def test_list_quests_uses_real_columns_and_derives_status(monkeypatch):
     assert "'claimed'" in sql and "'completed'" in sql and "'active'" in sql
 
 
+def test_a_reward_already_paid_has_its_own_status():
+    sql = quests.QUESTS_SQL
+    assert "FROM quest_payouts" in sql and "'already_rewarded'" in sql
+    assert sql.index("'claimed'") < sql.index("'already_rewarded'") < sql.index("'completed'")
+
+
 def test_no_claim_route():
     paths = {getattr(r, "path", "") for r in quests.router.routes}
     assert not any(p.endswith("/claim") for p in paths)

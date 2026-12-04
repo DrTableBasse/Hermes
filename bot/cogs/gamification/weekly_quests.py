@@ -49,7 +49,10 @@ class WeeklyQuestsCog(commands.Cog):
                 level = q.get('difficulty') or 'easy'
                 when = "Jour" if q.get('period') == 'daily' else "Semaine"
                 reward = f"+{q['xp_reward']} XP, +{COINS[level]} 🪙"
-                tag = f" *({reward} gagnés)*" if q['xp_claimed'] else f" · {reward}"
+                if q.get('already_rewarded'):  # redéploiement : la base ne repaiera pas
+                    tag = " *(déjà récompensée)*"
+                else:
+                    tag = f" *({reward} gagnés)*" if q['xp_claimed'] else f" · {reward}"
                 embed.add_field(
                     name=f"{status} {q['icon']} {when} · {LEVELS[level]} · {q['title']}{tag}"[:256],
                     value=f"{q['description']}\n{bar}  ·  {q['progress']}/{q['target_value']}",

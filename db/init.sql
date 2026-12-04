@@ -1705,6 +1705,8 @@ CREATE TRIGGER quest_payout_once BEFORE UPDATE OF xp_claimed ON user_quest_progr
 
 -- Lot gagné (et non acheté) : le bot ne suit jamais un rôle que le gagnant avait déjà, il en verse la valeur.
 ALTER TABLE shop_purchases ADD COLUMN IF NOT EXISTS prize BOOLEAN NOT NULL DEFAULT FALSE;
+-- Posé juste avant de donner le rôle : à la reprise, un rôle détenu vient alors de cet achat.
+ALTER TABLE shop_purchases ADD COLUMN IF NOT EXISTS grant_started BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Supprimer l'article d'une tombola ouverte changerait le lot en pot : refusé.
 CREATE OR REPLACE FUNCTION shop_item_in_open_raffle() RETURNS TRIGGER LANGUAGE plpgsql AS $$

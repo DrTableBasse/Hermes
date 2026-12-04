@@ -259,3 +259,11 @@ describe("LeaderboardTable", () => {
     expect(screen.getByText(/Personne au classement/)).toBeTruthy()
   })
 })
+
+describe("WeeklyQuests : quête déjà récompensée", () => {
+  it("n'annonce aucune récompense", () => {
+    render(<WeeklyQuests signedIn quests={[quest(1, { status: "already_rewarded", xp_reward: 777 })]} />)
+    expect(screen.getByText("Déjà récompensée")).toBeTruthy()
+    expect(screen.queryByText(/777/)).toBeNull()
+  })
+})

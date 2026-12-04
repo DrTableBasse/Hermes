@@ -35,7 +35,8 @@ export function WeeklyQuests({ signedIn, quests }: WeeklyQuestsProps) {
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0">
           {sortQuests(quests).map(q => {
-            const done = q.status !== "active"
+            const rewarded = q.status === "already_rewarded"
+            const done = q.status === "claimed" || q.status === "completed"
             const ratio = q.target_value > 0 ? q.current_progress / q.target_value : done ? 1 : 0
             return (
               <li
@@ -48,7 +49,7 @@ export function WeeklyQuests({ signedIn, quests }: WeeklyQuestsProps) {
                 <div className="flex justify-between gap-2.5 text-sm font-semibold">
                   <span>{q.title}</span>
                   <span className={cn("font-display whitespace-nowrap", done ? "text-green" : "text-cyan")}>
-                    +{formatNumber(q.xp_reward)} XP
+                    {rewarded ? "Déjà récompensée" : `+${formatNumber(q.xp_reward)} XP`}
                   </span>
                 </div>
                 <small className="text-xs font-semibold text-cyan">{questTag(q)}</small>

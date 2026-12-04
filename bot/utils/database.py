@@ -450,7 +450,10 @@ class QuestManager:
         return await self.db.fetch("""
             SELECT q.*, COALESCE(uqp.progress_value, 0) as progress,
                    COALESCE(uqp.completed, FALSE) as completed,
-                   COALESCE(uqp.xp_claimed, FALSE) as xp_claimed
+                   COALESCE(uqp.xp_claimed, FALSE) as xp_claimed,
+                   NOT COALESCE(uqp.xp_claimed, FALSE) AND EXISTS (
+                       SELECT 1 FROM quest_payouts d WHERE d.user_id = $1 AND d.period = q.period
+                         AND d.week_start = q.week_start AND d.difficulty = q.difficulty) AS already_rewarded
             FROM weekly_quests q
             LEFT JOIN user_quest_progress uqp ON q.id = uqp.quest_id AND uqp.user_id = $1
             WHERE q.is_active = TRUE AND q.week_end >= $2

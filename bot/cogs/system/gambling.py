@@ -92,20 +92,26 @@ async def refresh(bot, event_id: int) -> None:
 
 
 async def announce(bot, event_id: int) -> None:
-    """Publie une seule fois l'issue d'un événement ; un envoi échoué est retenté par la boucle."""
+    """Publie une seule fois l'issue d'un événement.
+
+    Une erreur passagère est retentée par la boucle ; un salon supprimé ou interdit fait abandonner."""
     if not await events.claim_announcement(event_id):
         return
     try:
         event = await events.get(event_id)
         await refresh(bot, event_id)
-        channel = bot.get_channel(event["channel_id"])
-        if channel is None:  # cache incomplet (ou salon supprimé) : on réessaiera
-            await events.release_announcement(event_id)
-            return
+        channel = bot.get_channel(event["channel_id"]) or await bot.fetch_channel(event["channel_id"])
         mention = discord.AllowedMentions(users=True, everyone=False, roles=False)
         text = f"<@{event['winner_id']}> remporte la tombola !" if event["winner_id"] else None
-        await channel.send(content=text, embed=render(event, await events.totals(event_id)),
-                           allowed_mentions=mention)
+        try:
+            await channel.send(content=text, embed=render(event, await events.totals(event_id)),
+                               allowed_mentions=mention)
+        except discord.NotFound:
+            await bot.fetch_channel(event["channel_id"])  # lève NotFound si le salon n'existe vraiment plus
+            raise RuntimeError("envoi refusé alors que le salon existe")
+    except (discord.Forbidden, discord.NotFound) as e:
+        # Reste marqué « annoncé » : la boucle n'y revient plus.
+        logger.warning("Résultat %s abandonné, salon introuvable ou interdit : %s", event_id, e)
     except Exception as e:
         logger.warning("Résultat %s non publié, nouvel essai à venir : %s", event_id, e)
         await events.release_announcement(event_id)

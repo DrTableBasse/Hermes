@@ -1,5 +1,6 @@
 """Monnaie WafiPiece : gains, achats, remboursement, expiration, protège-série."""
 import asyncio
+import inspect
 import os
 import sys
 from datetime import date, timedelta
@@ -545,3 +546,61 @@ def test_a_closed_dm_does_not_block_the_compensation(db):
     m.send = send
     run(shop.repair_ungranted(guild(r, m)))
     assert db.sql("'refunded'")
+
+
+def test_a_boost_extended_during_the_loop_is_not_marked_expired(db):
+    db.due = [{"id": 5, "user_id": 1, "kind": "xp_boost", "role_id": None}]
+    run(shop.expire_due(guild()))
+    assert "expires_at <= NOW()" in db.sql("'expired'")[0][0]
+
+
+def test_the_grant_is_recorded_before_the_role_is_given(db):
+    db.item = ROLE_ITEM
+    m, seen = Member(), []
+
+    async def add_roles(role, reason=None):
+        seen.extend(db.sql("SET grant_started = TRUE"))
+    m.add_roles = add_roles
+    run(shop.buy(guild(Role(), m), 1, 3))
+    assert seen and seen[0][1] == (5,)
+
+
+def test_a_prize_whose_grant_was_interrupted_is_only_marked_granted(db):
+    db.due = [{"id": 5, "user_id": 1, "role_id": 7, "prize": True, "name": "VIP", "grant_started": True}]
+    r = Role()
+    m = Member(roles=[r])
+    run(shop.repair_ungranted(guild(r, m)))
+    assert db.sql("SET granted = TRUE")[0][1] == (5,)
+    assert not db.sql("'refunded'") and m.removed == [] and "grant_started" in db.calls[0][0]
+
+
+def test_quests_command_does_not_promise_a_reward_already_paid(monkeypatch):
+    from cogs.gamification import weekly_quests as wq
+    quest = {"progress": 0, "target_value": 5, "completed": False, "xp_claimed": False, "already_rewarded": True,
+             "difficulty": "easy", "period": "daily", "xp_reward": 20, "icon": "x", "title": "q", "description": "d"}
+    sent = []
+
+    async def progress(uid):
+        return [quest]
+
+    async def defer():
+        pass
+
+    async def send(embed):
+        sent.append(embed)
+    monkeypatch.setattr(wq, "quest_manager", NS(get_user_progress=progress))
+    interaction = NS(user=NS(id=1), response=NS(defer=defer), followup=NS(send=send))
+    run(inspect.unwrap(wq.WeeklyQuestsCog.quests_cmd.callback)(NS(), interaction))
+    name = sent[0].fields[0].name
+    assert "déjà récompensée" in name and "XP" not in name
+
+
+def test_progress_tells_which_quests_were_already_rewarded():
+    from utils.database import QuestManager
+    seen = []
+
+    async def fetch(sql, *a):
+        seen.append(sql)
+        return []
+    run(QuestManager(NS(fetch=fetch)).get_user_progress(1))
+    assert "quest_payouts" in seen[0] and "AS already_rewarded" in seen[0]
