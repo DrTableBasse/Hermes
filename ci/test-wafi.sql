@@ -319,12 +319,13 @@ BEGIN
         (702, 'role', 'deja', 1, 1, TRUE, NOW() - INTERVAL '29 days', NOW() + INTERVAL '1 day', NOW() + INTERVAL '1 day'),
         (703, 'role', 'prolonge', 1, 1, TRUE, NOW() - INTERVAL '29 days', NOW() + INTERVAL '1 day', NOW() - INTERVAL '5 days'),
         (704, 'role', 'court', 1, 1, TRUE, NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', NULL),
-        (705, 'role', 'loin', 1, 1, TRUE, NOW(), NOW() + INTERVAL '30 days', NULL);
+        (705, 'role', 'loin', 1, 1, TRUE, NOW(), NOW() + INTERVAL '30 days', NULL),
+        (706, 'role', 'lot de 2 jours', 1, 1, TRUE, NOW() - INTERVAL '3 minutes', NOW() + INTERVAL '2 days', NULL);
     WITH r AS (
         UPDATE shop_purchases SET reminded_for = expires_at WHERE kind = 'role' AND status = 'active' AND granted
         AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '48 hours'
-        AND expires_at - created_at > INTERVAL '48 hours' AND reminded_for IS DISTINCT FROM expires_at
-        AND user_id BETWEEN 701 AND 705
+        AND expires_at - created_at > INTERVAL '49 hours' AND reminded_for IS DISTINCT FROM expires_at
+        AND user_id BETWEEN 701 AND 706
         RETURNING user_id)
     SELECT array_agg(user_id ORDER BY user_id) INTO v_ids FROM r;
     ASSERT v_ids = ARRAY[701, 703]::BIGINT[], 'rappels attendus';

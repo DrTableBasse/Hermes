@@ -44,15 +44,18 @@ def test_reminder_survives_closed_dms_and_departed_members(monkeypatch):
     sent = []
 
     async def fetch(sql, *a):
-        return [{"user_id": i, "name": "Princesse", "expires_at": END} for i in (1, 2, 3)]
+        return [{"user_id": i, "name": "Princesse", "expires_at": END} for i in (1, 2, 4, 3)]
 
     async def closed(text):
         raise discord.Forbidden(NS(status=403, reason="x"), "fermé")
 
+    async def timeout(text):
+        raise TimeoutError
+
     async def ok(text):
         sent.append(text)
 
-    members = {1: NS(id=1, send=closed), 3: NS(id=3, send=ok)}
+    members = {1: NS(id=1, send=closed), 4: NS(id=4, send=timeout), 3: NS(id=3, send=ok)}
     monkeypatch.setattr(shop, "db_manager", NS(fetch=fetch))
     asyncio.run(shop.remind_expiring(NS(get_member=members.get)))
     assert len(sent) == 1 and "« Princesse »" in sent[0]
@@ -61,14 +64,15 @@ def test_reminder_survives_closed_dms_and_departed_members(monkeypatch):
 
 def test_make_permanent_returns_the_role_names(monkeypatch):
     async def fetch(sql, *a):
-        assert a == (7,)
+        # Super-Membre seulement, même échu mais pas encore retiré par la boucle.
+        assert a == (7, VIP) and "role_id = $2" in sql and "NOW()" not in sql
         return [{"name": "Princesse"}]
     monkeypatch.setattr(shop, "db_manager", NS(fetch=fetch))
     assert asyncio.run(shop.make_permanent(7)) == ["Princesse"]
 
 
 @pytest.mark.parametrize("names,expected", [
-    ([], "Aucun rôle loué en cours pour Zed."),
+    ([], "Aucun Super-Membre loué en cours pour Zed."),
     (["A", "B"], "✅ Définitif pour Zed : A, B. Les pièces ne sont pas rendues."),
 ])
 def test_role_definitif_answer(monkeypatch, names, expected):
@@ -85,7 +89,7 @@ def test_role_definitif_answer(monkeypatch, names, expected):
         return names
 
     monkeypatch.setattr(cog, "shop", NS(make_permanent=make))
-    interaction = NS(response=NS(defer=defer), followup=NS(send=send))
+    interaction = NS(user=NS(id=9), response=NS(defer=defer), followup=NS(send=send))
     command = inspect.unwrap(cog.ShopCog.role_definitif.callback)
     asyncio.run(command(NS(), interaction, NS(id=2, display_name="Zed")))
     assert said == [expected]

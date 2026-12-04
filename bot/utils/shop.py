@@ -25,7 +25,8 @@ POWERS = ("administrator", "manage_guild", "manage_roles", "manage_channels", "m
 
 
 # Rôles vendables bien qu'ils ouvrent un salon (voir le salon seulement, jamais un pouvoir).
-CHANNEL_ROLE_IDS = frozenset({1336395680209698997})  # ⭐ Super-Membre
+SUPER_MEMBER_ROLE_ID = 1336395680209698997  # ⭐ Super-Membre : loué, ou à vie après un don
+CHANNEL_ROLE_IDS = frozenset({SUPER_MEMBER_ROLE_ID})
 RESERVED_NAMES = {"administration", "modération", "rédacteur", "mute"}
 _USED_ROLE = (
     "SELECT 1 WHERE EXISTS (SELECT 1 FROM role_rules WHERE role_id = $1) "
@@ -238,7 +239,7 @@ async def remind_expiring(guild) -> None:
     rows = await db_manager.fetch(
         "UPDATE shop_purchases SET reminded_for = expires_at WHERE kind = 'role' AND status = 'active' AND granted "
         "AND expires_at > NOW() AND expires_at <= NOW() + INTERVAL '48 hours' "
-        "AND expires_at - created_at > INTERVAL '48 hours' AND reminded_for IS DISTINCT FROM expires_at "
+        "AND expires_at - created_at > INTERVAL '49 hours' AND reminded_for IS DISTINCT FROM expires_at "
         "RETURNING user_id, name, expires_at")
     for row in rows:
         member = guild.get_member(row["user_id"])
@@ -248,15 +249,15 @@ async def remind_expiring(guild) -> None:
             await member.send(f"⏳ Ton rôle « {row['name']} » se termine "
                               f"{discord.utils.format_dt(row['expires_at'], 'R')}. "
                               "Tu pourras le racheter à la /boutique après l’échéance.")
-        except discord.HTTPException as e:
+        except Exception as e:  # déjà réservé : un échec ne doit pas faire perdre les rappels suivants
             logger.info("Rappel de rôle impossible à %s : %s", row["user_id"], e)
 
 
 async def make_permanent(user_id: int) -> list[str]:
-    """Retire l'échéance des rôles loués en cours (donateur) ; les pièces ne sont pas rendues."""
+    """Retire l'échéance du Super-Membre loué (donateur) ; les pièces ne sont pas rendues."""
     rows = await db_manager.fetch(
-        "UPDATE shop_purchases SET expires_at = NULL WHERE user_id = $1 AND kind = 'role' AND status = 'active' "
-        "AND expires_at > NOW() RETURNING name", user_id)
+        "UPDATE shop_purchases SET expires_at = NULL WHERE user_id = $1 AND role_id = $2 AND kind = 'role' "
+        "AND status = 'active' AND expires_at IS NOT NULL RETURNING name", user_id, SUPER_MEMBER_ROLE_ID)
     return [row["name"] for row in rows]
 
 

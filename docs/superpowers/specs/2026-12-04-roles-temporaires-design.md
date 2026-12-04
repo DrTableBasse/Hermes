@@ -17,7 +17,7 @@ La location d'un rôle est un luxe rare. Les titres de profil restent les décor
   rôles gérés et rôles utilisés par Hermes restent refusés.
 - Rappel en MP 48 h avant la fin d'un rôle loué, une fois par échéance (migration 046).
 - Don PayPal = Super-Membre à vie, attribué par le staff comme aujourd'hui. Si le membre le loue à ce
-  moment-là, une commande staff rend son achat définitif, sinon le rôle serait retiré à l'échéance.
+  moment-là, une commande staff rend son achat de Super-Membre (lui seul) définitif, sinon le rôle serait retiré à l'échéance.
   Les pièces déjà payées ne sont pas rendues.
 - Les détenteurs actuels de Super-Membre (donateurs) ne sont jamais touchés.
 

@@ -152,15 +152,17 @@ class ShopCog(commands.Cog):
             message = f"✅ {montant:+} pour {membre.display_name}. Solde : {result['balance']}."
         await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-    @app_commands.command(name="role-definitif", description="Staff : rendre définitif un rôle loué (don)")
+    @app_commands.command(name="role-definitif", description="Staff : Super-Membre loué rendu définitif (don)")
     @app_commands.guild_only()
     @command_enabled()
     @administration_only()
     async def role_definitif(self, interaction: discord.Interaction, membre: discord.Member):
         await interaction.response.defer(ephemeral=True)
         names = await shop.make_permanent(membre.id)
+        if names:
+            logger.info("Rôle rendu définitif pour %s par %s", membre.id, interaction.user.id)
         message = (f"✅ Définitif pour {membre.display_name} : {', '.join(names)}. Les pièces ne sont pas rendues."
-                   if names else f"Aucun rôle loué en cours pour {membre.display_name}.")
+                   if names else f"Aucun Super-Membre loué en cours pour {membre.display_name}.")
         await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
