@@ -561,7 +561,7 @@ class FakeResponse:
 
 def interaction(guild, channel, command_name):
     return N(guild=guild, guild_id=GUILD, channel=channel, user=N(mention="<@5>"),
-             command=N(name=command_name), response=FakeResponse())
+             command=N(name=command_name, qualified_name=command_name), response=FakeResponse())
 
 
 def test_ping_identique_a_l_ancien_comportement(make, monkeypatch):

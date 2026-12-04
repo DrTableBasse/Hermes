@@ -19,7 +19,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from utils import settings
-from utils.command_manager import command_enabled
+from utils.command_manager import TOGGLE_ATTR, command_enabled
 from utils.database import db_manager
 from utils.embed_style import Colors, hermes_embed
 from utils.games import DEFAULT_LFG_COOLDOWN, forum_name, forum_overwrites, has_dangerous_permissions
@@ -514,6 +514,7 @@ class GameManager(commands.Cog):
         async def callback(interaction: discord.Interaction):
             await self._guarded_ping(interaction, key)
 
+        setattr(callback, TOGGLE_ATTR, True)  # contrôle fait par _guarded_ping
         return app_commands.Command(
             name=game.command_name,
             description=f"Ping les joueurs {game.name} pour une partie"[:100],

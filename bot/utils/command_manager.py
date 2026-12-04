@@ -11,6 +11,21 @@ CACHE: Dict[str, bool] = {}
 CACHE_EXPIRY: Dict[str, datetime] = {}
 CACHE_TTL = timedelta(minutes=5)
 
+# Posé sur les commandes qui passent par ``command_enabled`` : les seules désactivables.
+TOGGLE_ATTR = "__hermes_toggleable__"
+
+
+def toggleable_names(commands) -> Dict[str, str]:
+    """Nom complet -> description des commandes désactivables, sous-commandes comprises."""
+    found: Dict[str, str] = {}
+    for cmd in commands:
+        children = getattr(cmd, "commands", None)
+        if children is not None:
+            found.update(toggleable_names(children))
+        elif getattr(getattr(cmd, "callback", None), TOGGLE_ATTR, False):
+            found[cmd.qualified_name] = cmd.description or ""
+    return found
+
 
 class CommandStatusManager:
 
@@ -140,7 +155,9 @@ class CommandStatusManager:
             async with db_manager.get_connection() as conn:
                 if guild_id:
                     rows = await conn.fetch(
-                        "SELECT command_name, is_enabled FROM command_status WHERE guild_id=$1 OR guild_id IS NULL",
+                        # La ligne du serveur passe après la ligne sans serveur, donc l'emporte (comme ``get``).
+                        "SELECT command_name, is_enabled FROM command_status "
+                        "WHERE guild_id=$1 OR guild_id IS NULL ORDER BY guild_id NULLS FIRST",
                         guild_id,
                     )
                 else:
@@ -153,11 +170,16 @@ class CommandStatusManager:
 
 
 def command_enabled(guild_specific: bool = False):
+    """Bloque une commande désactivée, désignée par son nom complet (``tombola creer``).
+
+    Le statut du serveur est toujours lu (avec repli sur la ligne sans serveur) : le site et
+    ``/disable-command`` écrivent par serveur. ``guild_specific`` n'a plus d'effet.
+    """
     def decorator(func):
         @functools.wraps(func)
         async def wrapper(self, interaction: discord.Interaction, *args, **kwargs):
-            name = getattr(interaction.command, 'name', func.__name__)
-            guild_id = interaction.guild_id if guild_specific else None
+            name = getattr(interaction.command, 'qualified_name', func.__name__)
+            guild_id = interaction.guild_id
             enabled = await CommandStatusManager.get(name, guild_id, use_cache=False)
             if not enabled:
                 disabled_by = await CommandStatusManager.get_disabled_by(name, guild_id)
@@ -171,6 +193,7 @@ def command_enabled(guild_specific: bool = False):
                 )
                 return
             return await func(self, interaction, *args, **kwargs)
+        setattr(wrapper, TOGGLE_ATTR, True)
         return wrapper
     return decorator
 

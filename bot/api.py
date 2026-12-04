@@ -234,23 +234,28 @@ async def untimeout_user(user_id: int):
 
 # ── Commands ──────────────────────────────────────────────────────────────────
 
+def _toggleable_commands() -> dict[str, str]:
+    """Commandes désactivables (globales et de serveur, jeux compris) : nom complet -> description."""
+    from utils.command_manager import toggleable_names
+    bot = _get_bot()
+    guild = discord.Object(id=int(os.getenv('GUILD_ID', '0')))
+    return toggleable_names([*bot.tree.get_commands(), *bot.tree.get_commands(guild=guild)])
+
+
 @app.get("/commands", dependencies=[Depends(_require_token)])
 async def list_commands():
     from utils.command_manager import CommandStatusManager
-    statuses = await CommandStatusManager.get_all()
-    bot = _get_bot()
-    descriptions = {}
-    # Commandes globales et commandes de serveur (commandes de jeux, cogs/fun/game_manager.py).
-    guild = discord.Object(id=int(os.getenv('GUILD_ID', '0')))
-    for cmd in [*bot.tree.get_commands(), *bot.tree.get_commands(guild=guild)]:
-        if cmd.name not in statuses:
-            statuses[cmd.name] = True
-        descriptions[cmd.name] = cmd.description or ''
-    return {"commands": statuses, "descriptions": descriptions}
+    statuses = await CommandStatusManager.get_all(int(os.getenv('GUILD_ID', '0')) or None)
+    descriptions = _toggleable_commands()
+    return {"commands": {name: statuses.get(name, True) for name in descriptions},
+            "descriptions": descriptions}
 
 @app.post("/commands/toggle", dependencies=[Depends(_require_token)])
 async def toggle_command(req: CommandToggleRequest):
     from utils.command_manager import CommandStatusManager
+
+    if req.command_name not in _toggleable_commands():
+        raise HTTPException(status_code=404, detail="Commande inconnue ou non désactivable")
 
     actor_name = None
     if req.moderator_id:
