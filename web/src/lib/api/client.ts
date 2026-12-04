@@ -4,6 +4,8 @@
  */
 import type {
   AdminShopItem,
+  VoiceRoomAdminData,
+  VoiceRoomMessage,
   ShopItemInput,
   TicketConversation,
   AdminTicketType,
@@ -186,6 +188,17 @@ export const api = {
       if (!res.ok) throw await failure(res)
       return (await res.json()) as { url: string; filename: string }
     },
+  },
+  voiceRooms: {
+    renew: () => request<{ balance: number; expires_at: string }>("/voice-rooms/renew", send("POST")),
+    abandon: () => request<{ ok: boolean }>("/voice-rooms/abandon", send("POST")),
+    admin: () => request<VoiceRoomAdminData>("/voice-rooms/admin"),
+    messages: (id: number) => request<{ messages: VoiceRoomMessage[] }>(`/voice-rooms/admin/${seg(id)}/messages`),
+    setConfig: (category_id: string | null, max_active: number) =>
+      request<{ ok: boolean }>("/voice-rooms/admin/config", send("PUT", { category_id, max_active })),
+    end: (id: number) => request<{ ok: boolean }>(`/voice-rooms/admin/${seg(id)}/end`, send("POST")),
+    ban: (userId: string) => request<{ ok: boolean }>(`/voice-rooms/admin/bans/${seg(userId)}`, send("PUT")),
+    unban: (userId: string) => request<{ ok: boolean }>(`/voice-rooms/admin/bans/${seg(userId)}`, send("DELETE")),
   },
   shop: {
     buy: (itemId: number) => request<{ balance: number }>("/shop/buy", send("POST", { item_id: itemId })),

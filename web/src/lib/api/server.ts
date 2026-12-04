@@ -2,6 +2,7 @@ import "server-only"
 
 import type {
   ShopOverview,
+  VoiceRental,
   AccessOverview,
   AutomodCase,
   AutomodConfig,
@@ -406,6 +407,10 @@ export async function getGradesFresh(token: string): Promise<Grade[] | null> {
 
 /** Boutique du membre connecté (`/shop`) ; `null` en cas d'échec. */
 export const getShop = (token: string) => apiGetOrNull<ShopOverview>("/shop", { token })
+
+/** Salon vocal loué par le membre ; `null` : aucun ou API muette. */
+export const getVoiceRental = async (token: string) =>
+  (await apiGetOrNull<{ rental: VoiceRental | null }>("/voice-rooms/mine", { token }))?.rental ?? null
 
 /** Titre de profil acheté à la boutique ; `null` : aucun ou API muette. */
 export const getShopTitle = async (userId: string) =>

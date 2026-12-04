@@ -1422,7 +1422,33 @@ export interface AutomodGap {
 }
 
 // ── Boutique WafiPiece ──
-export type ShopKind = "role" | "title" | "streak_shield" | "xp_boost"
+export type ShopKind = "role" | "title" | "streak_shield" | "xp_boost" | "voice_room"
+
+export interface VoiceRental {
+  id: number
+  status: "pending" | "active" | "ended"
+  expires_at: string
+  abandoned: boolean
+}
+
+export interface VoiceRoomAdminData {
+  category_id: string | null
+  max_active: number
+  rentals: Array<VoiceRental & { user_id: string; name: string | null; end_reason: string | null }>
+  bans: Array<{ user_id: string; name: string | null }>
+}
+
+export interface VoiceRoomMessage {
+  message_id: string
+  author_id: string
+  author_name: string
+  original_content: string
+  content: string
+  attachments: Array<{ name: string; url: string }>
+  created_at: string
+  edited_at: string | null
+  deleted_at: string | null
+}
 
 export interface ShopItem {
   id: number

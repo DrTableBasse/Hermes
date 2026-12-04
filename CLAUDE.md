@@ -132,6 +132,12 @@ Design : `docs/superpowers/specs/2026-12-03-monnaie-boutique-design.md`. Migrati
 
 Tombolas et paris (`cogs/system/gambling.py`, `utils/events.py`, migration 040) : `/tombola creer|tirer|annuler`, `/pari creer|resultat|annuler` (staff) ; les membres participent par les boutons persistants de l'annonce. Seules `wafi_stake`, `wafi_settle`, `wafi_cancel` déplacent des pièces : solde réel (jamais l'infini), pari au prorata sans création de pièces, lot de tombola = pot ou article de la boutique (jamais un texte libre), le créateur d'un pari n'y mise pas et qui a misé ne tranche pas. Tirage automatique à la clôture ; pari sans résultat après 7 jours remboursé.
 
+## Salon vocal personnel
+
+Design : `docs/superpowers/specs/2026-12-04-salon-vocal-personnel-design.md`. Migration `041_voice_rooms.sql`. Article de boutique `voice_room` (prix à la semaine), échéance au plus à 28 jours, un salon par membre, plafond global `voice_room_config.max_active`. Seules `voice_rent`, `voice_renew` et `voice_refund` déplacent des pièces ; `wafi_buy` refuse le salon (`shop.buy` délègue à `utils/voice_rooms.rent`), et il ne peut pas être un lot de tombola.
+
+Règle de droits : le locataire et ses invités ne reçoivent jamais que `view_channel` et `connect` (une permission de membre passe outre le rôle `mute`), retirés quand le membre est muté. Aucune permission de gestion : tout passe par les boutons (`utils/voice_room_handlers.py`). Rappels à 48/24/2 h (MP + `user_notifications` `voice_room`). Messages écrits conservés (`voice_rental_messages`), lus sur `/admin/boutique` (`moderation.view`), effacés 90 jours après la fin. Catégorie réglée sur `/admin/boutique` : sans elle, rien ne se loue. Test SQL : `ci/test-voice-rooms.sql`.
+
 ## Statistiques : une seule forme partout
 
 Temps vocal : « 3 h 05 » (`formatVoice` côté site, `voice_time` côté bot, même forme dans web-api). Séries : toujours les deux, « Série en vocal » et « Série en messages », unité « j ». Une série rompue est remise à 0 en base (`StreakManager.expire_broken`, au démarrage et à 00:02, jour de Paris ; le protège-série laisse un jour à la série vocale) : les lecteurs lisent `current_streak` tel quel.

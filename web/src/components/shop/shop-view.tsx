@@ -2,16 +2,17 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { VoiceRoomPanel } from "@/components/shop/voice-room-panel"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
-import type { ShopOverview } from "@/lib/api/types"
+import type { ShopOverview, VoiceRental } from "@/lib/api/types"
 import { formatDate, formatNumber } from "@/lib/format"
 
 const STATUS = { active: "Actif", expired: "Terminé", used: "Utilisé", refunded: "Remboursé" } as const
 
 /** Solde, articles en vente et mouvements du membre. L'achat demande une confirmation. */
-export function ShopView({ data }: { data: ShopOverview }) {
+export function ShopView({ data, rental = null }: { data: ShopOverview; rental?: VoiceRental | null }) {
   const router = useRouter()
   const [balance, setBalance] = useState(data.balance)
   const [asking, setAsking] = useState<number | null>(null)
@@ -51,12 +52,15 @@ export function ShopView({ data }: { data: ShopOverview }) {
         </p>
       )}
 
+      <VoiceRoomPanel rental={rental} onBalance={setBalance} />
+
       {data.items.length === 0 ? (
         <Panel className="text-muted">La boutique est vide pour l’instant.</Panel>
       ) : (
         <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map(item => {
-            const has = owned.has(item.id)
+            const room = item.kind === "voice_room"
+            const has = room ? rental !== null : owned.has(item.id)
             const short = data.infinite ? 0 : item.price - balance
             return (
               <li key={item.id}>
@@ -81,8 +85,8 @@ export function ShopView({ data }: { data: ShopOverview }) {
                       </div>
                     ) : (
                       <Button disabled={has || short > 0} onClick={() => setAsking(item.id)}
-                        aria-label={`Acheter ${item.name}`}>
-                        {has ? "Déjà à toi" : "Acheter"}
+                        aria-label={`${room ? "Louer" : "Acheter"} ${item.name}`}>
+                        {has ? "Déjà à toi" : room ? "Louer une semaine" : "Acheter"}
                       </Button>
                     )}
                     {!has && short > 0 && <p className="m-0 text-xs text-muted">Il te manque {formatNumber(short)} pièces.</p>}
