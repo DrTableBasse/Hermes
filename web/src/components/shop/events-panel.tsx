@@ -1,18 +1,25 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { ShopEvent } from "@/lib/api/types"
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+
+const closing = (iso: string) =>
+  new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })
 
 const coins = (n: number) => `${formatNumber(n)} pièce${n > 1 ? "s" : ""}`
 
 function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () => Promise<void>; onBalance: (balance: number) => void }) {
+  const router = useRouter()
   const raffle = event.kind === "raffle"
   const left = event.max_per_user - (event.mine?.qty ?? 0)
-  const [choice, setChoice] = useState(event.mine?.choice ?? 0)
+  const [picked, setChoice] = useState(0)
+  // Un choix déjà misé (ici ou sur Discord) l’emporte sur la sélection locale.
+  const choice = event.mine?.choice ?? picked
   const [qty, setQty] = useState("1")
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -27,10 +34,12 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
     try {
       onBalance((await api.shop.stake(event.id, raffle ? 0 : choice, count)).balance)
       setMessage({ ok: true, text: "C’est noté." })
-      await onDone()
+      router.refresh()
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : "Participation impossible." })
     } finally {
+      // Aussi après un refus : l'événement a pu fermer, ou la mise passer malgré l'erreur.
+      await onDone()
       setBusy(false)
       setAsking(false)
     }
@@ -43,7 +52,8 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
         {raffle
           ? `Lot : ${event.prize ?? `le pot (${coins(event.pot)})`} · billet ${coins(event.ticket_price)} · ${formatNumber(event.totals[0] ?? 0)} vendus`
           : `Pot : ${coins(event.pot)}`}
-        {` · clôture le ${formatDate(event.closes_at)}`}
+        {` · clôture le ${closing(event.closes_at)}`}
+        {raffle && event.prize ? " · les pièces des billets sont retirées du jeu" : ""}
       </p>
       {event.mine && (
         <p className="m-0 text-sm text-cyan">
@@ -56,7 +66,7 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
           {event.options.map((option, i) => (
             <label key={i} className="flex items-center gap-1.5">
               <input type="radio" name={`choice-${event.id}`} checked={choice === i}
-                disabled={event.creator || (event.mine !== null && event.mine.choice !== i)}
+                disabled={busy || event.creator || (event.mine !== null && event.mine.choice !== i)}
                 onChange={() => { setChoice(i); setAsking(false) }} />
               <span className="break-words">{option} ({formatNumber(event.totals[i] ?? 0)})</span>
             </label>
@@ -75,8 +85,10 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
             className="w-20 rounded-md border border-white/15 bg-transparent px-2 py-1.5" />
           {asking && valid ? (
             <>
-              <Button disabled={busy} onClick={stake}>Confirmer ({coins(cost)})</Button>
               <Button variant="ghost" disabled={busy} onClick={() => setAsking(false)}>Annuler</Button>
+              <Button disabled={busy} onClick={stake}>
+                Confirmer ({coins(cost)}{raffle ? "" : ` sur ${event.options[choice]}`})
+              </Button>
             </>
           ) : (
             <Button disabled={!valid} onClick={() => setAsking(true)} aria-label={`Participer à ${event.title}`}>

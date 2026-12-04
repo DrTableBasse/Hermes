@@ -4,6 +4,8 @@ import type { ShopEvent } from "@/lib/api/types"
 
 const client = vi.hoisted(() => ({ api: { shop: { events: vi.fn(), stake: vi.fn() } } }))
 vi.mock("@/lib/api/client", () => client)
+const refresh = vi.fn()
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 
 import { EventsPanel } from "@/components/shop/events-panel"
 
@@ -57,6 +59,30 @@ describe("tombolas et paris", () => {
     await mount([{ ...bet, mine: { choice: 0, qty: 2 } }, { ...bet, id: 3, title: "Le mien", creator: true }])
     expect((screen.getAllByLabelText(/Bleu/)[0] as HTMLInputElement).disabled).toBe(true)
     expect(screen.queryByRole("button", { name: "Participer à Le mien" })).toBeNull()
+  })
+
+  it("recharge après un refus et suit le choix déjà misé", async () => {
+    shop.stake.mockImplementation(async () => {
+      throw new Error("Tu as déjà misé sur un autre choix.")
+    })
+    await mount([bet])
+    fireEvent.click(screen.getByRole("button", { name: "Participer à Qui gagne ?" }))
+    shop.events.mockResolvedValue({ events: [{ ...bet, mine: { choice: 1, qty: 2 } }] })
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Confirmer/ })))
+    expect((screen.getByLabelText(/Bleu/) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it("nomme le choix, annonce l’heure et les pièces perdues, rafraîchit l’historique", async () => {
+    await mount([bet, { ...raffle, prize: "Un titre" }])
+    expect(document.body.textContent).toMatch(/clôture le .*\d{2}:\d{2}/)
+    expect(document.body.textContent).toContain("retirées du jeu")
+    fireEvent.click(screen.getByRole("button", { name: "Participer à Qui gagne ?" }))
+    const confirm = screen.getByRole("button", { name: /Confirmer/ })
+    expect(confirm.textContent).toContain("Rouge")
+    // « Annuler » prend la place de « Participer » : un double clic ne dépense rien.
+    expect(screen.getByRole("button", { name: "Annuler" }).compareDocumentPosition(confirm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await act(async () => void fireEvent.click(confirm))
+    expect(refresh).toHaveBeenCalled()
   })
 
   it("bloque une quantité au-delà de ce qui reste", async () => {

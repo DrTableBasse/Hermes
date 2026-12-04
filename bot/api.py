@@ -1655,6 +1655,15 @@ async def shop_role_check(role_id: int):
     return {"problem": await shop.role_problem(_get_guild(), role_id)}
 
 
+_background: set = set()
+
+
+def _refreshed(task) -> None:
+    _background.discard(task)
+    if not task.cancelled() and task.exception():
+        logging.getLogger(__name__).warning("Annonce non rafraîchie : %s", task.exception())
+
+
 class EventStakeIn(BaseModel):
     user_id: int
     choice: int = Field(ge=0, le=3)
@@ -1673,10 +1682,11 @@ async def shop_event_stake(event_id: int, req: EventStakeIn):
     from utils import site_events
     result = await site_events.stake(_get_guild(), req.user_id, event_id, req.choice, req.qty)
     if result["status"] == "ok":
-        try:  # la mise est faite : une annonce non rafraîchie ne doit pas la faire croire perdue
-            await refresh(_get_bot(), event_id)
-        except Exception as e:
-            logging.getLogger(__name__).warning("Annonce %s non rafraîchie : %s", event_id, e)
+        # La mise est faite : répondre sans attendre l'édition du message (limite de débit Discord),
+        # sinon le site la croit perdue et le membre mise deux fois.
+        task = asyncio.create_task(refresh(_get_bot(), event_id))
+        _background.add(task)
+        task.add_done_callback(_refreshed)
     return result
 
 
