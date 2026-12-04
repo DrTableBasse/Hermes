@@ -105,3 +105,16 @@ describe("accord de la durée", () => {
     expect(document.body.textContent).not.toContain("1 jours")
   })
 })
+
+describe("refus côté admin", () => {
+  it("amène le message à l’écran", async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    shop.createItem.mockRejectedValue(new Error("Refusé"))
+    await act(async () => void render(<ShopAdmin roles={[]} />))
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Roi" } })
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ajouter l’article" })))
+    expect(screen.getByRole("alert").textContent).toBe("Refusé")
+    expect(scroll).toHaveBeenCalled()
+  })
+})

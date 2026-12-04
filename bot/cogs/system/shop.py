@@ -76,19 +76,21 @@ class ShopCog(commands.Cog):
     @app_commands.command(name="portefeuille", description="Ton solde de WafiPièces")
     @command_enabled()
     async def portefeuille(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
         amount = await shop.balance(interaction.user.id)
         infinite = isinstance(interaction.user, discord.Member) and await shop.mark_infinite(interaction.user)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"🪙 Tu as {shop.shown(amount, infinite)} WafiPièces. On en gagne surtout avec les /quests et /bump, "
             f"un peu en vocal et en parlant ({shop.DAILY_CAP} par jour au plus, quêtes non comprises).", ephemeral=True)
 
     @app_commands.command(name="boutique", description="Les articles en vente")
     @command_enabled()
     async def boutique(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
         items = await shop.enabled_items()
         text = "\n\n".join(describe(i) for i in items)[:4000] if items else "La boutique est vide pour l'instant."
         embed = hermes_embed(title="🛒  Boutique", description=text, color=Colors.GOLD)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     @app_commands.command(name="acheter", description="Acheter un article de la boutique")
     @app_commands.guild_only()
@@ -141,13 +143,13 @@ class ShopCog(commands.Cog):
         if montant == 0 or not motif.strip():
             await interaction.response.send_message("Montant et motif obligatoires.", ephemeral=True)
             return
+        await interaction.response.defer(ephemeral=True)
         result = await shop.staff_move(membre.id, montant, motif.strip(), interaction.user.display_name)
         if not result["applied"]:
             message = f"Impossible : {membre.display_name} n'a que {result['balance']} WafiPièces."
         else:
             message = f"✅ {montant:+} pour {membre.display_name}. Solde : {result['balance']}."
-        await interaction.response.send_message(message, ephemeral=True,
-                                                allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(bot):

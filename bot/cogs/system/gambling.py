@@ -121,7 +121,8 @@ class AmountModal(discord.ui.Modal):
         raffle = event["kind"] == "raffle"
         super().__init__(title="Billets" if raffle else "Ta mise")
         self.event_id, self.choice = event["id"], choice
-        label = f"Nombre de billets ({event['ticket_price']} pièces l'un)" if raffle else "Pièces à miser"
+        price = event["ticket_price"] if raffle else 0
+        label = f"Nombre de billets ({price} pièce{'s' if price > 1 else ''} l'un)" if raffle else "Pièces à miser"
         self.amount = discord.ui.TextInput(label=label[:45], placeholder=f"De 1 à {event['max_per_user']}",
                                            max_length=3)
         self.add_item(self.amount)

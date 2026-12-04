@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL } from "@/components/admin/form"
 import { UserSearchInput } from "@/components/admin/user-search-input"
@@ -26,6 +26,12 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
   const [amount, setAmount] = useState("")
   const [reason, setReason] = useState("")
   const [done, setDone] = useState<string | null>(null)
+  const alert = useRef<HTMLParagraphElement>(null)
+
+  // Le message est en haut de page, les boutons parfois bien plus bas.
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView?.({ block: "center" })
+  }, [error])
 
   const load = useCallback(async () => {
     try {
@@ -84,7 +90,7 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      {error && <p role="alert" className="m-0 text-orange">{error}</p>}
+      {error && <p ref={alert} role="alert" className="m-0 text-orange">{error}</p>}
 
       <Panel>
         <h2 className="m-0 mb-4 text-lg font-semibold">{editing === null ? "Nouvel article" : "Modifier l’article"}</h2>

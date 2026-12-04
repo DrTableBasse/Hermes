@@ -301,8 +301,8 @@ class StreakManager:
         today = streak_day()
 
         await self.db.execute("""
-            INSERT INTO user_streaks (user_id, current_streak, last_active_date)
-            VALUES ($1, 1, $2)
+            INSERT INTO user_streaks (user_id, current_streak, max_streak, last_active_date)
+            VALUES ($1, 1, 1, $2)
             ON CONFLICT (user_id) DO NOTHING
         """, user_id, today)
 
@@ -371,8 +371,8 @@ class StreakManager:
         today = streak_day()
 
         await self.db.execute("""
-            INSERT INTO user_message_streaks (user_id, last_message_date, current_streak)
-            VALUES ($1, $2, 1)
+            INSERT INTO user_message_streaks (user_id, last_message_date, current_streak, max_streak)
+            VALUES ($1, $2, 1, 1)
             ON CONFLICT (user_id) DO NOTHING
         """, user_id, today)
 
