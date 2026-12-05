@@ -11,7 +11,7 @@ const client = vi.hoisted(() => {
   return {
     ApiError,
     api: {
-      shop: { buy: vi.fn(), adminItems: vi.fn(), createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn(), pieces: vi.fn() },
+      shop: { events: vi.fn(async () => ({ events: [] })), stake: vi.fn(), buy: vi.fn(), adminItems: vi.fn(), createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn(), pieces: vi.fn() },
     },
   }
 })

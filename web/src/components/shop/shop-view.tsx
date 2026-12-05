@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { EventsPanel } from "@/components/shop/events-panel"
 import { VoiceRoomPanel } from "@/components/shop/voice-room-panel"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
@@ -53,6 +54,8 @@ export function ShopView({ data, rental = null }: { data: ShopOverview; rental?:
       )}
 
       <VoiceRoomPanel rental={rental} onBalance={setBalance} />
+
+      <EventsPanel onBalance={setBalance} />
 
       {data.items.length === 0 ? (
         <Panel className="text-muted">La boutique est vide pour l’instant.</Panel>

@@ -70,6 +70,45 @@ async def buy(request: Request, body: BuyIn, user: dict = Depends(get_current_us
     return {"balance": result["balance"]}
 
 
+_STAKE_REFUSALS = {
+    "closed": (409, "Les participations sont closes."),
+    "funds": (409, "Tu n'as pas assez de WafiPièces (le solde infini ne compte pas ici)."),
+    "creator": (403, "Tu as créé ce pari : tu ne peux pas y miser."),
+    "other_choice": (409, "Tu as déjà misé sur un autre choix."),
+    "max": (409, "Tu dépasses le maximum par membre."),
+    "invalid": (422, "Quantité invalide."),
+    "not_member": (403, "Rejoins d'abord le serveur Discord."),
+}
+
+
+@router.get("/events")
+async def events(user: dict = Depends(get_current_user)):
+    """Le bot filtre : lui seul sait quels salons le membre voit."""
+    result = await bot_client.bot_get(f"/shop/events?user_id={int(user['sub'])}", timeout=8)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    return {"events": result["events"]}
+
+
+class StakeIn(BaseModel):
+    choice: int = Field(default=0, ge=0, le=3)
+    qty: int = Field(ge=1, le=100)
+
+
+@router.post("/events/{event_id}/stake")
+@limiter.limit("10/minute")
+async def stake(request: Request, body: StakeIn, event_id: int = Path(ge=1, le=2_147_483_647),
+                user: dict = Depends(get_current_user)):
+    result = await bot_client.bot_post(f"/shop/events/{event_id}/stake", json={
+        "user_id": int(user["sub"]), "choice": body.choice, "qty": body.qty}, timeout=15)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable : vérifie ton solde avant de réessayer.")
+    if result.get("status") != "ok":
+        code, detail = _STAKE_REFUSALS.get(result.get("status"), (502, "Réponse inattendue du bot."))
+        raise HTTPException(status_code=code, detail=detail)
+    return {"balance": result["balance"]}
+
+
 @router.get("/titles/{user_id}")
 async def title(user_id: int = Path(ge=1, le=9_223_372_036_854_775_807)):
     """Titre de profil porté : le dernier acheté et encore actif."""

@@ -1490,3 +1490,21 @@ export interface ShopItemInput {
 export interface AdminShopItem extends ShopItemInput {
   id: number
 }
+
+/** Tombola ou pari ouvert, dans un salon que le membre voit. */
+export interface ShopEvent {
+  id: number
+  kind: "raffle" | "bet"
+  title: string
+  options: string[]
+  /** Article mis en jeu ; `null` : le pot de pièces. */
+  prize: string | null
+  pot: number
+  ticket_price: number
+  max_per_user: number
+  closes_at: string
+  /** Billets vendus (tombola, une case) ou mises par choix (pari). */
+  totals: number[]
+  mine: { choice: number; qty: number } | null
+  creator: boolean
+}
