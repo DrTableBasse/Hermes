@@ -1830,7 +1830,7 @@ CREATE TABLE IF NOT EXISTS ad_requests (
 -- Une seule demande en attente par membre.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_requests_pending ON ad_requests (user_id) WHERE status IN ('pending', 'publishing');
 
--- Statuts : ok, pending, cooldown (une publication tous les 7 jours), funds.
+-- Statuts : ok, pending, cooldown (une publication tous les 14 jours), funds.
 CREATE OR REPLACE FUNCTION ad_submit(p_user BIGINT, p_body TEXT, p_link TEXT, p_price INTEGER)
 RETURNS TABLE (status TEXT, ad_id INTEGER, new_balance INTEGER) LANGUAGE plpgsql AS $$
 DECLARE
@@ -1846,7 +1846,7 @@ BEGIN
         RETURN QUERY SELECT 'pending'::TEXT, NULL::INTEGER, v_balance; RETURN;
     END IF;
     IF EXISTS (SELECT 1 FROM ad_requests a WHERE a.user_id = p_user AND a.status = 'published'
-               AND a.decided_at > NOW() - INTERVAL '7 days') THEN
+               AND a.decided_at > NOW() - INTERVAL '14 days') THEN
         RETURN QUERY SELECT 'cooldown'::TEXT, NULL::INTEGER, v_balance; RETURN;
     END IF;
     v_price := CASE WHEN v_free THEN 0 ELSE p_price END;

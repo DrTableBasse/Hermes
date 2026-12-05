@@ -17,7 +17,7 @@ ANSWERS = {
     "blocked": "Ton texte contient un mot ou une invitation interdits : rien n'a été débité.",
     "closed": "Les publicités ne sont pas encore ouvertes.",
     "pending": "Tu as déjà une publicité en attente du staff.",
-    "cooldown": "Une seule publicité publiée tous les 7 jours.",
+    "cooldown": "Une seule publicité publiée toutes les 2 semaines.",
     "funds": f"Il faut {ads.PRICE} WafiPièces.",
     "failed": "Impossible de la transmettre au staff : tu as été remboursé.",
 }

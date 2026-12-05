@@ -332,7 +332,7 @@ BEGIN
 END $$;
 SELECT 'rappel de role OK';
 
--- Publicités : débit, une seule en attente, refus remboursé une fois, délai de 7 jours.
+-- Publicités : débit, une seule en attente, refus remboursé une fois, délai de 14 jours.
 DO $$
 DECLARE r RECORD;
 BEGIN
@@ -345,6 +345,8 @@ BEGIN
     SELECT * INTO r FROM ad_submit(801, 'Une annonce', NULL, 500);
     UPDATE ad_requests SET status = 'published', decided_at = NOW() WHERE id = r.ad_id;
     ASSERT (SELECT status FROM ad_submit(801, 'Encore', NULL, 500)) = 'cooldown', 'delai';
+    UPDATE ad_requests SET decided_at = NOW() - INTERVAL '13 days' WHERE id = r.ad_id;
+    ASSERT (SELECT status FROM ad_submit(801, 'Trop tot', NULL, 500)) = 'cooldown', 'toujours bloque a 13 jours';
     UPDATE ad_requests SET status = 'publishing' WHERE id = r.ad_id;
     ASSERT (SELECT status FROM ad_submit(801, 'Pendant', NULL, 500)) = 'pending', 'envoi en cours';
     UPDATE ad_requests SET status = 'published' WHERE id = r.ad_id;
