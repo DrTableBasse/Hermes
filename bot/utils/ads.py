@@ -68,6 +68,8 @@ def channel_problem(guild, channel_id: int | None, review: bool) -> str | None:
 
 async def configure(guild, channel_id: int | None, review_channel_id: int | None) -> str | None:
     """Vérifie puis enregistre ; un salon vide ferme les publicités. Retourne le refus éventuel."""
+    if channel_id is not None and channel_id == review_channel_id:
+        return "La publication et la validation doivent être deux salons différents."
     for value, review in ((channel_id, False), (review_channel_id, True)):
         if value is not None:
             problem = channel_problem(guild, value, review)
@@ -105,8 +107,7 @@ async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
         return {"status": row["status"]}
     ad = {"id": row["ad_id"], "user_id": member.id, "body": text, "link": link}
     try:
-        await review.send(embed=render(ad, REVIEW_TITLE), allowed_mentions=NONE,
-                          view=view(ad["id"]) if view else None)
+        await _send_review(review, ad, view)
     except Exception as e:
         logger.warning("Publicité %s non transmise au staff : %s", ad["id"], e)
         await reject(ad["id"])
@@ -114,9 +115,52 @@ async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
     return {"status": "sent", "balance": row["new_balance"]}
 
 
-async def _already_published(guild, channel, ad_id: int):
-    """La publication n° `ad_id` déjà présente parmi les derniers messages du salon. Lève si illisible."""
-    async for message in channel.history(limit=100):
+async def _send_review(channel, ad, view) -> None:
+    message = await channel.send(embed=render(ad, REVIEW_TITLE), allowed_mentions=NONE,
+                                 view=view(ad["id"]) if view else None)
+    try:
+        await db_manager.execute(
+            "UPDATE ad_requests SET review_channel_id = $2, review_message_id = $3 WHERE id = $1",
+            ad["id"], channel.id, message.id)
+    except Exception as e:  # le message est parti : on ne rembourse pas, au pire il sera renvoyé
+        logger.warning("Message de validation %s non mémorisé : %s", ad["id"], e)
+
+
+async def _review_lost(guild, ad) -> bool:
+    """Le message de validation n'a jamais été envoyé, ou n'existe plus."""
+    if not ad["review_message_id"]:
+        return True
+    try:
+        channel = (guild.get_channel(ad["review_channel_id"])
+                   or await guild.fetch_channel(ad["review_channel_id"]))
+        await channel.fetch_message(ad["review_message_id"])
+    except discord.NotFound:
+        return True
+    except discord.HTTPException:  # passager ou interdit : on ne double pas le message
+        return False
+    return False
+
+
+async def resend_lost_reviews(guild, view) -> None:
+    """Sans expiration, une demande sans boutons resterait bloquée : on la renvoie au staff."""
+    settings = await config()
+    review = guild.get_channel(settings["review_channel_id"]) if settings else None
+    if review is None:
+        return
+    rows = await db_manager.fetch(
+        "SELECT id, user_id, body, link, review_channel_id, review_message_id FROM ad_requests "
+        "WHERE status = 'pending' AND created_at <= NOW() - INTERVAL '2 minutes'")
+    for ad in rows:
+        try:
+            if await _review_lost(guild, ad):
+                await _send_review(review, ad, view)
+        except Exception as e:
+            logger.warning("Publicité %s non renvoyée au staff : %s", ad["id"], e)
+
+
+async def _already_published(guild, channel, ad_id: int, since=None):
+    """La publication n° `ad_id` déjà présente dans le salon depuis la demande. Lève si illisible."""
+    async for message in channel.history(limit=500, after=since):
         if message.author.id != guild.me.id or not message.embeds:
             continue
         embed = message.embeds[0]
@@ -131,13 +175,14 @@ async def approve(guild, ad_id: int, actor: int) -> str:
     # Réservée avant l'envoi : deux clics ne publient pas deux fois.
     ad = await db_manager.fetchrow(
         "UPDATE ad_requests SET status = 'publishing', decided_by = $2, decided_at = NOW() "
-        "WHERE id = $1 AND status = 'pending' AND user_id <> $2 RETURNING id, user_id, body, link", ad_id, actor)
+        "WHERE id = $1 AND status = 'pending' AND user_id <> $2 RETURNING id, user_id, body, link, created_at",
+        ad_id, actor)
     if ad is None:
         return "unavailable"
     try:
         channel = guild.get_channel((await config())["channel_id"])
         # Un envoi déjà reçu par Discord mais signalé en échec (ou coupé par un arrêt) : on ne republie pas.
-        message = await _already_published(guild, channel, ad_id)
+        message = await _already_published(guild, channel, ad_id, ad["created_at"])
         if message is None:
             message = await channel.send(embed=render(ad), allowed_mentions=NONE)
     except Exception as e:
@@ -153,6 +198,28 @@ async def approve(guild, ad_id: int, actor: int) -> str:
 async def reject(ad_id: int, actor: int | None = None) -> bool:
     row = await db_manager.fetchrow("SELECT ad_reject($1, $2) AS done", ad_id, actor)
     return bool(row and row["done"])
+
+
+async def refuse(guild, ad_id: int, actor: int) -> str:
+    """Refus du staff : rejected (remboursée), published (déjà en ligne), unavailable, failed."""
+    ad = await db_manager.fetchrow(
+        "SELECT created_at FROM ad_requests WHERE id = $1 AND status = 'pending'", ad_id)
+    if ad is None:
+        return "unavailable"
+    settings = await config()
+    channel = guild.get_channel(settings["channel_id"]) if settings and settings["channel_id"] else None
+    if channel is not None:
+        try:
+            message = await _already_published(guild, channel, ad_id, ad["created_at"])
+        except Exception as e:
+            logger.warning("Publicité %s : salon de publication illisible : %s", ad_id, e)
+            return "failed"
+        if message is not None:  # envoi reçu par Discord mais signalé en échec : pas de remboursement
+            await db_manager.execute(
+                "UPDATE ad_requests SET status = 'published', decided_by = $2, decided_at = NOW(), "
+                "message_id = $3 WHERE id = $1 AND status = 'pending'", ad_id, actor, message.id)
+            return "published"
+    return "rejected" if await reject(ad_id, actor) else "unavailable"
 
 
 async def author(ad_id: int):

@@ -1827,6 +1827,8 @@ CREATE TABLE IF NOT EXISTS ad_requests (
     message_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE ad_requests ADD COLUMN IF NOT EXISTS review_channel_id BIGINT;
+ALTER TABLE ad_requests ADD COLUMN IF NOT EXISTS review_message_id BIGINT;
 -- Une seule demande en attente par membre.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_requests_pending ON ad_requests (user_id) WHERE status IN ('pending', 'publishing');
 

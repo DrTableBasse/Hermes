@@ -48,11 +48,11 @@ export function AdChannelsAdmin() {
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void save() }}>
         <label className={LABEL}>
           Salon de publication (identifiant)
-          <input className={FIELD} inputMode="numeric" pattern="\d{1,19}" value={channel} onChange={e => setChannel(e.target.value)} />
+          <input className={FIELD} inputMode="numeric" pattern="[1-9]\d{0,18}" value={channel} onChange={e => setChannel(e.target.value)} />
         </label>
         <label className={LABEL}>
           Salon de validation, réservé au staff (identifiant)
-          <input className={FIELD} inputMode="numeric" pattern="\d{1,19}" value={review} onChange={e => setReview(e.target.value)} />
+          <input className={FIELD} inputMode="numeric" pattern="[1-9]\d{0,18}" value={review} onChange={e => setReview(e.target.value)} />
         </label>
         <p className="m-0 text-sm text-muted sm:col-span-2">Un champ vide ferme les publicités.</p>
         <div><Button type="submit" disabled={!loaded || busy}>Enregistrer les salons</Button></div>

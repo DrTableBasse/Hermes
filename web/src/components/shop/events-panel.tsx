@@ -14,7 +14,7 @@ const closing = (iso: string) =>
 const coins = (n: number) => `${formatNumber(n)} pièce${n > 1 ? "s" : ""}`
 
 function EventCard({ event, onDone, onBalance, onStaked }: {
-  event: ShopEvent; onDone: () => Promise<void>; onBalance: (balance: number) => void; onStaked: (id: number) => void
+  event: ShopEvent; onDone: () => Promise<void>; onBalance: (balance: number) => void; onStaked: (event: ShopEvent | null) => void
 }) {
   const router = useRouter()
   const raffle = event.kind === "raffle"
@@ -33,10 +33,11 @@ function EventCard({ event, onDone, onBalance, onStaked }: {
   async function stake() {
     setBusy(true)
     setMessage(null)
+    onStaked(null)
     try {
       onBalance((await api.shop.stake(event.id, raffle ? 0 : choice, count)).balance)
       setMessage({ ok: true, text: "C’est noté." })
-      onStaked(event.id)
+      onStaked(event)
       router.refresh()
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : "Participation impossible." })
@@ -113,7 +114,7 @@ function EventCard({ event, onDone, onBalance, onStaked }: {
 /** Tombolas et paris ouverts. Rien s'il n'y en a pas, ou si le bot ne répond pas. */
 export function EventsPanel({ onBalance }: { onBalance: (balance: number) => void }) {
   const [events, setEvents] = useState<ShopEvent[]>([])
-  const [staked, setStaked] = useState<number | null>(null)
+  const [staked, setStaked] = useState<ShopEvent | null>(null)
   const load = useCallback(async () => {
     try {
       setEvents((await api.shop.events()).events)
@@ -128,9 +129,9 @@ export function EventsPanel({ onBalance }: { onBalance: (balance: number) => voi
     return () => { alive = false }
   }, [])
 
-  // L'événement a fermé juste après la mise : sa carte disparaît, la confirmation reste.
-  const gone = staked !== null && !events.some(e => e.id === staked)
-  const notice = gone && <p role="status" className="m-0 text-sm text-green">C’est noté. Les participations sont maintenant closes.</p>
+  // La carte disparaît (fermeture juste après la mise) : la confirmation reste, avec le nom.
+  const gone = staked !== null && !events.some(e => e.id === staked.id)
+  const notice = gone && <p role="status" className="m-0 text-sm text-green">C’est noté pour « {staked.title} », qui n’est plus affiché ici.</p>
   if (events.length === 0) return notice || null
   return (
     <Panel>

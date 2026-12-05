@@ -1,5 +1,6 @@
 """/publicite : un membre paie une annonce, le staff la valide, Hermes la publie sans mention."""
 import logging
+import os
 
 import discord
 from discord import app_commands
@@ -55,10 +56,16 @@ class DecisionButton(discord.ui.DynamicItem[discord.ui.Button], template=r"pub:(
             verdict = f"✅ Publiée par {interaction.user.display_name}."
             notice = "📣 Ta publicité a été publiée."
         else:
-            done = await ads.reject(self.ad_id, interaction.user.id)
-            answer = "Refusée et remboursée." if done else "Déjà traitée."
-            verdict = f"❌ Refusée par {interaction.user.display_name}, remboursée."
-            notice = "📣 Ta publicité a été refusée : tes pièces sont rendues."
+            status = await ads.refuse(interaction.guild, self.ad_id, interaction.user.id)
+            done = status in ("rejected", "published")
+            answer = {"rejected": "Refusée et remboursée.", "unavailable": "Déjà traitée.",
+                      "published": "Elle est déjà en ligne : pas de remboursement. Supprime le message si besoin.",
+                      "failed": "Salon de publication illisible : réessaie."}[status]
+            if status == "published":
+                verdict, notice = "✅ Déjà publiée.", "📣 Ta publicité a été publiée."
+            else:
+                verdict = f"❌ Refusée par {interaction.user.display_name}, remboursée."
+                notice = "📣 Ta publicité a été refusée : tes pièces sont rendues."
         await interaction.followup.send(answer, ephemeral=True)
         if not done:
             return
@@ -92,6 +99,9 @@ class AdsCog(commands.Cog):
     async def recover_loop(self):
         try:
             await ads.recover_stuck()
+            guild = self.bot.get_guild(int(os.getenv("GUILD_ID", "0")))
+            if guild is not None:
+                await ads.resend_lost_reviews(guild, review_view)
         except Exception as e:
             logger.error("Reprise des publicités bloquées : %s", e)
 

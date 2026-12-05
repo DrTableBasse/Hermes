@@ -29,7 +29,7 @@ class DB:
 def sender(fail=False, past=()):
     sent = []
 
-    async def history(limit=None):
+    async def history(limit=None, after=None):
         for message in past:
             yield message
 
@@ -38,10 +38,11 @@ def sender(fail=False, past=()):
             raise discord.Forbidden(NS(status=403, reason="x"), "non")
         sent.append(k)
         return NS(id=55)
-    return NS(send=send, sent=sent, history=history)
+    return NS(id=2, send=send, sent=sent, history=history)
 
 
-AD = {"id": 3, "user_id": 7, "body": "Venez @everyone", "link": "https://exemple.fr", "price": 500}
+AD = {"id": 3, "user_id": 7, "body": "Venez @everyone", "link": "https://exemple.fr", "price": 500,
+      "created_at": None}
 CONFIG = {"channel_id": 1, "review_channel_id": 2}
 ME = NS(id=100)
 
@@ -138,3 +139,36 @@ def test_a_review_channel_seen_by_members_is_refused(monkeypatch):
     channel = NS(overwrites={}, permissions_for=lambda r: NS(view_channel=r.sees))
     monkeypatch.setattr(ads.settings, "get_roles", lambda g, k: [roles[1]])
     assert ads._exposed(NS(roles=roles), channel) == ["Membre"]
+
+
+def test_refusing_an_ad_already_online_does_not_refund(monkeypatch):
+    old = NS(id=44, author=ME, embeds=[ads.render(AD)])
+    db = DB(row=AD, config=CONFIG)
+    monkeypatch.setattr(ads, "db_manager", db)
+    guild = NS(me=ME, get_channel={1: sender(past=[old])}.get)
+    assert asyncio.run(ads.refuse(guild, 3, 9)) == "published"
+    assert not any("ad_reject" in sql for sql, _ in db.calls)
+
+
+@pytest.mark.parametrize("message_id,resent", [(None, True), (404, True), (5, False)])
+def test_a_lost_review_is_sent_again(monkeypatch, message_id, resent):
+    review = sender()
+
+    async def fetch_message(i):
+        if i == 404:
+            raise discord.NotFound(NS(status=404, reason="x"), "supprimé")
+    review.fetch_message = fetch_message
+
+    class Pending(DB):
+        async def fetch(self, sql, *a):
+            return [{**AD, "review_channel_id": 2, "review_message_id": message_id}]
+    monkeypatch.setattr(ads, "db_manager", Pending(config=CONFIG))
+    asyncio.run(ads.resend_lost_reviews(NS(get_channel={2: review}.get), None))
+    assert bool(review.sent) is resent
+
+
+def test_one_channel_cannot_do_both(monkeypatch):
+    db = DB()
+    monkeypatch.setattr(ads, "db_manager", db)
+    assert "différents" in asyncio.run(ads.configure(NS(), 1, 1))
+    assert db.calls == []
