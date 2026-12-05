@@ -1639,13 +1639,12 @@ class ShopPiecesIn(BaseModel):
 
 class AdChannelsIn(BaseModel):
     channel_id: int | None = Field(default=None, gt=0)
-    review_channel_id: int | None = Field(default=None, gt=0)
 
 
 @app.post("/ads/channels", dependencies=[Depends(_require_token)])
 async def ads_channels(req: AdChannelsIn):
     from utils import ads
-    problem = await ads.configure(_get_guild(), req.channel_id, req.review_channel_id)
+    problem = await ads.configure(_get_guild(), req.channel_id)
     return {"ok": problem is None, "problem": problem}
 
 

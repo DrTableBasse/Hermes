@@ -44,7 +44,7 @@ def sender(fail=False, past=()):
 
 AD = {"id": 3, "user_id": 7, "body": "Venez @everyone", "link": "https://exemple.fr", "price": 500,
       "created_at": None}
-CONFIG = {"channel_id": 1, "review_channel_id": 2}
+CONFIG = {"channel_id": 1}
 ME = NS(id=100)
 
 
@@ -57,15 +57,31 @@ ME = NS(id=100)
 def test_a_bad_ad_is_never_charged(monkeypatch, text, link):
     db = DB()
     monkeypatch.setattr(ads, "db_manager", db)
-    assert asyncio.run(ads.submit(NS(id=1), NS(id=7), text, link))["status"] == "invalid"
+    assert asyncio.run(ads.submit(None, NS(id=1), NS(id=7), text, link))["status"] == "invalid"
     assert db.calls == []
+
+
+@pytest.fixture(autouse=True)
+def no_staff_roles(monkeypatch):
+    monkeypatch.setattr(ads.guild_settings, "get_roles", lambda guild, key: [])
+
+
+def bot_with(channel):
+    """Cog Tickets : `channel` est le salon créé, `None` un échec."""
+    async def create_ticket_channel(*a, **k):
+        if channel:
+            await k["on_created"](channel)
+        return (channel, 1) if channel else None
+    async def fetch_user(user_id):
+        return NS(id=user_id)
+    return NS(get_cog=lambda name: NS(create_ticket_channel=create_ticket_channel), fetch_user=fetch_user)
 
 
 def test_nothing_is_charged_while_no_channel_is_set(monkeypatch):
     db = DB()
     monkeypatch.setattr(ads, "db_manager", db)
     guild = NS(id=1, get_channel=lambda i: None)
-    assert asyncio.run(ads.submit(guild, NS(id=7), "Un texte correct", None))["status"] == "closed"
+    assert asyncio.run(ads.submit(None, guild, NS(id=7), "Un texte correct", None))["status"] == "closed"
     assert not any("ad_submit" in sql for sql, _ in db.calls)
 
 
@@ -77,7 +93,7 @@ def test_a_review_that_cannot_be_sent_waits_without_refund(monkeypatch):
         return False
     monkeypatch.setattr(ads.shop, "mark_infinite", infinite)
     guild = NS(id=1, get_channel={1: sender(), 2: sender(fail=True)}.get)
-    assert asyncio.run(ads.submit(guild, NS(id=7), "Un texte correct", None))["status"] == "delayed"
+    assert asyncio.run(ads.submit(bot_with(None), guild, NS(id=7), "Un texte correct", None))["status"] == "delayed"
     assert not any("ad_reject" in sql for sql, _ in db.calls)
 
 
@@ -89,7 +105,7 @@ def test_a_blocked_word_is_refused_before_any_charge(monkeypatch):
     db = Words()
     monkeypatch.setattr(ads, "db_manager", db)
     guild = NS(id=1, get_channel=lambda i: sender())
-    assert asyncio.run(ads.submit(guild, NS(id=7), "Super ARNAQUE pas chère", None))["status"] == "blocked"
+    assert asyncio.run(ads.submit(None, guild, NS(id=7), "Super ARNAQUE pas chère", None))["status"] == "blocked"
     assert not any("ad_submit" in sql for sql, _ in db.calls)
 
 
@@ -132,16 +148,6 @@ def test_an_ad_already_in_the_channel_is_not_posted_twice(monkeypatch, ad_id, re
     assert db.calls[-1][1] == (ad_id, 55 if resent else 44)
 
 
-def test_a_review_channel_seen_by_members_is_refused(monkeypatch):
-    def role(i, name, sees, admin=False):
-        return NS(id=i, name=name, managed=False, sees=sees, permissions=NS(administrator=admin),
-                  is_premium_subscriber=lambda: False)
-    roles = [role(1, "@everyone", False), role(2, "Modo", True), role(3, "Membre", True), role(4, "Admin", True, True)]
-    channel = NS(overwrites={}, permissions_for=lambda r: NS(view_channel=r.sees))
-    monkeypatch.setattr(ads.settings, "get_roles", lambda g, k: [roles[1]])
-    assert ads._exposed(NS(roles=roles), channel) == ["Membre"]
-
-
 def test_refusing_an_ad_already_online_does_not_refund(monkeypatch):
     old = NS(id=44, author=ME, embeds=[ads.render(AD)])
     db = DB(row=AD, config=CONFIG)
@@ -151,25 +157,60 @@ def test_refusing_an_ad_already_online_does_not_refund(monkeypatch):
     assert not any("ad_reject" in sql for sql, _ in db.calls)
 
 
-@pytest.mark.parametrize("message_id,resent", [(None, True), (404, True), (5, False)])
-def test_a_lost_review_is_sent_again(monkeypatch, message_id, resent):
-    review = sender()
+def test_a_request_opens_a_ticket_with_the_buttons(monkeypatch):
+    db = DB(row={"status": "ok", "ad_id": 3, "new_balance": 10}, config=CONFIG)
+    monkeypatch.setattr(ads, "db_manager", db)
+
+    async def infinite(m):
+        return False
+    monkeypatch.setattr(ads.shop, "mark_infinite", infinite)
+    ticket = sender()
+    result = asyncio.run(ads.submit(bot_with(ticket), NS(id=1, get_channel=lambda i: sender()), NS(id=7),
+                                    "Un texte correct", None))
+    assert result["status"] == "sent" and result["channel"] is ticket
+    assert ticket.sent[0]["embed"].title == ads.REVIEW_TITLE
+
+
+@pytest.mark.parametrize("status,message_id,reopened,sent", [
+    ("open", 5, False, False),    # tout est là
+    ("open", 404, False, True),   # message supprimé : renvoyé dans le même ticket
+    ("closed", 5, True, True),    # ticket fermé ou disparu : on en rouvre un
+    (None, None, True, True),     # jamais ouvert
+])
+def test_a_pending_request_never_stays_without_buttons(monkeypatch, status, message_id, reopened, sent):
+    old, new = sender(), sender()
 
     async def fetch_message(i):
         if i == 404:
             raise discord.NotFound(NS(status=404, reason="x"), "supprimé")
-    review.fetch_message = fetch_message
+    old.fetch_message = fetch_message
 
     class Pending(DB):
         async def fetch(self, sql, *a):
-            return [{**AD, "review_channel_id": 2, "review_message_id": message_id}]
-    monkeypatch.setattr(ads, "db_manager", Pending(config=CONFIG))
-    asyncio.run(ads.resend_lost_reviews(NS(get_channel={2: review}.get), None))
-    assert bool(review.sent) is resent
+            return [{**AD, "review_channel_id": 2 if status else None, "review_message_id": message_id}]
+
+        async def fetchval(self, sql, *a):
+            return status
+
+    async def find_member(guild, user_id):
+        return NS(id=user_id)
+    monkeypatch.setattr(ads, "db_manager", Pending())
+    monkeypatch.setattr(ads.automod_actions, "find_member", find_member)
+    asyncio.run(ads.resend_lost_reviews(bot_with(new), NS(get_channel={2: old}.get), None))
+    assert bool(new.sent) is reopened
+    assert bool(old.sent or new.sent) is sent
 
 
-def test_one_channel_cannot_do_both(monkeypatch):
-    db = DB()
-    monkeypatch.setattr(ads, "db_manager", db)
-    assert "différents" in asyncio.run(ads.configure(NS(), 1, 1))
-    assert db.calls == []
+def test_a_departed_member_still_gets_a_ticket_for_the_staff(monkeypatch):
+    new = sender()
+
+    class Pending(DB):
+        async def fetch(self, sql, *a):
+            return [{**AD, "review_channel_id": None, "review_message_id": None}]
+
+    async def gone(guild, user_id):
+        return None
+    monkeypatch.setattr(ads, "db_manager", Pending())
+    monkeypatch.setattr(ads.automod_actions, "find_member", gone)
+    asyncio.run(ads.resend_lost_reviews(bot_with(new), NS(get_channel=lambda i: None), None))
+    assert new.sent

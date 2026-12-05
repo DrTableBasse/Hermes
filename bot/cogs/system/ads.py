@@ -20,7 +20,7 @@ ANSWERS = {
     "pending": "Tu as déjà une publicité en attente du staff.",
     "cooldown": "Une seule publicité publiée toutes les 2 semaines.",
     "funds": f"Il faut {ads.PRICE} WafiPièces.",
-    "delayed": ("Ta demande est enregistrée et payée, mais je n'ai pas pu la transmettre au staff : "
+    "delayed": ("Ta demande est enregistrée et payée, mais je n'ai pas pu ouvrir ton ticket : "
                 "je réessaie dans les minutes qui viennent."),
 }
 
@@ -102,7 +102,7 @@ class AdsCog(commands.Cog):
             await ads.recover_stuck()
             guild = self.bot.get_guild(int(os.getenv("GUILD_ID", "0")))
             if guild is not None:
-                await ads.resend_lost_reviews(guild, review_view)
+                await ads.resend_lost_reviews(self.bot, guild, review_view)
         except Exception as e:
             logger.error("Reprise des publicités bloquées : %s", e)
 
@@ -116,23 +116,21 @@ class AdsCog(commands.Cog):
     async def propose(self, interaction: discord.Interaction, texte: app_commands.Range[str, 10, 500],
                       lien: app_commands.Range[str, 1, 200] | None = None):
         await interaction.response.defer(ephemeral=True)
-        result = await ads.submit(interaction.guild, interaction.user, texte, lien, view=review_view)
+        result = await ads.submit(self.bot, interaction.guild, interaction.user, texte, lien, view=review_view)
         infinite = any(r.id == shop.INFINITE_ROLE_ID for r in interaction.user.roles)
-        message = (f"✅ Envoyée au staff. Il te reste {shop.shown(result.get('balance', 0), infinite)} WafiPièces ; "
+        message = (f"✅ Ton ticket : {result['channel'].mention}. Il te reste {shop.shown(result.get('balance', 0), infinite)} WafiPièces ; "
                    "elles ne sont rendues que si le staff refuse." if result["status"] == "sent"
                    else ANSWERS.get(result["status"], "Impossible."))
         await interaction.followup.send(message, ephemeral=True)
 
-    @publicite.command(name="salons", description="Staff : salon des publicités et salon de validation")
+    @publicite.command(name="salon", description="Staff : salon où paraissent les publicités")
     @command_enabled()
     @administration_only()
-    async def channels(self, interaction: discord.Interaction, annonces: discord.TextChannel,
-                       validation: discord.TextChannel):
+    async def channel(self, interaction: discord.Interaction, annonces: discord.TextChannel):
         await interaction.response.defer(ephemeral=True)
-        problem = await ads.configure(interaction.guild, annonces.id, validation.id)
-        await interaction.followup.send(
-            problem or f"✅ Publicités dans {annonces.mention}, validation dans {validation.mention}.",
-            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        problem = await ads.configure(interaction.guild, annonces.id)
+        await interaction.followup.send(problem or f"✅ Publicités dans {annonces.mention}.",
+                                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(bot):

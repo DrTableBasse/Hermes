@@ -16,6 +16,8 @@ from discord.ext import commands, tasks
 from datetime import datetime
 from typing import Optional, Sequence
 
+from utils import ads
+from utils import automod_actions
 from utils import ticket_chat
 from utils import settings
 from utils.command_manager import command_enabled
@@ -131,6 +133,8 @@ class Tickets(commands.Cog):
         prefix: str = "ticket",
         type_id: Optional[int] = None,
         answers: Optional[Sequence[tuple[str, str]]] = None,
+        extra_roles: Sequence[discord.Role] = (),
+        on_created=None,
     ) -> Optional[tuple[discord.TextChannel, int]]:
         """Crée le salon et la ligne ``tickets`` d'un membre, sans interaction.
 
@@ -148,16 +152,16 @@ class Tickets(commands.Cog):
 
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
-            member: discord.PermissionOverwrite(
-                read_messages=True, send_messages=True, attach_files=True
-            ),
             guild.me: discord.PermissionOverwrite(
                 read_messages=True, send_messages=True,
                 manage_channels=True, manage_messages=True,
             ),
         }
+        # Un `discord.User` a quitté le serveur : ticket pour le staff seul.
+        if not isinstance(member, discord.User):
+            overwrites[member] = discord.PermissionOverwrite(read_messages=True, send_messages=True, attach_files=True)
         for role in guild.roles:
-            if role.permissions.administrator or role.permissions.manage_channels:
+            if role.permissions.administrator or role.permissions.manage_channels or role in extra_roles:
                 overwrites[role] = discord.PermissionOverwrite(
                     read_messages=True, send_messages=True
                 )
@@ -178,6 +182,17 @@ class Tickets(commands.Cog):
             json.dumps([list(a) for a in answers], ensure_ascii=False) if answers is not None else None,
         )
         ticket_chat.invalidate_cache()
+        if on_created is not None:  # rattacher le salon avant tout envoi qui pourrait échouer
+            try:
+                await on_created(channel)
+            except Exception:  # sans rattachement, le ticket resterait orphelin : on le retire
+                try:
+                    await channel.delete(reason="Ticket non rattaché à sa demande")
+                    await db_manager.execute("DELETE FROM tickets WHERE channel_id = $1", channel.id)
+                except Exception as e:
+                    logger.warning("Ticket orphelin %s non retiré : %s", channel.id, e)
+                ticket_chat.invalidate_cache()
+                raise
 
         welcome = discord.Embed(
             title=f"🎫 Ticket #{ticket_num:04d} — {subject}",
@@ -210,7 +225,10 @@ class Tickets(commands.Cog):
             log_e.add_field(name="Salon", value=channel.mention)
             log_e.add_field(name="Sujet", value=subject)
             log_e.add_field(name="Description", value=description[:500], inline=False)
-            await trans_ch.send(embed=log_e)
+            try:
+                await trans_ch.send(embed=log_e)
+            except discord.HTTPException as e:  # le ticket existe : le journal ne doit pas le faire échouer
+                logger.warning("Ouverture du ticket %s non journalisée : %s", ticket_num, e)
 
         return channel, ticket_num
 
@@ -233,10 +251,18 @@ class Tickets(commands.Cog):
 
         # Seuls le créateur du ticket et le staff (manage_channels) peuvent fermer
         is_owner = interaction.user.id == ticket["user_id"]
-        is_staff = interaction.channel.permissions_for(interaction.user).manage_channels
+        is_staff = (interaction.channel.permissions_for(interaction.user).manage_channels
+                    or automod_actions.is_staff(interaction.user))
         if not is_owner and not is_staff:
             return await interaction.response.send_message(
                 "❌ Seul le créateur du ticket ou un membre du staff peut fermer ce ticket.",
+                ephemeral=True,
+            )
+
+        # Fermer sans décision laisserait la publicité payée sans issue.
+        if await ads.pending_in(interaction.channel.id):
+            return await interaction.response.send_message(
+                "❌ La publicité de ce ticket attend la décision du staff : « Publier » ou « Refuser » d'abord.",
                 ephemeral=True,
             )
 

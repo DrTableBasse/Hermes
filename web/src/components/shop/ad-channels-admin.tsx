@@ -8,10 +8,9 @@ import { api } from "@/lib/api/client"
 
 const text = (e: unknown) => (e instanceof Error ? e.message : "Action impossible.")
 
-/** Salons des publicités, pris en compte aussitôt par le bot. */
+/** Salon de publication, pris en compte aussitôt par le bot. Les demandes se valident en ticket. */
 export function AdChannelsAdmin() {
   const [channel, setChannel] = useState("")
-  const [review, setReview] = useState("")
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -22,7 +21,6 @@ export function AdChannelsAdmin() {
       found => {
         if (!alive) return
         setChannel(found.channel_id ?? "")
-        setReview(found.review_channel_id ?? "")
         setLoaded(true)
       },
       e => { if (alive) setMessage({ ok: false, text: text(e) }) })
@@ -33,8 +31,8 @@ export function AdChannelsAdmin() {
     setBusy(true)
     setMessage(null)
     try {
-      await api.shop.setAdChannels({ channel_id: channel.trim() || null, review_channel_id: review.trim() || null })
-      setMessage({ ok: true, text: channel.trim() && review.trim() ? "Publicités ouvertes." : "Enregistré : publicités fermées." })
+      await api.shop.setAdChannels({ channel_id: channel.trim() || null })
+      setMessage({ ok: true, text: channel.trim() ? "Publicités ouvertes." : "Enregistré : publicités fermées." })
     } catch (e) {
       setMessage({ ok: false, text: text(e) })
     } finally {
@@ -50,12 +48,8 @@ export function AdChannelsAdmin() {
           Salon de publication (identifiant)
           <input className={FIELD} inputMode="numeric" pattern="[1-9]\d{0,18}" value={channel} onChange={e => setChannel(e.target.value)} />
         </label>
-        <label className={LABEL}>
-          Salon de validation, réservé au staff (identifiant)
-          <input className={FIELD} inputMode="numeric" pattern="[1-9]\d{0,18}" value={review} onChange={e => setReview(e.target.value)} />
-        </label>
-        <p className="m-0 text-sm text-muted sm:col-span-2">Un champ vide ferme les publicités.</p>
-        <div><Button type="submit" disabled={!loaded || busy}>Enregistrer les salons</Button></div>
+        <p className="m-0 text-sm text-muted sm:col-span-2">Chaque demande ouvre un ticket où le staff tranche. Un champ vide ferme les publicités.</p>
+        <div><Button type="submit" disabled={!loaded || busy}>Enregistrer le salon</Button></div>
       </form>
       {message && (
         <p role={message.ok ? "status" : "alert"} className={message.ok ? "m-0 text-green" : "m-0 text-orange"}>{message.text}</p>
