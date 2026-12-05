@@ -258,3 +258,35 @@ def test_run_pass_without_guild(env):
 def test_loop_runs_daily_at_five_past_midnight_paris():
     [at] = tenure_module.Tenure.daily_pass.time
     assert (at.hour, at.minute, str(at.tzinfo)) == (0, 5, "Europe/Paris")
+
+
+# ── Reconnexion ──────────────────────────────────────────────────────────────
+
+def test_on_ready_runs_the_pass_again(env, monkeypatch):
+    env.guild.member(1, dt(2023))
+
+    async def scenario():
+        ready = asyncio.Event()
+        ready.set()
+        monkeypatch.setattr(settings, "ready", ready)
+        assert ("on_ready", env.cog.on_ready) in env.cog.get_listeners()
+        await env.cog.on_ready()
+
+    run(scenario)
+    assert 1 in env.db.tenure and (1, 3) in env.db.milestones
+
+
+def test_on_ready_waits_for_settings(env, monkeypatch):
+    env.guild.member(1, dt(2023))
+
+    async def scenario():
+        ready = asyncio.Event()
+        monkeypatch.setattr(settings, "ready", ready)
+        task = asyncio.create_task(env.cog.on_ready())
+        await asyncio.sleep(0)
+        assert env.db.tenure == {}
+        ready.set()
+        await task
+
+    run(scenario)
+    assert 1 in env.db.tenure

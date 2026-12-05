@@ -155,6 +155,12 @@ class Tenure(commands.Cog):
         except Exception as e:
             logger.error("Passage d'ancienneté : %s", e, exc_info=True)
 
+    @commands.Cog.listener()
+    async def on_ready(self):
+        """Reconnexion complète : des arrivées ont pu être manquées. Le verrou évite le doublon."""
+        await settings.ready.wait()
+        await self.run_pass()
+
     @tasks.loop(time=time(0, 5, tzinfo=PARIS))
     async def daily_pass(self):
         await self.run_pass()
