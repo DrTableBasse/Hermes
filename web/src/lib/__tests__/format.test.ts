@@ -6,6 +6,7 @@ import {
   formatEventDay,
   formatEventHour,
   formatEventWhen,
+  formatMemberSince,
   formatNumber,
   formatSince,
   xpForLevel,
@@ -127,5 +128,22 @@ describe("dates des events (heure de Paris)", () => {
   it("formatEventDay : jour abrégé et numéro, à Paris même près de minuit UTC", () => {
     expect(formatEventDay("2026-11-22T23:30:00Z")).toEqual({ weekday: "LUN", day: "23" })
     expect(formatEventDay("2026-11-22T14:00:00Z")).toEqual({ weekday: "DIM", day: "22" })
+  })
+})
+
+describe("formatMemberSince", () => {
+  it.each([
+    ["2022-03-12T10:00:00Z", "2024-06-01T12:00:00Z", "Membre depuis le 12/03/2022 (2 ans)"],
+    ["2026-01-01T10:00:00Z", "2026-06-01T12:00:00Z", "Membre depuis le 01/01/2026 (moins d'un an)"],
+    // Jour de Paris : 23 h 30 UTC est déjà le lendemain, à l'arrivée comme aujourd'hui.
+    ["2022-03-11T23:30:00Z", "2023-03-11T23:30:00Z", "Membre depuis le 12/03/2022 (1 an)"],
+    // Arrivée un 29 février : l'année est pleine le 1er mars.
+    ["2024-02-29T12:00:00Z", "2025-02-28T12:00:00Z", "Membre depuis le 29/02/2024 (moins d'un an)"],
+    ["2024-02-29T12:00:00Z", "2025-03-01T12:00:00Z", "Membre depuis le 29/02/2024 (1 an)"],
+    ["2024-02-29T12:00:00Z", "2028-02-29T12:00:00Z", "Membre depuis le 29/02/2024 (4 ans)"],
+    // Date future : jamais d'années négatives.
+    ["2027-01-01T12:00:00Z", "2026-06-01T12:00:00Z", "Membre depuis le 01/01/2027 (moins d'un an)"],
+  ])("%s lu le %s", (iso, now, expected) => {
+    expect(formatMemberSince(iso, new Date(now))).toBe(expected)
   })
 })

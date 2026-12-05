@@ -414,6 +414,7 @@ def test_list_rules_flags_missing_role(client, fake_db, bot, rules, session_with
     ({"condition_type": "level", "condition_value": "abc", "role_id": "200"}, "nombre"),
     ({"condition_type": "level", "condition_value": "-1", "role_id": "200"}, "nombre"),
     ({"condition_type": "level", "condition_value": "2.5", "role_id": "200"}, "entier"),
+    ({"condition_type": "seniority_years", "condition_value": "1.5", "role_id": "200"}, "entier"),
     ({"condition_type": "grade", "condition_value": "inconnu", "role_id": "200"}, "grade"),
     ({"condition_type": "achievement", "condition_value": "99", "role_id": "200"}, "succès"),
     ({"condition_type": "level", "condition_value": "5"}, "rôle"),
@@ -474,6 +475,14 @@ def test_create_rule_saves_reloads_and_logs(client, fake_db, bot, rules, session
     (row,) = _audit(fake_db)
     assert row["kind"] == "setting" and row["action"] == "role_rule_create"
     assert row["details"]["rule_id"] == 1 and row["details"]["condition_type"] == "grade"
+
+
+def test_create_rule_seniority_years(client, fake_db, bot, rules, session_with):
+    session_with({"roles.manage"})
+    r = client.post("/admin/role-rules", json={"condition_type": "seniority_years", "condition_value": "1",
+                                               "role_id": "200"})
+    assert r.status_code == 200, r.json()
+    assert rules["store"][1]["condition_type"] == "seniority_years"
 
 
 def test_create_rule_achievement_with_created_role(client, fake_db, bot, rules, session_with):

@@ -11,6 +11,7 @@ from utils.database import (
 )
 from utils.command_manager import command_enabled
 from utils.embed_style import hermes_embed, progress_bar, Colors
+from utils.tenure import member_since_text, paris_today
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +35,10 @@ class StatsCog(commands.Cog):
             bump_manager.get_count(target.id),
             invite_manager.get_count(target.id),
         )
-        warn_count, ach_count = await asyncio.gather(
+        warn_count, ach_count, recorded_join = await asyncio.gather(
             db_manager.fetchval("SELECT COUNT(*) FROM warn WHERE user_id = $1", target.id),
             db_manager.fetchval("SELECT COUNT(*) FROM user_achievements WHERE user_id = $1", target.id),
+            db_manager.fetchval("SELECT joined_at FROM member_tenure WHERE user_id = $1", target.id),
         )
 
         voice_rank = await db_manager.fetchval("""
@@ -122,8 +124,12 @@ class StatsCog(commands.Cog):
         # Achievements
         embed.add_field(name="🏆 Achievements", value=f"**{ach_count or 0}** débloqués", inline=True)
 
-        join_date = target.joined_at.strftime('%d/%m/%Y') if target.joined_at else '?'
-        embed.set_footer(text=f"Membre depuis le {join_date}  ·  Hermes · SaucisseLand")
+        # L'arrivée enregistrée survit à un départ-retour ; sinon, celle que connaît Discord.
+        joined_at = recorded_join or target.joined_at
+        footer = "Hermes · SaucisseLand"
+        if joined_at:
+            footer = f"{member_since_text(joined_at, paris_today())}  ·  {footer}"
+        embed.set_footer(text=footer)
 
         await interaction.followup.send(embed=embed)
 

@@ -17,6 +17,7 @@ from utils.audit_events import record
 from utils.database import db_manager
 from utils.grades import load_grades
 from utils.role_rules import MemberStats, Rule, matches, plan_changes
+from utils.tenure import full_years, paris_today
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ _RULE_COLUMNS = (
     "active, reconcile, create_role_name, create_role_color"
 )
 
-# Une requête par lot de membres : vocal, messages, XP, série, bumps, invitations, succès.
+# Une requête par lot de membres : vocal, messages, XP, série, bumps, invitations, succès, ancienneté.
 STATS_SQL = """
     SELECT u.id AS user_id,
            COALESCE(v.total_time, 0)      AS voice_seconds,
@@ -38,13 +39,15 @@ STATS_SQL = """
            COALESCE(s.current_streak, 0)  AS streak_days,
            COALESCE(b.bump_count, 0)      AS bumps,
            COALESCE(i.invite_count, 0)    AS invites,
-           COALESCE(a.ids, '{}')          AS achievements
+           COALESCE(a.ids, '{}')          AS achievements,
+           t.joined_at
     FROM unnest($1::bigint[]) AS u(id)
     LEFT JOIN user_voice_data v   ON v.user_id = u.id
     LEFT JOIN user_xp x           ON x.user_id = u.id
     LEFT JOIN user_streaks s      ON s.user_id = u.id
     LEFT JOIN user_bump_stats b   ON b.user_id = u.id
     LEFT JOIN user_invite_stats i ON i.user_id = u.id
+    LEFT JOIN member_tenure t ON t.user_id = u.id
     LEFT JOIN (SELECT user_id, SUM(message_count) AS total
                FROM user_message_stats WHERE user_id = ANY($1::bigint[])
                GROUP BY user_id) m ON m.user_id = u.id
@@ -78,6 +81,7 @@ def _stats_from_row(row) -> MemberStats:
         bumps=int(row["bumps"] or 0),
         invites=int(row["invites"] or 0),
         achievements=frozenset(int(a) for a in (row["achievements"] or [])),
+        seniority_years=full_years(row["joined_at"], paris_today()) if row["joined_at"] else 0,
     )
 
 

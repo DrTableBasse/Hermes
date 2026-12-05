@@ -9,7 +9,7 @@ import { Panel } from "@/components/ui/panel"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { getAchievementCatalog, getShopTitle, getUserAchievementsAll, getUserActivity, getUserPublicStats } from "@/lib/api/server"
 import type { AchievementWithStatus, PublicUserStats } from "@/lib/api/types"
-import { formatNumber } from "@/lib/format"
+import { formatMemberSince, formatNumber } from "@/lib/format"
 import { isSnowflake, isUnknownMember } from "@/lib/members"
 import { RARITIES, raritiesById } from "@/lib/rarity"
 
@@ -97,6 +97,9 @@ export default async function PublicProfilePage({ params }: Props) {
               <GradeBadge grade={stats.grade} />
               <span className="text-sm text-muted tabular-nums">niveau {formatNumber(stats.current_level)}</span>
             </p>
+            {stats.member_since && (
+              <p className="mt-2 mb-0 text-sm break-words text-muted">{formatMemberSince(stats.member_since, new Date())}</p>
+            )}
           </div>
         </Panel>
 

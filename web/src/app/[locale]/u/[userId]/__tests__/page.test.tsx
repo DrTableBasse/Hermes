@@ -130,6 +130,29 @@ describe("page /u/[userId]", () => {
   })
 })
 
+describe("ancienneté", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("affiche « Membre depuis » quand la date est connue", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2024-06-01T12:00:00Z"))
+    api.getUserPublicStats.mockResolvedValue({
+      ...PUBLIC,
+      stats: { ...PUBLIC.stats, member_since: "2022-03-12T10:00:00+00:00" },
+    })
+    await run("123")
+    expect(screen.getByText("Membre depuis le 12/03/2022 (2 ans)")).toBeTruthy()
+  })
+
+  it("rien quand la date est inconnue", async () => {
+    api.getUserPublicStats.mockResolvedValue({ ...PUBLIC, stats: { ...PUBLIC.stats, member_since: null } })
+    await run("123")
+    expect(screen.queryByText(/Membre depuis/)).toBeNull()
+  })
+})
+
 describe("titre acheté à la boutique", () => {
   it("s'affiche sous le nom", async () => {
     api.getShopTitle.mockResolvedValue("Roi de la saucisse")

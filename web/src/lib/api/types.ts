@@ -536,6 +536,8 @@ export interface PublicUserStats {
     current_streak: number
     msg_current_streak: number
     bump_count: number
+    /** Jour d'arrivée à Paris (`AAAA-MM-JJ`) ; `null` : pas encore enregistrée. */
+    member_since: string | null
   }
   achievements: Achievement[]
 }
@@ -1184,6 +1186,7 @@ export type RoleRuleCondition =
   | "streak_days"
   | "bumps"
   | "invites"
+  | "seniority_years"
 
 export interface RoleRule {
   id: number

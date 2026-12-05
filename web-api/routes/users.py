@@ -1,4 +1,5 @@
 import asyncio
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from limiter import limiter
@@ -256,7 +257,7 @@ async def get_user_public_stats(request: Request, user_id: int):
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    total_messages, voice_row, xp_row, ach_count, streak_row, msg_streak_row, bump_count, achievements = await asyncio.gather(
+    total_messages, voice_row, xp_row, ach_count, streak_row, msg_streak_row, bump_count, achievements, joined_at = await asyncio.gather(
         db.fetchval(
             "SELECT COALESCE(SUM(message_count), 0) FROM user_message_stats WHERE user_id = $1",
             user_id,
@@ -280,6 +281,7 @@ async def get_user_public_stats(request: Request, user_id: int):
             WHERE ua.user_id = $1
             ORDER BY a.points DESC, ua.unlocked_at DESC
         """, user_id),
+        db.fetchval("SELECT joined_at FROM member_tenure WHERE user_id = $1", user_id),
     )
 
     current_level = int(xp_row["current_level"] or 0) if xp_row else 0
@@ -305,6 +307,7 @@ async def get_user_public_stats(request: Request, user_id: int):
             "current_streak":    streak_row["current_streak"] if streak_row else 0,
             "msg_current_streak": msg_streak_row["current_streak"] if msg_streak_row else 0,
             "bump_count":        int(bump_count or 0),
+            "member_since":      joined_at.astimezone(ZoneInfo("Europe/Paris")).date().isoformat() if joined_at else None,
         },
         "achievements": [
             {
