@@ -153,9 +153,9 @@ async def resend_lost_reviews(bot, guild, view) -> None:
                 except discord.NotFound:
                     pass
             if channel is None:
-                member = await automod_actions.find_member(guild, ad["user_id"])
-                if member is None:  # parti : la demande attend son retour
-                    continue
+                # Parti du serveur : le ticket s'ouvre quand même, pour que le staff tranche.
+                member = (await automod_actions.find_member(guild, ad["user_id"])
+                          or await bot.fetch_user(ad["user_id"]))
                 channel = await _open_ticket(bot, guild, member, ad)
             await _send_review(channel, ad, view)
         except Exception as e:  # passager : prochain passage

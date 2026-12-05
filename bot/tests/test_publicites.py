@@ -72,7 +72,9 @@ def bot_with(channel):
         if channel:
             await k["on_created"](channel)
         return (channel, 1) if channel else None
-    return NS(get_cog=lambda name: NS(create_ticket_channel=create_ticket_channel))
+    async def fetch_user(user_id):
+        return NS(id=user_id)
+    return NS(get_cog=lambda name: NS(create_ticket_channel=create_ticket_channel), fetch_user=fetch_user)
 
 
 def test_nothing_is_charged_while_no_channel_is_set(monkeypatch):
@@ -197,3 +199,18 @@ def test_a_pending_request_never_stays_without_buttons(monkeypatch, status, mess
     asyncio.run(ads.resend_lost_reviews(bot_with(new), NS(get_channel={2: old}.get), None))
     assert bool(new.sent) is reopened
     assert bool(old.sent or new.sent) is sent
+
+
+def test_a_departed_member_still_gets_a_ticket_for_the_staff(monkeypatch):
+    new = sender()
+
+    class Pending(DB):
+        async def fetch(self, sql, *a):
+            return [{**AD, "review_channel_id": None, "review_message_id": None}]
+
+    async def gone(guild, user_id):
+        return None
+    monkeypatch.setattr(ads, "db_manager", Pending())
+    monkeypatch.setattr(ads.automod_actions, "find_member", gone)
+    asyncio.run(ads.resend_lost_reviews(bot_with(new), NS(get_channel=lambda i: None), None))
+    assert new.sent

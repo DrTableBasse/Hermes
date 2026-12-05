@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Optional, Sequence
 
 from utils import ads
+from utils import automod_actions
 from utils import ticket_chat
 from utils import settings
 from utils.command_manager import command_enabled
@@ -151,14 +152,14 @@ class Tickets(commands.Cog):
 
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
-            member: discord.PermissionOverwrite(
-                read_messages=True, send_messages=True, attach_files=True
-            ),
             guild.me: discord.PermissionOverwrite(
                 read_messages=True, send_messages=True,
                 manage_channels=True, manage_messages=True,
             ),
         }
+        # Un `discord.User` a quitté le serveur : ticket pour le staff seul.
+        if not isinstance(member, discord.User):
+            overwrites[member] = discord.PermissionOverwrite(read_messages=True, send_messages=True, attach_files=True)
         for role in guild.roles:
             if role.permissions.administrator or role.permissions.manage_channels or role in extra_roles:
                 overwrites[role] = discord.PermissionOverwrite(
@@ -182,7 +183,16 @@ class Tickets(commands.Cog):
         )
         ticket_chat.invalidate_cache()
         if on_created is not None:  # rattacher le salon avant tout envoi qui pourrait échouer
-            await on_created(channel)
+            try:
+                await on_created(channel)
+            except Exception:  # sans rattachement, le ticket resterait orphelin : on le retire
+                try:
+                    await channel.delete(reason="Ticket non rattaché à sa demande")
+                    await db_manager.execute("DELETE FROM tickets WHERE channel_id = $1", channel.id)
+                except Exception as e:
+                    logger.warning("Ticket orphelin %s non retiré : %s", channel.id, e)
+                ticket_chat.invalidate_cache()
+                raise
 
         welcome = discord.Embed(
             title=f"🎫 Ticket #{ticket_num:04d} — {subject}",
@@ -241,7 +251,8 @@ class Tickets(commands.Cog):
 
         # Seuls le créateur du ticket et le staff (manage_channels) peuvent fermer
         is_owner = interaction.user.id == ticket["user_id"]
-        is_staff = interaction.channel.permissions_for(interaction.user).manage_channels
+        is_staff = (interaction.channel.permissions_for(interaction.user).manage_channels
+                    or automod_actions.is_staff(interaction.user))
         if not is_owner and not is_staff:
             return await interaction.response.send_message(
                 "❌ Seul le créateur du ticket ou un membre du staff peut fermer ce ticket.",
