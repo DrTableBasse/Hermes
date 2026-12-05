@@ -1,5 +1,6 @@
 -- Ancienneté des membres. Données personnelles : effaçable sur demande (RGPD) :
--- DELETE FROM member_tenure WHERE user_id = … ; DELETE FROM tenure_milestones WHERE user_id = …
+-- DELETE FROM member_tenure WHERE user_id = … (tenure_milestones, sans date d'arrivée, est gardée
+-- pour ne pas féliciter à nouveau ; l'effacer aussi relancerait les annonces).
 -- member_tenure : une ligne par membre, joined_at jamais écrasé (ON CONFLICT DO NOTHING côté bot).
 CREATE TABLE IF NOT EXISTS member_tenure (
     user_id     BIGINT PRIMARY KEY,

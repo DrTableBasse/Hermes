@@ -536,7 +536,7 @@ export interface PublicUserStats {
     current_streak: number
     msg_current_streak: number
     bump_count: number
-    /** Date d'arrivée (ISO) ; `null` : pas encore enregistrée. */
+    /** Jour d'arrivée à Paris (`AAAA-MM-JJ`) ; `null` : pas encore enregistrée. */
     member_since: string | null
   }
   achievements: Achievement[]

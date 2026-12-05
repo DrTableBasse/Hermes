@@ -1,4 +1,5 @@
 import asyncio
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from limiter import limiter
@@ -306,7 +307,7 @@ async def get_user_public_stats(request: Request, user_id: int):
             "current_streak":    streak_row["current_streak"] if streak_row else 0,
             "msg_current_streak": msg_streak_row["current_streak"] if msg_streak_row else 0,
             "bump_count":        int(bump_count or 0),
-            "member_since":      joined_at.isoformat() if joined_at else None,
+            "member_since":      joined_at.astimezone(ZoneInfo("Europe/Paris")).date().isoformat() if joined_at else None,
         },
         "achievements": [
             {
