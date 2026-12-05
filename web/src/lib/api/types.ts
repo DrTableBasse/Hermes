@@ -1184,6 +1184,7 @@ export type RoleRuleCondition =
   | "streak_days"
   | "bumps"
   | "invites"
+  | "seniority_years"
 
 export interface RoleRule {
   id: number

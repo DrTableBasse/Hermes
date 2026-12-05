@@ -17,7 +17,8 @@ def rule(id=1, ctype="messages", value="100", role_id=10, **kw):
 
 def test_conditions_closed_list():
     assert CONDITIONS == {"voice_hours", "messages", "level", "grade",
-                          "achievement", "streak_days", "bumps", "invites"}
+                          "achievement", "streak_days", "bumps", "invites",
+                          "seniority_years"}
 
 
 def test_matches_numeric_conditions_threshold():
@@ -28,6 +29,7 @@ def test_matches_numeric_conditions_threshold():
         ("streak_days", "7", {"streak_days": 7}, {"streak_days": 6}),
         ("bumps", "3", {"bumps": 3}, {"bumps": 2}),
         ("invites", "2", {"invites": 2}, {"invites": 1}),
+        ("seniority_years", "2", {"seniority_years": 2}, {"seniority_years": 1}),
     ]
     for ctype, value, ok, ko in cases:
         r = rule(ctype=ctype, value=value)
@@ -81,6 +83,15 @@ def test_exclusive_group_not_added_when_only_lower_reached():
     ]
     add, rem = plan_changes(rules, MemberStats(level=6), {20}, GRADES)
     assert add == {10} and rem == {20}
+
+
+def test_exclusive_group_seniority_moves_to_highest_reached():
+    rules = [rule(id=i, ctype="seniority_years", value=str(y), role_id=y * 10,
+                  exclusive_group="anciennete")
+             for i, y in enumerate((1, 2, 3, 5), start=1)]
+    add, rem = plan_changes(rules, MemberStats(seniority_years=4), {20}, GRADES)
+    assert add == {30}
+    assert rem == {20}
 
 
 def test_inactive_rule_ignored():

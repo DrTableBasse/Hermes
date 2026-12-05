@@ -13,6 +13,7 @@ export const RULE_CONDITIONS = [
   { key: "streak_days", label: "Série vocale (jours)" },
   { key: "bumps", label: "Bumps" },
   { key: "invites", label: "Invitations" },
+  { key: "seniority_years", label: "Ancienneté (années)" },
 ] as const satisfies ReadonlyArray<{ key: RoleRuleCondition; label: string }>
 
 type Names = { grades?: ReadonlyMap<string, string> }
@@ -37,5 +38,7 @@ export function conditionText(rule: Pick<RoleRule, "condition_type" | "condition
       return `Bumps ≥ ${v}`
     case "invites":
       return `Invitations ≥ ${v}`
+    case "seniority_years":
+      return `Ancienneté ≥ ${v} ${Number(v) > 1 ? "ans" : "an"}`
   }
 }

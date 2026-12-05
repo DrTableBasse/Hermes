@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 CONDITIONS = frozenset({
     "voice_hours", "messages", "level", "grade",
     "achievement", "streak_days", "bumps", "invites",
+    "seniority_years",
 })
 
 RULE_FIELDS = ("condition_type", "condition_value", "role_id", "create_role_name", "create_role_color",

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 CONDITIONS: frozenset[str] = frozenset({
     "voice_hours", "messages", "level", "grade",
     "achievement", "streak_days", "bumps", "invites",
+    "seniority_years",
 })
 
 
@@ -31,6 +32,7 @@ class MemberStats:
     streak_days: int = 0
     bumps: int = 0
     invites: int = 0
+    seniority_years: int = 0
     achievements: frozenset[int] = frozenset()
 
 

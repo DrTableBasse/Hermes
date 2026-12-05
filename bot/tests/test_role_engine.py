@@ -4,6 +4,7 @@ import inspect
 import logging
 import os
 import sys
+from datetime import date, datetime, timezone
 from types import SimpleNamespace as N
 
 import discord
@@ -106,7 +107,7 @@ class FakeDB:
         if "unnest" in sql:
             self.stats_calls.append(list(args[0]))
             base = dict(voice_seconds=0, messages=0, level=0, streak_days=0,
-                        bumps=0, invites=0, achievements=[])
+                        bumps=0, invites=0, achievements=[], joined_at=None)
             return [{**base, **self.stats.get(uid, {}), "user_id": uid} for uid in args[0]]
         raise AssertionError(sql)
 
@@ -472,3 +473,25 @@ def test_failed_role_creation_is_retried_only_after_delay(env, monkeypatch):
     first, total = run(scenario)
     assert first == 1
     assert total == 2
+
+
+# ── Ancienneté ───────────────────────────────────────────────────────────────
+
+def _stats_row(**kw):
+    return {"voice_seconds": 0, "messages": 0, "level": 0, "streak_days": 0, "bumps": 0,
+            "invites": 0, "achievements": [], "joined_at": None, **kw}
+
+
+def test_stats_without_join_date_has_zero_seniority():
+    assert engine_module._stats_from_row(_stats_row()).seniority_years == 0
+
+
+def test_stats_seniority_counts_full_years(monkeypatch):
+    monkeypatch.setattr(engine_module, "paris_today", lambda: date(2026, 3, 12), raising=False)
+    row = _stats_row(joined_at=datetime(2022, 3, 12, 12, tzinfo=timezone.utc))
+    assert engine_module._stats_from_row(row).seniority_years == 4
+
+
+def test_stats_query_reads_member_tenure():
+    assert "LEFT JOIN member_tenure t ON t.user_id = u.id" in engine_module.STATS_SQL
+    assert "t.joined_at" in engine_module.STATS_SQL
