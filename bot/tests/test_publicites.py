@@ -29,7 +29,8 @@ class DB:
 def sender(fail=False, past=()):
     sent = []
 
-    async def history(limit=None, after=None):
+    async def history(limit=None, after=None, oldest_first=None):
+        assert oldest_first is False  # les plus récents d'abord
         for message in past:
             yield message
 
