@@ -68,7 +68,7 @@ def test_nothing_is_charged_while_no_channel_is_set(monkeypatch):
     assert not any("ad_submit" in sql for sql, _ in db.calls)
 
 
-def test_a_review_that_cannot_be_sent_is_refunded(monkeypatch):
+def test_a_review_that_cannot_be_sent_waits_without_refund(monkeypatch):
     db = DB(row={"status": "ok", "ad_id": 3, "new_balance": 10, "done": True}, config=CONFIG)
     monkeypatch.setattr(ads, "db_manager", db)
 
@@ -76,8 +76,8 @@ def test_a_review_that_cannot_be_sent_is_refunded(monkeypatch):
         return False
     monkeypatch.setattr(ads.shop, "mark_infinite", infinite)
     guild = NS(id=1, get_channel={1: sender(), 2: sender(fail=True)}.get)
-    assert asyncio.run(ads.submit(guild, NS(id=7), "Un texte correct", None))["status"] == "failed"
-    assert any("ad_reject" in sql and a[0] == 3 for sql, a in db.calls)
+    assert asyncio.run(ads.submit(guild, NS(id=7), "Un texte correct", None))["status"] == "delayed"
+    assert not any("ad_reject" in sql for sql, _ in db.calls)
 
 
 def test_a_blocked_word_is_refused_before_any_charge(monkeypatch):

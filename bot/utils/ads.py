@@ -87,7 +87,7 @@ async def set_channels(channel_id: int | None, review_channel_id: int | None) ->
 
 
 async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
-    """Statuts : sent, invalid, blocked, closed, pending, cooldown, funds, failed (remboursé).
+    """Statuts : sent, delayed (débitée, envoi au staff retenté), invalid, blocked, closed, pending, cooldown, funds.
 
     `view(ad_id)` construit les boutons du staff."""
     text, link = text.strip(), (link or "").strip() or None
@@ -109,9 +109,9 @@ async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
     try:
         await _send_review(review, ad, view)
     except Exception as e:
-        logger.warning("Publicité %s non transmise au staff : %s", ad["id"], e)
-        await reject(ad["id"])
-        return {"status": "failed"}
+        # Pas de remboursement : seul un refus du staff en rend. `resend_lost_reviews` la renverra.
+        logger.warning("Publicité %s non transmise au staff, nouvel essai à venir : %s", ad["id"], e)
+        return {"status": "delayed", "balance": row["new_balance"]}
     return {"status": "sent", "balance": row["new_balance"]}
 
 

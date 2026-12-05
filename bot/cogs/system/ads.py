@@ -20,7 +20,8 @@ ANSWERS = {
     "pending": "Tu as déjà une publicité en attente du staff.",
     "cooldown": "Une seule publicité publiée toutes les 2 semaines.",
     "funds": f"Il faut {ads.PRICE} WafiPièces.",
-    "failed": "Impossible de la transmettre au staff : tu as été remboursé.",
+    "delayed": ("Ta demande est enregistrée et payée, mais je n'ai pas pu la transmettre au staff : "
+                "je réessaie dans les minutes qui viennent."),
 }
 
 
