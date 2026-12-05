@@ -1,4 +1,5 @@
 import { AdminDenied } from "@/components/admin/admin-denied"
+import { AdChannelsAdmin } from "@/components/shop/ad-channels-admin"
 import { ShopAdmin } from "@/components/shop/shop-admin"
 import { VoiceRoomAdmin } from "@/components/shop/voice-room-admin"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -17,6 +18,7 @@ export default async function AdminShopPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <SectionHeading as="h1" title="Boutique" />
       {manage && <ShopAdmin roles={roles.map(r => ({ id: String(r.id), name: r.name }))} />}
+      {manage && <AdChannelsAdmin />}
       <VoiceRoomAdmin canManage={manage} canRead={gate.permissions.includes("moderation.view")} />
     </div>
   )

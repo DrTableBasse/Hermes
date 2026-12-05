@@ -83,20 +83,20 @@ class AdsCog(commands.Cog):
 
     async def cog_load(self):
         self.bot.add_dynamic_items(DecisionButton)
-        self.expire_loop.start()
+        self.recover_loop.start()
 
     async def cog_unload(self):
-        self.expire_loop.cancel()
+        self.recover_loop.cancel()
 
-    @tasks.loop(hours=1)
-    async def expire_loop(self):
+    @tasks.loop(minutes=10)
+    async def recover_loop(self):
         try:
-            await ads.expire_old()
+            await ads.recover_stuck()
         except Exception as e:
-            logger.error("Expiration des publicités : %s", e)
+            logger.error("Reprise des publicités bloquées : %s", e)
 
-    @expire_loop.before_loop
-    async def before_expire(self):
+    @recover_loop.before_loop
+    async def before_recover(self):
         await self.bot.wait_until_ready()
 
     @publicite.command(name="proposer", description=f"Payer une annonce ({ads.PRICE} pièces), validée par le staff")
@@ -107,8 +107,8 @@ class AdsCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         result = await ads.submit(interaction.guild, interaction.user, texte, lien, view=review_view)
         infinite = any(r.id == shop.INFINITE_ROLE_ID for r in interaction.user.roles)
-        message = (f"✅ Envoyée au staff. Il te reste {shop.shown(result.get('balance', 0), infinite)} WafiPièces ; sans réponse sous "
-                   f"{ads.EXPIRY_DAYS} jours, tu es remboursé." if result["status"] == "sent"
+        message = (f"✅ Envoyée au staff. Il te reste {shop.shown(result.get('balance', 0), infinite)} WafiPièces ; "
+                   "elles ne sont rendues que si le staff refuse." if result["status"] == "sent"
                    else ANSWERS.get(result["status"], "Impossible."))
         await interaction.followup.send(message, ephemeral=True)
 
@@ -118,17 +118,10 @@ class AdsCog(commands.Cog):
     async def channels(self, interaction: discord.Interaction, annonces: discord.TextChannel,
                        validation: discord.TextChannel):
         await interaction.response.defer(ephemeral=True)
-        if validation.permissions_for(interaction.guild.default_role).view_channel:
-            await interaction.followup.send("Le salon de validation doit être réservé au staff.", ephemeral=True)
-            return
-        for channel in (annonces, validation):
-            rights = channel.permissions_for(interaction.guild.me)
-            if not (rights.view_channel and rights.send_messages and rights.embed_links):
-                await interaction.followup.send(f"Je ne peux pas écrire dans {channel.mention}.", ephemeral=True)
-                return
-        await ads.set_channels(annonces.id, validation.id)
+        problem = await ads.configure(interaction.guild, annonces.id, validation.id)
         await interaction.followup.send(
-            f"✅ Publicités dans {annonces.mention}, validation dans {validation.mention}.", ephemeral=True)
+            problem or f"✅ Publicités dans {annonces.mention}, validation dans {validation.mention}.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(bot):

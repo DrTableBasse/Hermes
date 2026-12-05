@@ -26,19 +26,24 @@ class DB:
         self.calls.append((sql, a))
 
 
-def sender(fail=False):
+def sender(fail=False, past=()):
     sent = []
+
+    async def history(limit=None):
+        for message in past:
+            yield message
 
     async def send(**k):
         if fail:
             raise discord.Forbidden(NS(status=403, reason="x"), "non")
         sent.append(k)
         return NS(id=55)
-    return NS(send=send, sent=sent)
+    return NS(send=send, sent=sent, history=history)
 
 
 AD = {"id": 3, "user_id": 7, "body": "Venez @everyone", "link": "https://exemple.fr", "price": 500}
 CONFIG = {"channel_id": 1, "review_channel_id": 2}
+ME = NS(id=100)
 
 
 @pytest.mark.parametrize("text,link", [("court", None), ("x" * 501, None), ("Un texte correct", "http://a.fr"),
@@ -89,34 +94,14 @@ def test_a_blocked_word_is_refused_before_any_charge(monkeypatch):
 def test_publication_is_only_final_once_sent(monkeypatch):
     db = DB(row=AD, config=CONFIG)
     monkeypatch.setattr(ads, "db_manager", db)
-    asyncio.run(ads.approve(NS(get_channel={1: sender()}.get), 3, 9))
+    asyncio.run(ads.approve(NS(me=ME, get_channel={1: sender()}.get), 3, 9))
     assert "status = 'publishing'" in db.calls[0][0]
     assert "status = 'published'" in db.calls[-1][0] and db.calls[-1][1] == (3, 55)
 
 
-def test_one_failing_expiry_does_not_block_the_others(monkeypatch):
-    done = []
-
-    async def execute(sql, *a):
-        pass
-
-    async def fetch(sql, *a):
-        return [{"id": 1}, {"id": 2}]
-
-    async def reject(i, actor=None):
-        if i == 1:
-            raise RuntimeError("base")
-        done.append(i)
-
-    monkeypatch.setattr(ads, "db_manager", NS(execute=execute, fetch=fetch))
-    monkeypatch.setattr(ads, "reject", reject)
-    asyncio.run(ads.expire_old())
-    assert done == [2]
-
-
 def test_publication_pings_nobody_and_happens_once(monkeypatch):
     channel = sender()
-    guild = NS(get_channel={1: channel, 2: sender()}.get)
+    guild = NS(me=ME, get_channel={1: channel, 2: sender()}.get)
     db = DB(row=AD, config=CONFIG)
     monkeypatch.setattr(ads, "db_manager", db)
     assert asyncio.run(ads.approve(guild, 3, 9)) == "published"
@@ -129,6 +114,27 @@ def test_publication_pings_nobody_and_happens_once(monkeypatch):
 def test_a_failed_publication_goes_back_to_pending(monkeypatch):
     db = DB(row=AD, config=CONFIG)
     monkeypatch.setattr(ads, "db_manager", db)
-    guild = NS(get_channel={1: sender(fail=True)}.get)
+    guild = NS(me=ME, get_channel={1: sender(fail=True)}.get)
     assert asyncio.run(ads.approve(guild, 3, 9)) == "failed"
     assert any("status = 'pending'" in sql and sql.startswith("UPDATE") for sql, _ in db.calls)
+
+
+@pytest.mark.parametrize("ad_id,resent", [(3, False), (31, True)])
+def test_an_ad_already_in_the_channel_is_not_posted_twice(monkeypatch, ad_id, resent):
+    old = NS(id=44, author=ME, embeds=[ads.render(AD)])  # publication n° 3 reçue malgré l'erreur
+    channel = sender(past=[old])
+    db = DB(row={**AD, "id": ad_id}, config=CONFIG)
+    monkeypatch.setattr(ads, "db_manager", db)
+    assert asyncio.run(ads.approve(NS(me=ME, get_channel={1: channel}.get), ad_id, 9)) == "published"
+    assert bool(channel.sent) is resent
+    assert db.calls[-1][1] == (ad_id, 55 if resent else 44)
+
+
+def test_a_review_channel_seen_by_members_is_refused(monkeypatch):
+    def role(i, name, sees, admin=False):
+        return NS(id=i, name=name, managed=False, sees=sees, permissions=NS(administrator=admin),
+                  is_premium_subscriber=lambda: False)
+    roles = [role(1, "@everyone", False), role(2, "Modo", True), role(3, "Membre", True), role(4, "Admin", True, True)]
+    channel = NS(overwrites={}, permissions_for=lambda r: NS(view_channel=r.sees))
+    monkeypatch.setattr(ads.settings, "get_roles", lambda g, k: [roles[1]])
+    assert ads._exposed(NS(roles=roles), channel) == ["Membre"]

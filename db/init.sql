@@ -1812,8 +1812,8 @@ END $$;
 -- Publicités payantes en pièces : débit au dépôt, remboursement au refus.
 CREATE TABLE IF NOT EXISTS ad_config (
     id                BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
-    channel_id        BIGINT NOT NULL,
-    review_channel_id BIGINT NOT NULL
+    channel_id        BIGINT,
+    review_channel_id BIGINT
 );
 CREATE TABLE IF NOT EXISTS ad_requests (
     id         SERIAL PRIMARY KEY,

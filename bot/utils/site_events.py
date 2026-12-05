@@ -29,7 +29,16 @@ async def _visible(guild, member, event) -> bool:
     rights = channel.permissions_for(member)
     if channel.type in (discord.ChannelType.voice, discord.ChannelType.stage_voice) and not rights.connect:
         return False
-    return rights.view_channel and rights.read_message_history
+    return rights.view_channel and rights.read_message_history and await _announced(channel, event["message_id"])
+
+
+async def _announced(channel, message_id: int) -> bool:
+    """L'annonce existe toujours : supprimée, elle ne se joue plus non plus depuis le site."""
+    try:
+        await channel.fetch_message(message_id)
+    except discord.HTTPException:
+        return False
+    return True
 
 
 def _open(event) -> bool:
