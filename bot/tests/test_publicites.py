@@ -61,9 +61,16 @@ def test_a_bad_ad_is_never_charged(monkeypatch, text, link):
     assert db.calls == []
 
 
+@pytest.fixture(autouse=True)
+def no_staff_roles(monkeypatch):
+    monkeypatch.setattr(ads.guild_settings, "get_roles", lambda guild, key: [])
+
+
 def bot_with(channel):
     """Cog Tickets : `channel` est le salon créé, `None` un échec."""
     async def create_ticket_channel(*a, **k):
+        if channel:
+            await k["on_created"](channel)
         return (channel, 1) if channel else None
     return NS(get_cog=lambda name: NS(create_ticket_channel=create_ticket_channel))
 

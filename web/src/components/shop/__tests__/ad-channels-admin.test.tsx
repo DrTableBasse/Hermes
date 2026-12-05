@@ -10,7 +10,7 @@ import { AdChannelsAdmin } from "@/components/shop/ad-channels-admin"
 afterEach(cleanup)
 
 describe("salons des publicités", () => {
-  it("affiche les réglages, envoie le salon et montre le refus du bot", async () => {
+  it("affiche les réglages, envoie l’identifiant et montre le refus du bot", async () => {
     shop.adChannels.mockResolvedValue({ channel_id: "1325060615211061279" })
     shop.setAdChannels.mockRejectedValue(new Error("Salon visible par tous."))
     render(<AdChannelsAdmin />)

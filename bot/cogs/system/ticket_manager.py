@@ -132,6 +132,8 @@ class Tickets(commands.Cog):
         prefix: str = "ticket",
         type_id: Optional[int] = None,
         answers: Optional[Sequence[tuple[str, str]]] = None,
+        extra_roles: Sequence[discord.Role] = (),
+        on_created=None,
     ) -> Optional[tuple[discord.TextChannel, int]]:
         """Crée le salon et la ligne ``tickets`` d'un membre, sans interaction.
 
@@ -158,7 +160,7 @@ class Tickets(commands.Cog):
             ),
         }
         for role in guild.roles:
-            if role.permissions.administrator or role.permissions.manage_channels:
+            if role.permissions.administrator or role.permissions.manage_channels or role in extra_roles:
                 overwrites[role] = discord.PermissionOverwrite(
                     read_messages=True, send_messages=True
                 )
@@ -179,6 +181,8 @@ class Tickets(commands.Cog):
             json.dumps([list(a) for a in answers], ensure_ascii=False) if answers is not None else None,
         )
         ticket_chat.invalidate_cache()
+        if on_created is not None:  # rattacher le salon avant tout envoi qui pourrait échouer
+            await on_created(channel)
 
         welcome = discord.Embed(
             title=f"🎫 Ticket #{ticket_num:04d} — {subject}",
@@ -211,7 +215,10 @@ class Tickets(commands.Cog):
             log_e.add_field(name="Salon", value=channel.mention)
             log_e.add_field(name="Sujet", value=subject)
             log_e.add_field(name="Description", value=description[:500], inline=False)
-            await trans_ch.send(embed=log_e)
+            try:
+                await trans_ch.send(embed=log_e)
+            except discord.HTTPException as e:  # le ticket existe : le journal ne doit pas le faire échouer
+                logger.warning("Ouverture du ticket %s non journalisée : %s", ticket_num, e)
 
         return channel, ticket_num
 

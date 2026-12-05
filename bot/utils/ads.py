@@ -4,7 +4,7 @@ import re
 
 import discord
 
-from utils import automod_actions, shop
+from utils import automod_actions, settings as guild_settings, shop
 from utils.automod_rules import AutomodConfig, check_message, invite_codes
 from utils.database import db_manager
 from utils.embed_style import Colors, hermes_embed
@@ -94,12 +94,17 @@ async def _open_ticket(bot, guild, member, ad):
     if tickets is None:
         raise RuntimeError("cog Tickets absent")
     description = ad["body"] + (f"\n{ad['link']}" if ad["link"] else "")
-    created = await tickets.create_ticket_channel(guild, member, "Publicité", description, prefix="publicite")
+
+    async def attach(channel):
+        await db_manager.execute("UPDATE ad_requests SET review_channel_id = $2 WHERE id = $1", ad["id"], channel.id)
+
+    # Les rôles qui peuvent trancher (`is_staff`) doivent voir le ticket.
+    created = await tickets.create_ticket_channel(
+        guild, member, "Publicité", description, prefix="publicite",
+        extra_roles=guild_settings.get_roles(guild, "staff_roles"), on_created=attach)
     if created is None:
         raise RuntimeError("salon du ticket non créé")
-    channel = created[0]
-    await db_manager.execute("UPDATE ad_requests SET review_channel_id = $2 WHERE id = $1", ad["id"], channel.id)
-    return channel
+    return created[0]
 
 
 async def pending_in(channel_id: int) -> bool:
