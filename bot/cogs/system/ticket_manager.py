@@ -16,6 +16,7 @@ from discord.ext import commands, tasks
 from datetime import datetime
 from typing import Optional, Sequence
 
+from utils import ads
 from utils import ticket_chat
 from utils import settings
 from utils.command_manager import command_enabled
@@ -237,6 +238,13 @@ class Tickets(commands.Cog):
         if not is_owner and not is_staff:
             return await interaction.response.send_message(
                 "❌ Seul le créateur du ticket ou un membre du staff peut fermer ce ticket.",
+                ephemeral=True,
+            )
+
+        # Fermer sans décision laisserait la publicité payée sans issue.
+        if await ads.pending_in(interaction.channel.id):
+            return await interaction.response.send_message(
+                "❌ La publicité de ce ticket attend la décision du staff : « Publier » ou « Refuser » d'abord.",
                 ephemeral=True,
             )
 

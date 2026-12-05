@@ -54,7 +54,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
   { name: "pari creer", group: "staff", staff: true, comment: "Ouvre un pari. Qui le crée ne mise pas." },
   { name: "pari resultat", group: "staff", staff: true, comment: "Donne le bon choix et partage le pot." },
   { name: "pari annuler", group: "staff", staff: true, comment: "Annule un pari et rembourse les mises." },
-  { name: "publicite salons", group: "staff", staff: true, comment: "Choisit où paraissent et se valident les publicités." },
+  { name: "publicite salon", group: "staff", staff: true, comment: "Choisit où paraissent les publicités." },
   { name: "portefeuille", group: "services", comment: "Ton solde de WafiPièces. Je compte pour toi, je ne prête pas." },
   { name: "boutique", group: "services", comment: "Les articles en vente. Le lèche-vitrine est gratuit." },
   { name: "acheter", group: "services", comment: "Achète un article. Remboursé si Discord boude." },

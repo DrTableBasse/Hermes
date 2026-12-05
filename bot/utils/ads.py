@@ -4,7 +4,7 @@ import re
 
 import discord
 
-from utils import settings, shop
+from utils import automod_actions, shop
 from utils.automod_rules import AutomodConfig, check_message, invite_codes
 from utils.database import db_manager
 from utils.embed_style import Colors, hermes_embed
@@ -32,62 +32,35 @@ def render(ad, title: str = TITLE) -> discord.Embed:
 
 
 async def config():
-    return await db_manager.fetchrow("SELECT channel_id, review_channel_id FROM ad_config")
+    return await db_manager.fetchrow("SELECT channel_id FROM ad_config")
 
 
-def _exposed(guild, channel) -> list[str]:
-    """Rôles et membres hors staff qui voient `channel` : les demandes en attente y seraient lisibles."""
-    staff = {r.id for r in settings.get_roles(guild, "staff_roles")}
-    # Rôle géré : celui d'un bot ou d'une intégration, pas un groupe de membres (sauf les boosters).
-    found = [r.name for r in guild.roles
-             if r.id not in staff and not r.permissions.administrator
-             and not (r.managed and not r.is_premium_subscriber())
-             and channel.permissions_for(r).view_channel]
-    for target, overwrite in channel.overwrites.items():
-        if (isinstance(target, discord.Member) and overwrite.view_channel and not target.bot
-                and not target.guild_permissions.administrator and not any(r.id in staff for r in target.roles)):
-            found.append(target.display_name)
-    return found
-
-
-def channel_problem(guild, channel_id: int | None, review: bool) -> str | None:
+def channel_problem(guild, channel_id: int) -> str | None:
     """Pourquoi ce salon ne convient pas, `None` s'il convient."""
-    channel = guild.get_channel(channel_id) if channel_id else None
+    channel = guild.get_channel(channel_id)
     if not isinstance(channel, discord.TextChannel):
         return "Salon textuel introuvable."
     rights = channel.permissions_for(guild.me)
     if not (rights.view_channel and rights.send_messages and rights.embed_links and rights.read_message_history):
         return f"Il me manque des droits dans #{channel.name} (voir, écrire, intégrer des liens, lire l'historique)."
-    if review:
-        exposed = _exposed(guild, channel)
-        if exposed:
-            return (f"Le salon de validation doit être réservé au staff : #{channel.name} est visible par "
-                    f"{', '.join(exposed[:5])}.")
     return None
 
 
-async def configure(guild, channel_id: int | None, review_channel_id: int | None) -> str | None:
-    """Vérifie puis enregistre ; un salon vide ferme les publicités. Retourne le refus éventuel."""
-    if channel_id is not None and channel_id == review_channel_id:
-        return "La publication et la validation doivent être deux salons différents."
-    for value, review in ((channel_id, False), (review_channel_id, True)):
-        if value is not None:
-            problem = channel_problem(guild, value, review)
-            if problem:
-                return problem
-    await set_channels(channel_id, review_channel_id)
-    return None
-
-
-async def set_channels(channel_id: int | None, review_channel_id: int | None) -> None:
+async def configure(guild, channel_id: int | None) -> str | None:
+    """Vérifie puis enregistre le salon de publication ; vide : publicités fermées. Retourne le refus éventuel."""
+    if channel_id is not None:
+        problem = channel_problem(guild, channel_id)
+        if problem:
+            return problem
     await db_manager.execute(
-        "INSERT INTO ad_config (channel_id, review_channel_id) VALUES ($1, $2) "
-        "ON CONFLICT (id) DO UPDATE SET channel_id = EXCLUDED.channel_id, "
-        "review_channel_id = EXCLUDED.review_channel_id", channel_id, review_channel_id)
+        "INSERT INTO ad_config (channel_id) VALUES ($1) ON CONFLICT (id) DO UPDATE SET channel_id = EXCLUDED.channel_id",
+        channel_id)
+    return None
 
 
-async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
-    """Statuts : sent, delayed (débitée, envoi au staff retenté), invalid, blocked, closed, pending, cooldown, funds.
+async def submit(bot, guild, member, text: str, link: str | None, view=None) -> dict:
+    """Statuts : sent (avec `channel`, le ticket), delayed (débitée, ticket retenté), invalid, blocked,
+    closed, pending, cooldown, funds.
 
     `view(ad_id)` construit les boutons du staff."""
     text, link = text.strip(), (link or "").strip() or None
@@ -98,8 +71,7 @@ async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
     if check_message(rules, f"{text} {link or ''}", 0):
         return {"status": "blocked"}
     settings = await config()
-    review = guild.get_channel(settings["review_channel_id"]) if settings else None
-    if review is None or guild.get_channel(settings["channel_id"]) is None:
+    if not settings or not settings["channel_id"] or guild.get_channel(settings["channel_id"]) is None:
         return {"status": "closed"}
     await shop.mark_infinite(member)
     row = await db_manager.fetchrow("SELECT * FROM ad_submit($1, $2, $3, $4)", member.id, text, link, PRICE)
@@ -107,12 +79,34 @@ async def submit(guild, member, text: str, link: str | None, view=None) -> dict:
         return {"status": row["status"]}
     ad = {"id": row["ad_id"], "user_id": member.id, "body": text, "link": link}
     try:
-        await _send_review(review, ad, view)
+        channel = await _open_ticket(bot, guild, member, ad)
+        await _send_review(channel, ad, view)
     except Exception as e:
-        # Pas de remboursement : seul un refus du staff en rend. `resend_lost_reviews` la renverra.
-        logger.warning("Publicité %s non transmise au staff, nouvel essai à venir : %s", ad["id"], e)
+        # Pas de remboursement : seul un refus du staff en rend. `resend_lost_reviews` réessaiera.
+        logger.warning("Publicité %s sans ticket, nouvel essai à venir : %s", ad["id"], e)
         return {"status": "delayed", "balance": row["new_balance"]}
-    return {"status": "sent", "balance": row["new_balance"]}
+    return {"status": "sent", "balance": row["new_balance"], "channel": channel}
+
+
+async def _open_ticket(bot, guild, member, ad):
+    """Le ticket privé de la demande. Mémorisé aussitôt : un envoi raté ensuite le réutilise."""
+    tickets = bot.get_cog("Tickets")
+    if tickets is None:
+        raise RuntimeError("cog Tickets absent")
+    description = ad["body"] + (f"\n{ad['link']}" if ad["link"] else "")
+    created = await tickets.create_ticket_channel(guild, member, "Publicité", description, prefix="publicite")
+    if created is None:
+        raise RuntimeError("salon du ticket non créé")
+    channel = created[0]
+    await db_manager.execute("UPDATE ad_requests SET review_channel_id = $2 WHERE id = $1", ad["id"], channel.id)
+    return channel
+
+
+async def pending_in(channel_id: int) -> bool:
+    """Une publicité attend-elle encore la décision du staff dans ce ticket ?"""
+    return bool(await db_manager.fetchval(
+        "SELECT 1 FROM ad_requests WHERE review_channel_id = $1 AND status IN ('pending', 'publishing')",
+        channel_id))
 
 
 async def _send_review(channel, ad, view) -> None:
@@ -122,41 +116,44 @@ async def _send_review(channel, ad, view) -> None:
         await db_manager.execute(
             "UPDATE ad_requests SET review_channel_id = $2, review_message_id = $3 WHERE id = $1",
             ad["id"], channel.id, message.id)
-    except Exception as e:  # le message est parti : on ne rembourse pas, au pire il sera renvoyé
+    except Exception as e:  # le message est parti : au pire il sera renvoyé
         logger.warning("Message de validation %s non mémorisé : %s", ad["id"], e)
 
 
-async def _review_lost(guild, ad, current_id: int) -> bool:
-    """Le message de validation n'a jamais été envoyé, ou n'existe plus."""
-    if not ad["review_message_id"]:
-        return True
+async def _ticket_channel(guild, channel_id):
+    """Le salon du ticket s'il existe encore et reste ouvert, sinon `None`."""
+    if not channel_id:
+        return None
+    status = await db_manager.fetchval("SELECT status FROM tickets WHERE channel_id = $1", channel_id)
+    if status != "open":
+        return None
     try:
-        channel = (guild.get_channel(ad["review_channel_id"])
-                   or await guild.fetch_channel(ad["review_channel_id"]))
-        await channel.fetch_message(ad["review_message_id"])
+        return guild.get_channel(channel_id) or await guild.fetch_channel(channel_id)
     except discord.NotFound:
-        return True
-    except discord.Forbidden:  # ancien salon devenu inaccessible : le nouveau doit recevoir la demande
-        return ad["review_channel_id"] != current_id
-    except discord.HTTPException:  # passager : on ne double pas le message
-        return False
-    return False
+        return None
 
 
-async def resend_lost_reviews(guild, view) -> None:
-    """Sans expiration, une demande sans boutons resterait bloquée : on la renvoie au staff."""
-    settings = await config()
-    review = guild.get_channel(settings["review_channel_id"]) if settings else None
-    if review is None:
-        return
+async def resend_lost_reviews(bot, guild, view) -> None:
+    """Sans expiration, une demande sans boutons resterait bloquée : on rouvre ce qui manque."""
     rows = await db_manager.fetch(
         "SELECT id, user_id, body, link, review_channel_id, review_message_id FROM ad_requests "
         "WHERE status = 'pending' AND created_at <= NOW() - INTERVAL '2 minutes'")
     for ad in rows:
         try:
-            if await _review_lost(guild, ad, review.id):
-                await _send_review(review, ad, view)
-        except Exception as e:
+            channel = await _ticket_channel(guild, ad["review_channel_id"])
+            if channel is not None and ad["review_message_id"]:
+                try:
+                    await channel.fetch_message(ad["review_message_id"])
+                    continue
+                except discord.NotFound:
+                    pass
+            if channel is None:
+                member = await automod_actions.find_member(guild, ad["user_id"])
+                if member is None:  # parti : la demande attend son retour
+                    continue
+                channel = await _open_ticket(bot, guild, member, ad)
+            await _send_review(channel, ad, view)
+        except Exception as e:  # passager : prochain passage
             logger.warning("Publicité %s non renvoyée au staff : %s", ad["id"], e)
 
 

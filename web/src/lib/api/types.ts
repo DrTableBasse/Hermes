@@ -1439,10 +1439,9 @@ export interface VoiceRoomAdminData {
   bans: Array<{ user_id: string; name: string | null }>
 }
 
-/** Salons des publicités ; `null` : publicités fermées. */
+/** Salon de publication des publicités ; `null` : publicités fermées. */
 export interface AdChannels {
   channel_id: string | null
-  review_channel_id: string | null
 }
 
 export interface VoiceRoomMessage {

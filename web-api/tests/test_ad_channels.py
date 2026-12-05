@@ -26,15 +26,15 @@ def relay(monkeypatch, answer):
 
 def test_ids_stay_strings_for_the_browser(monkeypatch):
     async def fetchrow(sql, *a):
-        return {"channel_id": 1325060615211061279, "review_channel_id": None}
+        return {"channel_id": 1325060615211061279}
     monkeypatch.setattr(shop.db, "fetchrow", fetchrow)
-    assert asyncio.run(shop.ad_channels(USER)) == {"channel_id": "1325060615211061279", "review_channel_id": None}
+    assert asyncio.run(shop.ad_channels(USER)) == {"channel_id": "1325060615211061279"}
 
 
 def test_the_bot_receives_integers(monkeypatch):
     sent = relay(monkeypatch, {"ok": True})
     asyncio.run(shop.set_ad_channels(shop.AdChannelsIn(channel_id="1325060615211061279"), USER))
-    assert sent == [("/ads/channels", {"channel_id": 1325060615211061279, "review_channel_id": None})]
+    assert sent == [("/ads/channels", {"channel_id": 1325060615211061279})]
 
 
 @pytest.mark.parametrize("answer,code", [(None, 502), ({"ok": False, "problem": "visible par tous"}, 409)])
