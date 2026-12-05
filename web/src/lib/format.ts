@@ -135,3 +135,30 @@ export function formatVoice(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   return `${formatNumber(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, "0")}`
 }
+
+const parisDay = new Intl.DateTimeFormat("fr-FR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "Europe/Paris",
+})
+
+function parisDayParts(date: Date): { year: number; month: number; day: number } {
+  const parts: Record<string, number> = {}
+  for (const p of parisDay.formatToParts(date)) parts[p.type] = Number(p.value)
+  return { year: parts.year, month: parts.month, day: parts.day }
+}
+
+/**
+ * « Membre depuis le 12/03/2022 (2 ans) » : même texte que `member_since_text` du bot
+ * (`bot/utils/tenure.py`). Années pleines au jour de Paris ; un 29 février est atteint le 1er mars.
+ */
+export function formatMemberSince(iso: string, now: Date): string {
+  const joined = parisDayParts(new Date(iso))
+  const today = parisDayParts(now)
+  const beforeAnniversary = today.month < joined.month || (today.month === joined.month && today.day < joined.day)
+  const years = Math.max(0, today.year - joined.year - (beforeAnniversary ? 1 : 0))
+  const label = years < 1 ? "moins d'un an" : years === 1 ? "1 an" : `${years} ans`
+  const two = (n: number) => String(n).padStart(2, "0")
+  return `Membre depuis le ${two(joined.day)}/${two(joined.month)}/${joined.year} (${label})`
+}
