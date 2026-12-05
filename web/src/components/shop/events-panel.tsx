@@ -13,7 +13,9 @@ const closing = (iso: string) =>
 
 const coins = (n: number) => `${formatNumber(n)} pièce${n > 1 ? "s" : ""}`
 
-function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () => Promise<void>; onBalance: (balance: number) => void }) {
+function EventCard({ event, onDone, onBalance, onStaked }: {
+  event: ShopEvent; onDone: () => Promise<void>; onBalance: (balance: number) => void; onStaked: (event: ShopEvent | null) => void
+}) {
   const router = useRouter()
   const raffle = event.kind === "raffle"
   const left = event.max_per_user - (event.mine?.qty ?? 0)
@@ -31,9 +33,11 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
   async function stake() {
     setBusy(true)
     setMessage(null)
+    onStaked(null)
     try {
       onBalance((await api.shop.stake(event.id, raffle ? 0 : choice, count)).balance)
       setMessage({ ok: true, text: "C’est noté." })
+      onStaked(event)
       router.refresh()
     } catch (e) {
       setMessage({ ok: false, text: e instanceof Error ? e.message : "Participation impossible." })
@@ -110,6 +114,7 @@ function EventCard({ event, onDone, onBalance }: { event: ShopEvent; onDone: () 
 /** Tombolas et paris ouverts. Rien s'il n'y en a pas, ou si le bot ne répond pas. */
 export function EventsPanel({ onBalance }: { onBalance: (balance: number) => void }) {
   const [events, setEvents] = useState<ShopEvent[]>([])
+  const [staked, setStaked] = useState<ShopEvent | null>(null)
   const load = useCallback(async () => {
     try {
       setEvents((await api.shop.events()).events)
@@ -124,12 +129,16 @@ export function EventsPanel({ onBalance }: { onBalance: (balance: number) => voi
     return () => { alive = false }
   }, [])
 
-  if (events.length === 0) return null
+  // La carte disparaît (fermeture juste après la mise) : la confirmation reste, avec le nom.
+  const gone = staked !== null && !events.some(e => e.id === staked.id)
+  const notice = gone && <p role="status" className="m-0 text-sm text-green">C’est noté pour « {staked.title} », qui n’est plus affiché ici.</p>
+  if (events.length === 0) return notice || null
   return (
     <Panel>
       <h2 className="m-0 mb-4 text-lg font-semibold">Tombolas et paris</h2>
+      {notice}
       <ul className="m-0 grid list-none gap-4 p-0">
-        {events.map(event => <EventCard key={event.id} event={event} onDone={load} onBalance={onBalance} />)}
+        {events.map(event => <EventCard key={event.id} event={event} onDone={load} onBalance={onBalance} onStaked={setStaked} />)}
       </ul>
     </Panel>
   )

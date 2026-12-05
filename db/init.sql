@@ -1812,8 +1812,8 @@ END $$;
 -- Publicités payantes en pièces : débit au dépôt, remboursement au refus.
 CREATE TABLE IF NOT EXISTS ad_config (
     id                BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
-    channel_id        BIGINT NOT NULL,
-    review_channel_id BIGINT NOT NULL
+    channel_id        BIGINT,
+    review_channel_id BIGINT
 );
 CREATE TABLE IF NOT EXISTS ad_requests (
     id         SERIAL PRIMARY KEY,
@@ -1827,6 +1827,8 @@ CREATE TABLE IF NOT EXISTS ad_requests (
     message_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE ad_requests ADD COLUMN IF NOT EXISTS review_channel_id BIGINT;
+ALTER TABLE ad_requests ADD COLUMN IF NOT EXISTS review_message_id BIGINT;
 -- Une seule demande en attente par membre.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_requests_pending ON ad_requests (user_id) WHERE status IN ('pending', 'publishing');
 

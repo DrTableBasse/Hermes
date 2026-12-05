@@ -15,10 +15,15 @@ from utils import site_events  # noqa: E402
 END = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
 
+async def fetch_message(i):
+    if i == 404:
+        raise discord.NotFound(NS(status=404, reason="x"), "supprimé")
+
+
 def channel(visible, private=False, history=True, voice=False):
     kind = discord.ChannelType.voice if voice else discord.ChannelType.text
     return NS(permissions_for=lambda m: NS(view_channel=visible, read_message_history=history, connect=False),
-              type=discord.ChannelType.private_thread if private else kind)
+              type=discord.ChannelType.private_thread if private else kind, fetch_message=fetch_message)
 
 
 CHANNELS = {10: channel(True), 20: channel(False), 30: channel(True, private=True),
@@ -128,3 +133,8 @@ def test_the_stake_answers_without_waiting_for_the_announcement(monkeypatch):
         return await asyncio.wait_for(api.shop_event_stake(1, body), timeout=1)
 
     assert asyncio.run(run()) == {"status": "ok", "balance": 1}
+
+
+def test_a_deleted_announcement_hides_the_event():
+    assert asyncio.run(site_events._visible(GUILD, MEMBERS[1], event(1, 10)))
+    assert not asyncio.run(site_events._visible(GUILD, MEMBERS[1], event(1, 10, message_id=404)))

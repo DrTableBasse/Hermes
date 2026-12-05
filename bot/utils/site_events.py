@@ -1,5 +1,7 @@
 """Tombolas et paris joués depuis le site. La visibilité suit le salon de l'annonce : un événement
 lancé dans un salon réservé n'apparaît pas, et ne se joue pas, pour qui ne voit pas ce salon."""
+import time
+
 import discord
 
 from utils import events
@@ -29,7 +31,25 @@ async def _visible(guild, member, event) -> bool:
     rights = channel.permissions_for(member)
     if channel.type in (discord.ChannelType.voice, discord.ChannelType.stage_voice) and not rights.connect:
         return False
-    return rights.view_channel and rights.read_message_history
+    return rights.view_channel and rights.read_message_history and await _announced(channel, event["message_id"])
+
+
+_SEEN: dict[int, float] = {}  # annonce vue : jusqu'à quand ne pas redemander à Discord
+SEEN_SECONDS = 60
+
+
+async def _announced(channel, message_id: int) -> bool:
+    """L'annonce existe toujours : supprimée, elle ne se joue plus non plus depuis le site."""
+    if _SEEN.get(message_id, 0) > time.monotonic():
+        return True
+    try:
+        await channel.fetch_message(message_id)
+    except (discord.NotFound, discord.Forbidden):
+        return False
+    except discord.HTTPException:  # panne passagère : ne pas fermer l'événement pour ça
+        return True
+    _SEEN[message_id] = time.monotonic() + SEEN_SECONDS
+    return True
 
 
 def _open(event) -> bool:

@@ -3,7 +3,7 @@
  * vers web-api (réseau Docker interne) en transmettant le cookie de session.
  */
 import type {
-  AdminShopItem,
+  AdChannels, AdminShopItem,
   ShopEvent,
   VoiceRoomAdminData,
   VoiceRoomMessage,
@@ -208,6 +208,8 @@ export const api = {
     events: () => request<{ events: ShopEvent[] }>("/shop/events"),
     stake: (eventId: number, choice: number, qty: number) =>
       request<{ balance: number }>(`/shop/events/${seg(eventId)}/stake`, send("POST", { choice, qty })),
+    adChannels: () => request<AdChannels>("/shop/admin/ads"),
+    setAdChannels: (data: AdChannels) => request<{ ok: boolean }>("/shop/admin/ads", send("PUT", data)),
     adminItems: () => request<{ items: AdminShopItem[] }>("/shop/admin/items"),
     createItem: (data: ShopItemInput) => request<{ id: number }>("/shop/admin/items", send("POST", data)),
     updateItem: (id: number, data: ShopItemInput) =>

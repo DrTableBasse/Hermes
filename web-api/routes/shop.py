@@ -227,3 +227,30 @@ async def pieces(body: PiecesIn, user: dict = Depends(get_current_user)):
     if result is None:
         raise HTTPException(status_code=502, detail="Le bot est injoignable : vérifie le solde avant de réessayer.")
     return {"applied": result["applied"], "balance": result["balance"]}
+
+
+# ── Salons des publicités ────────────────────────────────────────────────────
+
+class AdChannelsIn(BaseModel):
+    channel_id: str | None = Field(default=None, pattern=r"^[1-9]\d{0,18}$")
+    review_channel_id: str | None = Field(default=None, pattern=r"^[1-9]\d{0,18}$")
+
+
+@router.get("/admin/ads")
+async def ad_channels(user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    row = await db.fetchrow("SELECT channel_id, review_channel_id FROM ad_config")
+    return {key: str(row[key]) if row and row[key] else None for key in ("channel_id", "review_channel_id")}
+
+
+@router.put("/admin/ads")
+async def set_ad_channels(body: AdChannelsIn, user: dict = Depends(get_current_user)):
+    """Le bot vérifie les salons (droits, validation réservée au staff) avant d'enregistrer."""
+    require_permission(user, "settings.manage")
+    payload = {key: int(value) if value else None for key, value in body.model_dump().items()}
+    result = await bot_client.bot_post("/ads/channels", json=payload, timeout=15)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Le bot est injoignable : rien n'a été changé.")
+    if not result.get("ok"):
+        raise HTTPException(status_code=409, detail=result.get("problem") or "Salon refusé.")
+    return {"ok": True}

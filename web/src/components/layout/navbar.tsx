@@ -69,7 +69,8 @@ function signIn(callbackURL: string) {
 }
 
 function signOut() {
-  void authClient.signOut()
+  // Rechargement : sans lui, les données du compte (solde, événements…) restent affichées.
+  void authClient.signOut({ fetchOptions: { onSuccess: () => window.location.reload() } })
 }
 
 function AccountMenu({ user }: { user: SessionUser }) {

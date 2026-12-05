@@ -136,6 +136,7 @@ class WeeklyQuestsCog(commands.Cog):
         return count
 
     @app_commands.command(name="reset-quests", description="[Admin] Réinitialiser les quêtes du jour et de la semaine")
+    @command_enabled()
     @administration_only()
     async def reset_quests_cmd(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
