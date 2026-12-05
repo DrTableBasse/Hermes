@@ -145,3 +145,9 @@ Règle de droits : le locataire et ses invités ne reçoivent jamais que `view_c
 ## Statistiques : une seule forme partout
 
 Temps vocal : « 3 h 05 » (`formatVoice` côté site, `voice_time` côté bot, même forme dans web-api). Séries : toujours les deux, « Série en vocal » et « Série en messages », unité « j ». Une série rompue est remise à 0 en base (`StreakManager.expire_broken`, au démarrage et à 00:02, jour de Paris ; le protège-série laisse un jour à la série vocale) : les lecteurs lisent `current_streak` tel quel.
+
+---
+
+## Ancienneté
+
+Chantier 4, livraison 1 (design `docs/superpowers/specs/2026-12-05-evenements-anniversaires-anciennete-design.md`). Migration `049_member_tenure.sql` : `member_tenure` (date d'arrivée, **jamais écrasée** : un membre qui revient garde l'ancienne) et `tenure_milestones` (une seule félicitation par membre et par palier). `cogs/system/tenure.py` : enregistrement à l'arrivée, rattrapage au démarrage, à la reconnexion et à 00:05 (Paris) ; paliers 1, 2, 3, 5 ans. Le premier passage est muet (marqueur `bot_settings.tenure_milestones_seeded`) ; ensuite message dans le salon des succès, sans ping. Rôles : condition de règle `seniority_years` (règles en `reconcile`, groupe exclusif `anciennete`). « Membre depuis le … » : `/stats` et profil public. Effacement RGPD : `DELETE FROM member_tenure` et `tenure_milestones` pour le `user_id` (un membre encore présent sera réenregistré avec sa date Discord).
