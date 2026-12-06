@@ -151,3 +151,11 @@ Temps vocal : « 3 h 05 » (`formatVoice` côté site, `voice_time` côté bot, 
 ## Ancienneté
 
 Chantier 4, livraison 1 (design `docs/superpowers/specs/2026-12-05-evenements-anniversaires-anciennete-design.md`). Migration `049_member_tenure.sql` : `member_tenure` (date d'arrivée, **jamais écrasée** : un membre qui revient garde l'ancienne) et `tenure_milestones` (une seule félicitation par membre et par palier). `cogs/system/tenure.py` : enregistrement à l'arrivée, rattrapage au démarrage, à la reconnexion et à 00:05 (Paris) ; paliers 1, 2, 3, 5 ans. Le premier passage est muet (marqueur `bot_settings.tenure_milestones_seeded`) ; ensuite message dans le salon des succès, sans ping. Rôles : condition de règle `seniority_years` (règles en `reconcile`, groupe exclusif `anciennete`). « Membre depuis le … » : `/stats` et profil public. Effacement RGPD : `DELETE FROM member_tenure` pour le `user_id` (un membre encore présent sera réenregistré avec sa date Discord). Garder `tenure_milestones` (années seules) et le dire au demandeur : l'effacer le ferait féliciter à nouveau. Au déploiement des rôles, créer les 4 règles d'affilée, toutes en `reconcile`.
+
+---
+
+## Anniversaires
+
+Chantier 4, livraison 2 (même design). Migration `050_birthdays.sql` : `birthdays` (jour et mois, jamais l'année) et `birthday_payouts` (une ligne par membre et par année : montant, échéance du rôle, annonce). Seules `birthday_set` (une modification tous les 30 jours) et `birthday_gift` (100 WafiPiece, hors plafonds, rien pour un portefeuille infini) écrivent date et cadeau ; web-api n'appelle que `birthday_set` et `DELETE`, seul le bot paie. Test SQL : `ci/test-birthdays.sql`.
+`cogs/system/birthdays.py` + `utils/birthdays.py` : `/anniversaire definir|voir|retirer`, passage à 09:00 (Paris) puis toutes les 10 min (rattrapage le même jour, retrait des rôles échus) ; saisie du jour non fêtée ; 29/02 fêté le 28/02 hors bissextile. Réglages `birthday_channel` (vide : pas d'annonce) et `birthday_role` (créé s'il manque ; refusé s'il donne des pouvoirs). Seule mention : le membre fêté. Site : section « Anniversaire » de `/profil` (`/birthday/me`).
+Effacement RGPD : `/anniversaire retirer` ou `DELETE FROM birthdays` ; `birthday_payouts` et `wafi_ledger` restent (écritures comptables).
