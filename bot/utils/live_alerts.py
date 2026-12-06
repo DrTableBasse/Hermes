@@ -135,14 +135,16 @@ def youtube_handle_supported() -> bool:
 
 # ── Lecture des flux ─────────────────────────────────────────────────────────
 
-def parse_youtube_feed(xml_text: str) -> list[dict]:
-    """Vidéos d'un flux de chaîne (plus récente d'abord) : ``id``, ``title``, ``published``, ``author``."""
+def parse_youtube_feed(xml_text: str) -> list[dict] | None:
+    """Vidéos d'un flux de chaîne (plus récente d'abord) : ``id``, ``title``, ``published``, ``author``.
+
+    ``None`` si le flux est illisible (panne, page d'erreur) : jamais confondu avec une chaîne sans vidéo."""
     if len(xml_text) > MAX_BODY:
-        return []
+        return None
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError:
-        return []
+        return None
     author = root.findtext("a:author/a:name", default="", namespaces=_NS)
     items = []
     for entry in root.findall("a:entry", _NS):
@@ -264,10 +266,14 @@ async def check_youtube(guild, now: datetime | None = None) -> None:
             status, body = await _request("GET", "https://www.youtube.com/feeds/videos.xml",
                                           params={"channel_id": channel_id})
             feeds[channel_id] = parse_youtube_feed(body) if status == 200 else None
+            if status == 200 and feeds[channel_id] is None:
+                logger.warning("YouTube : flux illisible pour %s (début : %r)", channel_id, body[:80])
         videos = feeds[channel_id]
         if videos is None:
             continue
         if not source["seeded"]:  # premier passage : l'existant est noté, jamais annoncé
+            if not videos:
+                continue  # flux vide : rien à noter, on attend un flux qui contient les vidéos existantes
             for video in videos:
                 await claim(source["id"], video["id"])
             await mark_seeded(source["id"])

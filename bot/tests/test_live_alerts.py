@@ -52,7 +52,8 @@ def test_feed_is_read_newest_first_and_garbage_is_ignored():
                ("bad", "Date", "pas une date"))
     items = live.parse_youtube_feed(xml)
     assert [i["id"] for i in items] == ["new", "old"] and items[0]["author"] == "Chef"
-    assert live.parse_youtube_feed("<pas du xml") == [] and live.parse_youtube_feed("x" * (live.MAX_BODY + 1)) == []
+    assert live.parse_youtube_feed("<pas du xml") is None and live.parse_youtube_feed("x" * (live.MAX_BODY + 1)) is None
+    assert live.parse_youtube_feed(feed()) == []  # une chaîne sans vidéo n'est pas une panne
 
 
 class Channel:
@@ -263,3 +264,16 @@ def test_youtube_handle_needs_an_api_key_but_ids_do_not(monkeypatch):
 
     monkeypatch.setattr(live, "_request", request)
     assert run(live.youtube_resolve("handle", "Squeezie")) == (UC, "Squeezie") and seen[0]["forHandle"] == "@Squeezie"
+
+
+def test_unreadable_or_empty_feed_never_seeds_the_source(world):
+    world.sources = [source(1, "youtube", UC)]
+    channel = Channel()
+    guild = Guild(channel)
+    for body in ("<html>erreur", feed()):
+        world.feeds[UC] = body
+        run(live.check_youtube(guild, NOW))
+        assert world.seeded == set()  # sinon toutes les vidéos récentes seraient annoncées au passage suivant
+    world.feeds[UC] = feed(("v1", "Une", "2026-12-10T10:00:00+00:00"))
+    run(live.check_youtube(guild, NOW))
+    assert world.seeded == {1} and channel.sent == []
