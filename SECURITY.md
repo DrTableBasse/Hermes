@@ -7,7 +7,7 @@ Hermes est le bot Discord et la plateforme web de la communauté SaucisseLand. C
 | Version | Prise en charge |
 |---|---|
 | `main` (v2 : `bot/`, `web-api/`, `web/`) | ✅ |
-| Code v1 à la racine (`main.py`, `cogs/`, `utils/`) | ❌ Legacy, non maintenu |
+| Code v1 (supprimé du dépôt, reste dans l'historique git) | ❌ Non maintenu |
 
 ## Signaler une vulnérabilité
 
@@ -68,7 +68,7 @@ Nous ne prendrons aucune mesure contre une personne qui respecte ces règles et 
 
 ## Bonnes pratiques pour les contributeurs
 
-- Ne commitez jamais de secrets (`.env`, jetons, mots de passe). Utilisez `env.example` comme modèle.
+- Ne commitez jamais de secrets (`.env`, jetons, mots de passe). Utilisez `.env.example` comme modèle.
 - Requêtes SQL paramétrées uniquement, jamais de valeurs interpolées dans une chaîne.
 - Toute route d'administration passe par `require_admin` ou `require_redacteur` côté web-api.
 - `web-api` et l'API interne du bot ne doivent jamais être publiés hors du réseau Docker.
