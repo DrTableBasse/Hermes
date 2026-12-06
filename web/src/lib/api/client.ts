@@ -71,6 +71,7 @@ import type {
   CommunityEventOptions,
   CommunityEventInput,
   CommunityEventList,
+  CommunityEventTranscript,
   EventAnswer,
   GradeInput,
   ModerationAction,
@@ -174,6 +175,9 @@ export const api = {
     update: (id: number, data: Partial<CommunityEventInput>) =>
       request<{ id: number }>(`/community-events/${seg(id)}`, send("PATCH", data)),
     cancel: (id: number) => request<{ id: number }>(`/community-events/${seg(id)}/cancel`, send("POST")),
+    createAnnounceChannel: () =>
+      request<{ id: string; name: string }>("/community-events/admin/announce-channel", send("POST")),
+    transcript: (id: number) => request<CommunityEventTranscript>(`/community-events/${seg(id)}/transcript`),
   },
   lfg: {
     board: () => request<LfgBoard>("/lfg"),

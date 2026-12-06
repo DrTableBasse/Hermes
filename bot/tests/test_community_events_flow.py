@@ -32,6 +32,7 @@ class Store:
 
     def __init__(self):
         self.events, self.people, self.reminders, self.rows, self.notifications = {}, {}, set(), [], []
+        self.transcripts = {}
         self.cfg = {"announce_channel_id": ANNOUNCE, "category_id": CATEGORY, "max_minutes": 240,
                     "member_creation": True, "member_weekly_max": 3, "member_day_max": 1, "day_max": 3}
         self.staff, self.muted, self.blocked = {9}, set(), False
@@ -78,7 +79,23 @@ class Store:
 
     async def pending(self):
         return [i for i, e in self.events.items() if e["status"] == "scheduled" or e["voice_channel_id"]
-                or (e["status"] == "done" and not e["report_published"])]
+                or (e["status"] == "done" and not e["report_published"])
+                or (e["status"] in ("done", "cancelled") and e["thread_id"])]
+
+    async def events_role_ids(self):
+        return [555]
+
+    async def set_announce_channel(self, channel_id):
+        self.cfg["announce_channel_id"] = channel_id
+
+    async def save_transcript(self, i, entries):
+        self.transcripts[i] = entries
+
+    async def clear_thread(self, i):
+        self.events[i]["thread_id"] = None
+
+    async def purge_transcripts(self):
+        pass
 
     async def set_message(self, i, channel_id, message_id):
         self.events[i].update(channel_id=channel_id, message_id=message_id)
@@ -213,6 +230,13 @@ class Channel:
         self.id, self.name, self.category_id, self.guild = i, name, category_id, guild
         self.sent, self.edits, self.members = [], [], []
         self.message_gone = self.broken = False
+        self.messages, self.history_broken, self.delete_broken = [], False, False
+
+    async def history(self, limit=100, oldest_first=False):
+        if self.history_broken:
+            raise http_error()
+        for m in self.messages:
+            yield m
 
     async def send(self, content=None, **kwargs):
         if self.broken:
@@ -224,6 +248,8 @@ class Channel:
         return Message(self, i)
 
     async def delete(self, reason=None):
+        if self.delete_broken:
+            raise http_error()
         self.guild.channels.pop(self.id)
         self.guild.deleted.append(self.id)
 
@@ -369,8 +395,9 @@ def test_voice_presence_warning_close_and_report(world):
     assert done["status"] == "done" and done["voice_channel_id"] is None and channel.id in guild.deleted
     assert done["report"] == {"attended": [101], "yes_total": 1, "yes_attended": 1, "peak": 2,
                               "duration_seconds": 7200}
-    reports = [k for c, k in guild.channels[THREAD].sent if "embed" in k]
+    reports = [k for c, k in guild.channels[ANNOUNCE].sent if "embed" in k]
     assert len(reports) == 1 and reports[0]["allowed_mentions"].users is False
+    assert THREAD not in guild.channels and done["thread_id"] is None and 1 in store.transcripts
 
 
 def test_bot_stopped_past_the_end_closes_presences_at_the_end(world):
@@ -512,12 +539,13 @@ def test_deleted_announcement_does_not_block_signup_or_close(world):
 def test_failed_report_is_retried(world):
     store, guild = world
     store.add()
-    guild.channels[THREAD].broken = True
+    guild.channels[ANNOUNCE].broken = True
     tick(guild, END)
-    assert not store.events[1]["report_published"]
-    guild.channels[THREAD].broken = False
+    assert not store.events[1]["report_published"] and THREAD in guild.channels  # le fil reste tant que le compte rendu manque
+    guild.channels[ANNOUNCE].broken = False
     tick(guild, END + MIN)
-    assert store.events[1]["report_published"] and len(guild.channels[THREAD].sent) == 1
+    assert store.events[1]["report_published"] and len(guild.channels[ANNOUNCE].sent) == 1
+    assert THREAD not in guild.channels
 
 
 def test_missing_announcement_is_published_once_after_a_crash(world):
@@ -761,3 +789,92 @@ def test_stage_channel_takes_no_thread_and_mentions_go_to_the_channel():
     stage = object.__new__(discord.StageChannel)
     assert not flow._takes_threads(stage) and not flow._takes_threads(object.__new__(discord.VoiceChannel))
     assert flow._takes_threads(object.__new__(discord.TextChannel))
+
+
+def message(content, author=5, name="Membre", bot=False, kind=discord.MessageType.default, files=()):
+    return N(type=kind, content=content, created_at=START, embeds=[], attachments=[N(filename=f) for f in files],
+             author=N(id=author, display_name=name, bot=bot))
+
+
+def test_thread_is_transcribed_then_deleted_when_the_event_ends(world):
+    store, guild = world
+    store.add()
+    guild.channels[THREAD].messages = [
+        message("Salut tout le monde", files=("photo.png",)),
+        message("Début", kind=discord.MessageType.thread_created),
+        message("🎬 C'est parti !", author=1, name="Hermes", bot=True)]
+    tick(guild, END)
+    tick(guild, END + MIN)
+    entries = store.transcripts[1]
+    assert [e["content"] for e in entries] == ["Salut tout le monde", "🎬 C'est parti !"]
+    assert entries[0]["attachments"] == ["photo.png"] and entries[1]["bot"] is True
+    assert THREAD not in guild.channels and store.events[1]["thread_id"] is None
+
+
+def test_cancelled_event_thread_is_transcribed_and_deleted(world):
+    store, guild = world
+    store.add(status="cancelled")
+    guild.channels[THREAD].messages = [message("Dommage")]
+    tick(guild, START - 5 * DAY)
+    assert store.transcripts[1][0]["content"] == "Dommage" and THREAD not in guild.channels
+
+
+def test_unreadable_or_undeletable_thread_is_retried_without_losing_the_transcript(world):
+    store, guild = world
+    store.add(status="cancelled")
+    thread = guild.channels[THREAD]
+    thread.messages = [message("Garde-moi")]
+    thread.history_broken = True
+    tick(guild, START)
+    assert 1 not in store.transcripts and THREAD in guild.channels and store.events[1]["thread_id"] == THREAD
+    thread.history_broken, thread.delete_broken = False, True
+    tick(guild, START + MIN)
+    assert store.transcripts[1][0]["content"] == "Garde-moi" and store.events[1]["thread_id"] == THREAD
+    thread.delete_broken = False
+    tick(guild, START + 2 * MIN)
+    assert THREAD not in guild.channels and store.events[1]["thread_id"] is None
+
+
+def test_announce_channel_permissions_for_a_read_only_channel_with_open_threads():
+    guild = N(default_role="everyone", me="bot")
+    animator, mute = "animator", "mute"
+    overwrites = flow.announce_overwrites(guild, None, [animator], mute)
+    everyone = overwrites["everyone"]
+    assert everyone.view_channel and everyone.send_messages is False and everyone.create_public_threads is False
+    assert everyone.create_private_threads is False and everyone.send_messages_in_threads is True
+    assert overwrites[animator].send_messages and overwrites[animator].create_public_threads
+    assert overwrites["bot"].manage_threads and overwrites["bot"].create_public_threads
+    assert overwrites[mute].send_messages is False and overwrites[mute].send_messages_in_threads is False
+
+
+def test_announce_channel_is_created_in_the_animation_category_and_becomes_the_announce_channel(world, monkeypatch):
+    store, guild = world
+    created = []
+    class Role:
+        def __init__(self, i):
+            self.id = i
+
+    animator = Role(555)
+    guild.default_role = Role(1)
+    guild.get_role = lambda i: animator if i == 555 else None
+    guild.channels[flow.ANNOUNCE_CATEGORY_ID] = Category(flow.ANNOUNCE_CATEGORY_ID)
+    guild.channels[flow.ANNOUNCE_CATEGORY_ID].overwrites = {}
+
+    async def create_text_channel(name, **kwargs):
+        created.append((name, kwargs))
+        return N(id=999, name=name)
+
+    guild.create_text_channel = create_text_channel
+    monkeypatch.setattr(flow.settings, "get_role", lambda g, key: None)
+    result = run(flow.create_announce_channel(guild))
+    assert result == {"status": "ok", "id": "999", "name": "annonces-animations"}
+    name, kwargs = created[0]
+    assert kwargs["category"] is guild.channels[flow.ANNOUNCE_CATEGORY_ID]
+    assert kwargs["overwrites"][guild.default_role].send_messages is False
+    assert kwargs["overwrites"][animator].create_public_threads is True
+    assert store.cfg["announce_channel_id"] == 999
+
+
+def test_announce_channel_needs_the_category(world):
+    store, guild = world
+    assert run(flow.create_announce_channel(guild))["status"] == "invalid"

@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from utils import ads, community_events as ce, community_events_views as views
+from utils import ads, community_events as ce, community_events_views as views, settings
 from utils.embed_style import voice_time
 from utils.voice_room_perms import base_overwrites
 from utils.voice_rooms import _channel as find_channel, is_muted, mute_role_id
@@ -128,6 +128,54 @@ async def _quota_problem(config: dict, organizer_id: int, starts_at, before=None
 def _takes_threads(channel) -> bool:
     """Un salon de conférence ou un vocal n'accepte pas de fil : les mentions partent alors dans le salon."""
     return not isinstance(channel, (discord.StageChannel, discord.VoiceChannel))
+
+
+ANNOUNCE_CATEGORY_ID = 793879453016784946  # catégorie des animations
+ANNOUNCE_CHANNEL_NAME = "annonces-animations"
+
+
+def announce_overwrites(guild, category, event_roles, mute_role) -> dict:
+    """Droits du salon d'annonces : tout le monde lit et répond dans les fils sans pouvoir écrire dans le salon ni
+    créer de fil ; les animateurs écrivent et créent des fils ; le bot gère les fils ; le rôle mute ne répond pas."""
+    result = {t: discord.PermissionOverwrite.from_pair(*ow.pair()) for t, ow in
+              (category.overwrites.items() if category is not None else [])}
+
+    def put(target, **perms):
+        result.setdefault(target, discord.PermissionOverwrite()).update(**perms)
+
+    put(guild.default_role, view_channel=True, read_message_history=True, add_reactions=True,
+        send_messages=False, create_public_threads=False, create_private_threads=False,
+        send_messages_in_threads=True)
+    for role in event_roles:
+        put(role, send_messages=True, create_public_threads=True, send_messages_in_threads=True, embed_links=True)
+    put(guild.me, view_channel=True, read_message_history=True, send_messages=True, embed_links=True,
+        create_public_threads=True, send_messages_in_threads=True, manage_threads=True, manage_messages=True)
+    if mute_role is not None:
+        put(mute_role, send_messages=False, send_messages_in_threads=False, create_public_threads=False,
+            add_reactions=False)
+    return result
+
+
+async def create_announce_channel(guild, category_id: int = ANNOUNCE_CATEGORY_ID) -> dict:
+    """Crée le salon d'annonces des animations dans la catégorie et le règle comme salon d'annonce."""
+    category = guild.get_channel(category_id)
+    if not isinstance(category, CategoryType):
+        return _invalid("Catégorie introuvable sur le serveur.")
+    roles = [r for rid in await ce.events_role_ids() if (r := guild.get_role(rid)) is not None]
+    admin = settings.get_role(guild, "admin_role")
+    if admin is not None and admin not in roles:
+        roles.append(admin)
+    mute = guild.get_role(await mute_role_id(guild.id) or 0)
+    try:
+        channel = await guild.create_text_channel(
+            ANNOUNCE_CHANNEL_NAME, category=category, reason="Salon d'annonces des animations (Hermes)",
+            overwrites=announce_overwrites(guild, category, roles, mute),
+            topic="Annonces des animations. Réponds dans le fil de l'annonce.")
+    except discord.HTTPException as e:
+        logger.warning("Salon d'annonces non créé : %s", e)
+        return {"status": "failed", "error": "Discord a refusé de créer le salon (droits du bot ?)."}
+    await ce.set_announce_channel(channel.id)
+    return {"status": "ok", "id": str(channel.id), "name": channel.name}
 
 
 async def _open_thread(guild, event_id: int, message, title: str) -> None:
@@ -536,6 +584,45 @@ async def _close(guild, event, now) -> None:
     await _publish_report(guild, event["id"], now)
 
 
+def transcript_entry(message) -> dict | None:
+    """Une ligne de transcription ; les messages système (création du fil…) sont ignorés."""
+    if message.type not in (discord.MessageType.default, discord.MessageType.reply):
+        return None
+    text = message.content or ""
+    if message.embeds and not text:
+        text = " / ".join(filter(None, (e.title or e.description for e in message.embeds)))[:500]
+    return {"at": message.created_at.isoformat(), "author_id": str(message.author.id),
+            "author": message.author.display_name, "bot": bool(message.author.bot),
+            "content": text[:2000], "attachments": [a.filename for a in message.attachments][:10]}
+
+
+async def _archive_thread(guild, event) -> None:
+    """Transcription du fil (base, 90 jours), puis suppression du fil. Une panne est retentée au passage suivant."""
+    try:
+        thread = await _destination(guild, event["thread_id"])
+    except discord.NotFound:
+        thread = None
+    except discord.HTTPException as e:
+        logger.warning("Fil de l'événement %s illisible, nouvel essai à venir : %s", event["id"], e)
+        return
+    if thread is not None:
+        try:
+            entries = [entry async for m in thread.history(limit=2000, oldest_first=True)
+                       if (entry := transcript_entry(m))]
+        except discord.HTTPException as e:
+            logger.warning("Historique du fil de l'événement %s illisible : %s", event["id"], e)
+            return
+        await ce.save_transcript(event["id"], entries)
+        try:
+            await thread.delete(reason=f"Événement n°{event['id']} terminé : transcription enregistrée")
+        except discord.NotFound:
+            pass
+        except discord.HTTPException as e:
+            logger.warning("Fil de l'événement %s non supprimé, nouvel essai à venir : %s", event["id"], e)
+            return
+    await ce.clear_thread(event["id"])
+
+
 async def _publish_report(guild, event_id: int, now) -> None:
     """Annonce modifiée puis compte rendu publié une fois ; une panne passagère est retentée."""
     if not await ce.claim_report(event_id):
@@ -543,10 +630,12 @@ async def _publish_report(guild, event_id: int, now) -> None:
     try:
         await refresh(guild, event_id, now)
         event = await ce.get(event_id)
-        target = event["thread_id"] or event["channel_id"]
-        if target:
-            channel = await _destination(guild, target)
-            await channel.send(embed=views.render(event, await ce.signups(event_id)), allowed_mentions=NONE)
+        if event["channel_id"]:  # dans le salon d'annonce, pas dans le fil : le fil est supprimé ensuite
+            channel = await _destination(guild, event["channel_id"])
+            reference = (discord.MessageReference(message_id=event["message_id"], channel_id=channel.id,
+                                                  fail_if_not_exists=False) if event["message_id"] else None)
+            await channel.send(embed=views.render(event, await ce.signups(event_id)),
+                               reference=reference, allowed_mentions=NONE)
     except (discord.Forbidden, discord.NotFound) as e:
         logger.warning("Compte rendu %s abandonné, fil introuvable ou interdit : %s", event_id, e)
     except Exception as e:
@@ -563,6 +652,10 @@ async def _tick_event(guild, event_id: int, now, outbox: list) -> None:
             await _remove_voice(guild, event)
         if event["status"] == "done" and not event["report_published"]:
             await _publish_report(guild, event_id, now)
+        if event["thread_id"]:
+            fresh = await ce.get(event_id)
+            if fresh and fresh["thread_id"] and (fresh["status"] == "cancelled" or fresh["report_published"]):
+                await _archive_thread(guild, fresh)
         return
     if now >= event["ends_at"]:
         await _close(guild, event, now)
@@ -597,6 +690,10 @@ async def tick(guild, now=None) -> None:
             await _dm(guild, user_id, text)
     for event_id in list(_stale):
         await refresh(guild, event_id, now)
+    try:
+        await ce.purge_transcripts()
+    except Exception as e:
+        logger.warning("Purge des transcriptions : %s", e)
     try:
         async with lock:
             await _sweep_orphans(guild)

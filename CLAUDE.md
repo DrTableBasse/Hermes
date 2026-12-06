@@ -174,6 +174,11 @@ Chantier 4, livraison 3 (design `docs/superpowers/specs/2026-12-05-evenements-an
 - Présences : comptées entre le début et la fin ; « venu » = 10 min cumulées. Une annonce supprimée à la main n'est pas republiée. Aucun message du salon n'est conservé.
 - Les listes et pages se lisent sans connexion, mais les pseudos et le lien du vocal exigent une session.
 
+### Salon d'annonces et transcription des fils
+
+Migration `053_event_transcript.sql` (`transcript`, `transcript_at`). Le salon d'annonce est un salon texte dédié (bouton « Créer le salon d'annonces » sur `/admin/evenements`, `settings.manage` ; catégorie des animations `ANNOUNCE_CATEGORY_ID`) : tout le monde lit et **répond dans les fils** (`send_messages_in_threads`) mais n'écrit pas dans le salon et ne crée aucun fil ; les rôles `events.manage` et `admin_role` écrivent et créent des fils ; le bot gère les fils ; le rôle mute ne répond pas. Un salon vocal ou conférence ne peut pas porter de fil.
+À la fin d'un événement (compte rendu publié **dans le salon**, plus dans le fil) ou à son annulation, le bot enregistre une transcription du fil (messages système exclus, pièces jointes par nom) puis **supprime le fil** ; une panne de lecture ou de suppression est retentée à chaque passage, la transcription n'est jamais perdue. Gardée 90 jours (`TRANSCRIPT_DAYS`, purge dans la boucle), lue par `events.manage` (`GET /community-events/{id}/transcript`, bouton « Transcription » de `/admin/evenements`). RGPD : contenu des membres, effacé avec le délai ; pas de copie ailleurs.
+
 ### Événements des membres
 
 Migration `052_event_member_limits.sql` (colonnes de `community_event_config`). `/evenement creer` et « Proposer un événement » sur `/evenements` sont ouverts à tout membre présent sur le serveur ; le membre qui crée est l'organisateur (modifier, annuler, prolonger ; `/evenement modifier|annuler` et la page `/evenements/[id]` ne lui montrent que les siens). Seul le staff touche aux événements des autres. Un membre muté (rôle `mute`) ne crée pas. Durée : 4 h au plus, pour tous.

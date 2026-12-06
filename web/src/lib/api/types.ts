@@ -1594,6 +1594,15 @@ export interface CommunityEventConfig {
   day_max: number
 }
 
+/** Transcription du fil d'une annonce (gardée 90 jours après la suppression du fil). */
+export interface CommunityEventTranscript {
+  title: string
+  available: boolean
+  at: string | null
+  thread_open: boolean
+  entries: Array<{ at: string; author_id: string; author: string; bot: boolean; content: string; attachments: string[] }>
+}
+
 /** Ce que voit un membre qui propose un événement. */
 export interface CommunityEventOptions {
   max_minutes: number

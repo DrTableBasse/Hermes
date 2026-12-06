@@ -129,6 +129,33 @@ async def set_config(request: Request, body: ConfigIn, user: dict = Depends(get_
     return {"ok": True}
 
 
+@router.post("/admin/announce-channel")
+@limiter.limit("3/minute")
+async def create_announce_channel(request: Request, user: dict = Depends(get_current_user)):
+    """Crée le salon d'annonces des animations (le bot pose les droits) et le règle comme salon d'annonce."""
+    require_permission(user, "settings.manage")
+    result = await _relay("/community-events/announce-channel", {})
+    if result.get("status") != "ok":
+        raise HTTPException(status_code=_WRITE_REFUSALS.get(result.get("status"), 502),
+                            detail=result.get("error") or "Réponse inattendue du bot.")
+    return {"id": result["id"], "name": result["name"]}
+
+
+@router.get("/{event_id}/transcript")
+async def get_transcript(event_id: int = EventId, user: dict = Depends(get_current_user)):
+    """Transcription du fil d'une annonce (gardée 90 jours), pour le staff des événements."""
+    require_permission(user, "events.manage")
+    row = await db.fetchrow(
+        "SELECT title, transcript, transcript_at, thread_id FROM community_events WHERE id = $1", event_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Événement introuvable.")
+    raw = row["transcript"]
+    entries = json.loads(raw) if isinstance(raw, str) else raw
+    return {"title": row["title"], "available": entries is not None, "entries": entries or [],
+            "at": row["transcript_at"].isoformat() if row["transcript_at"] else None,
+            "thread_open": row["thread_id"] is not None}
+
+
 # ── Un événement ─────────────────────────────────────────────────────────────
 
 @router.get("/{event_id}")

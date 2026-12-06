@@ -7,7 +7,7 @@ import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/ad
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
-import type { CommunityEvent, CommunityEventConfig, CommunityEventList, DiscordChannel } from "@/lib/api/types"
+import type { CommunityEvent, CommunityEventConfig, CommunityEventList, CommunityEventTranscript, DiscordChannel } from "@/lib/api/types"
 import { EMPTY_EVENT_FORM, type EventForm, changedFields, eventDate, formOf, inputOf, placesText } from "@/lib/community-events"
 
 const text = (e: unknown) => botActionErrorText(e)
@@ -28,6 +28,7 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [missing, setMissing] = useState(false)
+  const [transcript, setTranscript] = useState<{ id: number; data: CommunityEventTranscript } | null>(null)
   // « Modifier » remplit le formulaire plus haut dans la page : on y amène la vue et le clavier.
   const titleRef = useRef<HTMLInputElement>(null)
   const editingId = editing?.id
@@ -147,7 +148,19 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
               ))}
               <p className="m-0 text-sm text-muted sm:col-span-2">Jour de début, heure de Paris ; les événements annulés ne comptent pas. 0 ferme la création aux membres.</p>
             </fieldset>
-            <div className="self-end"><Button type="submit" disabled={busy}>Enregistrer les réglages</Button></div>
+            <div className="flex flex-wrap items-end gap-2">
+              <Button type="submit" disabled={busy}>Enregistrer les réglages</Button>
+              <ConfirmButton
+                question="Créer un salon d’annonces dans la catégorie des animations (lecture pour tous, réponses dans les fils, écriture pour les animateurs) et le régler comme salon d’annonce ?"
+                confirmLabel="Créer le salon"
+                danger={false}
+                onConfirm={async () => {
+                  await act(() => api.communityEvents.createAnnounceChannel(), "Salon d’annonces créé et réglé.")
+                }}
+              >
+                Créer le salon d’annonces
+              </ConfirmButton>
+            </div>
           </form>
         </Panel>
       )}
@@ -229,10 +242,45 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
             <li key={e.id} className="min-w-0 break-words">
               <Link href={`/evenements/${e.id}`} className="font-semibold text-cyan hover:underline">{e.title}</Link>{" "}
               <span className="text-sm text-muted">{eventDate(e.starts_at)}{e.status === "cancelled" ? " · annulé" : ""}</span>
+              {canCreate && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Transcription de ${e.title}`}
+                  onClick={() => {
+                    if (transcript?.id === e.id) return setTranscript(null)
+                    api.communityEvents.transcript(e.id).then(
+                      data => setTranscript({ id: e.id, data }),
+                      err => setFeedback({ kind: "error", text: text(err) }),
+                    )
+                  }}
+                >
+                  Transcription
+                </Button>
+              )}
+              {transcript?.id === e.id && <TranscriptView data={transcript.data} />}
             </li>
           ))}
         </ul>
       </Panel>
     </div>
+  )
+}
+
+/** Fil de l'annonce tel qu'il était avant sa suppression (90 jours). */
+function TranscriptView({ data }: { data: CommunityEventTranscript }) {
+  if (data.thread_open) return <p className="m-0 mt-2 text-sm text-muted">Le fil existe encore : la transcription est faite à sa suppression.</p>
+  if (!data.available) return <p className="m-0 mt-2 text-sm text-muted">Aucune transcription (fil absent, ou gardée moins de 90 jours et déjà effacée).</p>
+  if (data.entries.length === 0) return <p className="m-0 mt-2 text-sm text-muted">Le fil était vide.</p>
+  return (
+    <ol aria-label={`Transcription de ${data.title}`} className="m-0 mt-2 grid list-none gap-1 rounded-[14px] border border-line p-3 text-sm">
+      {data.entries.map((m, i) => (
+        <li key={i} className="min-w-0 break-words">
+          <span className="text-muted">{new Date(m.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>{" "}
+          <span className="font-semibold">{m.author}{m.bot ? " (bot)" : ""}</span> : {m.content}
+          {m.attachments.length > 0 && <span className="text-muted"> [{m.attachments.join(", ")}]</span>}
+        </li>
+      ))}
+    </ol>
   )
 }

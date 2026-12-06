@@ -160,8 +160,9 @@ async def _did(sql: str, *args) -> bool:
 
 
 def _event(row):
-    if row and isinstance(row.get("report"), str):
-        row["report"] = json.loads(row["report"])
+    for key in ("report", "transcript"):
+        if row and isinstance(row.get(key), str):
+            row[key] = json.loads(row[key])
     return row
 
 
@@ -232,7 +233,8 @@ async def pending() -> list:
     """Tout ce qui demande encore un passage : à venir ou en cours, salon à supprimer, compte rendu à publier."""
     return [r["id"] for r in await db_manager.fetch(
         "SELECT id FROM community_events WHERE status = 'scheduled' OR voice_channel_id IS NOT NULL "
-        "OR (status = 'done' AND NOT report_published) ORDER BY starts_at, id")]
+        "OR (status = 'done' AND NOT report_published) "
+        "OR (status IN ('done', 'cancelled') AND thread_id IS NOT NULL) ORDER BY starts_at, id")]
 
 
 async def choices(organizer_id: int | None = None) -> list:
@@ -244,6 +246,40 @@ async def choices(organizer_id: int | None = None) -> list:
 async def set_message(event_id: int, channel_id: int, message_id: int) -> None:
     await db_manager.execute("UPDATE community_events SET channel_id = $2, message_id = $3 WHERE id = $1",
                              event_id, channel_id, message_id)
+
+
+TRANSCRIPT_DAYS = 90  # durée de garde d'une transcription (comme les messages des salons loués)
+
+
+async def save_transcript(event_id: int, entries: list) -> None:
+    """Transcription du fil, écrite AVANT la suppression du fil (le fil reste noté tant qu'il existe)."""
+    await db_manager.execute(
+        "UPDATE community_events SET transcript = $2::jsonb, transcript_at = now() WHERE id = $1",
+        event_id, json.dumps(entries, ensure_ascii=False))
+
+
+async def clear_thread(event_id: int) -> None:
+    await db_manager.execute("UPDATE community_events SET thread_id = NULL WHERE id = $1", event_id)
+
+
+async def purge_transcripts() -> None:
+    await db_manager.execute(
+        "UPDATE community_events SET transcript = NULL "
+        "WHERE transcript IS NOT NULL AND transcript_at < now() - make_interval(days => $1)", TRANSCRIPT_DAYS)
+
+
+async def events_role_ids() -> list[int]:
+    """Rôles Discord qui ont le droit de site ``events.manage``."""
+    rows = await db_manager.fetch(
+        "SELECT DISTINCT discord_role_id FROM site_permissions WHERE permission = $1", PERMISSION)
+    return [r["discord_role_id"] for r in rows]
+
+
+async def set_announce_channel(channel_id: int) -> None:
+    await db_manager.execute(
+        "INSERT INTO community_event_config (announce_channel_id) "
+        "SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM community_event_config)", channel_id)
+    await db_manager.execute("UPDATE community_event_config SET announce_channel_id = $1", channel_id)
 
 
 async def set_thread(event_id: int, thread_id: int) -> None:

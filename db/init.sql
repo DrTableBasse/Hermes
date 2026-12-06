@@ -2025,6 +2025,8 @@ CREATE TABLE IF NOT EXISTS community_events (
     closed_at        TIMESTAMPTZ,
     report           JSONB,
     report_published BOOLEAN NOT NULL DEFAULT FALSE,
+    transcript       JSONB,
+    transcript_at    TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT community_events_range CHECK (
         ends_at - starts_at BETWEEN INTERVAL '15 minutes' AND INTERVAL '4 hours')

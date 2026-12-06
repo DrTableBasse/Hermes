@@ -1748,6 +1748,17 @@ async def community_event_create(req: CommunityEventIn):
         starts_at=_aware(req.starts_at), minutes=req.minutes, capacity=req.capacity)
 
 
+class AnnounceChannelIn(BaseModel):
+    category_id: int | None = None
+
+
+@app.post("/community-events/announce-channel", dependencies=[Depends(_require_token)])
+async def community_event_announce_channel(req: AnnounceChannelIn | None = None):
+    from utils import community_events_flow as flow
+    return await flow.create_announce_channel(
+        _get_guild(), (req.category_id if req else None) or flow.ANNOUNCE_CATEGORY_ID)
+
+
 @app.post("/community-events/{event_id}/update", dependencies=[Depends(_require_token)])
 async def community_event_update(event_id: int, req: CommunityEventPatch):
     from utils import community_events_flow as flow

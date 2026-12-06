@@ -233,3 +233,27 @@ def test_options_for_members(member_session, fake_db):
 
 def test_options_need_a_session(client):
     assert client.get("/community-events/options").status_code == 401
+
+
+def test_announce_channel_creation_is_a_setting_and_relays_to_the_bot(session_with, bot):
+    bot[1]["value"] = {"status": "ok", "id": "99", "name": "annonces-animations"}
+    assert session_with({"events.manage"}).post("/community-events/admin/announce-channel").status_code == 403
+    r = session_with({"settings.manage"}).post("/community-events/admin/announce-channel")
+    assert r.status_code == 200 and r.json() == {"id": "99", "name": "annonces-animations"}
+    assert bot[0] == [("/community-events/announce-channel", {})]
+
+
+def test_announce_channel_refusal_keeps_the_bot_message(session_with, bot):
+    bot[1]["value"] = {"status": "invalid", "error": "Catégorie introuvable sur le serveur."}
+    r = session_with({"settings.manage"}).post("/community-events/admin/announce-channel")
+    assert r.status_code == 422 and "Catégorie" in r.json()["detail"]
+
+
+def test_transcript_needs_the_right_and_decodes_json(session_with, fake_db):
+    row = {"title": "Soirée", "transcript": json.dumps([{"at": "x", "author_id": "1", "author": "A", "bot": False,
+                                                          "content": "Salut", "attachments": []}]),
+           "transcript_at": START, "thread_id": None}
+    fake_db.on("transcript", row)
+    assert session_with(set()).get("/community-events/3/transcript").status_code == 403
+    body = session_with({"events.manage"}).get("/community-events/3/transcript").json()
+    assert body["available"] and body["entries"][0]["content"] == "Salut" and body["thread_open"] is False
