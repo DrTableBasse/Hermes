@@ -239,6 +239,9 @@ class Guild:
         self.channels[ANNOUNCE] = Channel(ANNOUNCE, guild=self)
         self.channels[THREAD] = Channel(THREAD, guild=self)
 
+    async def fetch_member(self, i):
+        raise discord.NotFound(N(status=404, reason="absent"), "absent")
+
     def member(self, i, **kw):
         self.members[i] = Member(i, **kw)
         self.members[i].guild = self
@@ -720,3 +723,22 @@ def test_moving_to_a_day_with_another_own_event_is_refused(world):
 def test_duration_cap_applies_to_members(world):
     store, guild = world
     assert post(guild, minutes=241)["status"] == "invalid"
+
+
+def test_muted_organizer_cannot_modify_or_cancel(world):
+    store, guild = world
+    assert post(guild)["status"] == "ok"
+    store.muted.add(MEMBER)
+    assert run(flow.modify(guild, 1, {"title": "Autre"}, actor_id=MEMBER, now=START - DAY))["status"] == "forbidden"
+    assert run(flow.cancel(guild, 1, actor_id=MEMBER))["status"] == "forbidden"
+
+
+def test_member_missing_from_cache_is_fetched(world):
+    store, guild = world
+    found = guild.member(MEMBER)
+    del guild.members[MEMBER]
+
+    async def fetch(i):
+        return found
+    guild.fetch_member = fetch
+    assert post(guild)["status"] == "ok"

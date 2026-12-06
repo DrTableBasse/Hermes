@@ -186,6 +186,17 @@ async def _sweep_orphans(guild) -> None:
             logger.warning("Salon orphelin %s non supprimé : %s", channel.id, e)
 
 
+async def _member(guild, user_id: int):
+    """Membre du cache, sinon relu chez Discord : la liste peut être incomplète juste après un démarrage."""
+    member = guild.get_member(user_id)
+    if member is not None:
+        return member
+    try:
+        return await guild.fetch_member(user_id)
+    except discord.HTTPException:
+        return None
+
+
 async def create(guild, actor_id: int, *, title: str, description: str, game_key: str | None,
                  starts_at, minutes: int, capacity: int | None, now=None) -> dict:
     """Le staff crée sans limite ; un membre est soumis au contenu filtré et aux quotas (sous le verrou)."""
@@ -193,7 +204,7 @@ async def create(guild, actor_id: int, *, title: str, description: str, game_key
     config, announce, category = await _settings(guild)
     if announce is None or category is None:
         return {"status": "not_configured", "error": NOT_CONFIGURED}
-    member = guild.get_member(actor_id)
+    member = await _member(guild, actor_id)
     if member is None or member.bot:
         return _refused("forbidden", "Rejoins d'abord le serveur Discord pour créer un événement.")
     staff = await ce.has_events_right(member)
@@ -231,13 +242,15 @@ async def _may_edit(guild, actor_id: int | None, event) -> tuple[bool, dict | No
     """(soumis aux limites, refus). ``actor_id`` None : appel interne de confiance. Sinon organisateur ou staff."""
     if actor_id is None:
         return False, None
-    member = guild.get_member(actor_id)
+    member = await _member(guild, actor_id)
     if member is None:
         return False, _refused("forbidden", "Rejoins d'abord le serveur Discord.")
     if await ce.has_events_right(member):
         return False, None
     if event["organizer_id"] != actor_id:
         return False, _refused("forbidden", "Seuls l'organisateur et le staff peuvent changer cet événement.")
+    if await is_muted(member):
+        return False, _refused("forbidden", "Tu es muté : tu ne peux pas changer cet événement.")
     return True, None
 
 

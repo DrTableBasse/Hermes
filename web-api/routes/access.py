@@ -4,6 +4,7 @@ Règles (§4.1) : sauf le propriétaire du serveur, l'acteur ne modifie que les 
 sous** son rôle le plus haut et n'accorde ni ne retire un droit qu'il ne possède pas lui-même.
 Les détenteurs d'``admin_role`` y sont soumis (``is_admin`` leur donne seulement tous les droits).
 """
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,6 +18,7 @@ from permissions import PERMISSIONS
 from routes import admin
 
 router = APIRouter(prefix="/admin", tags=["access"])
+logger = logging.getLogger(__name__)
 
 
 class AccessUpdate(BaseModel):
@@ -134,8 +136,10 @@ async def put_access_batch(request: Request, body: AccessBatch, user: dict = Dep
             try:
                 new = await _write(role, int(rid), before, after, int(user["sub"]))
             except Exception:
+                logger.exception("Droits du rôle %s : enregistrement en lot en échec", rid)
                 results.append({**item, "status": "failed", "permissions": sorted(before),
-                                "error": "Échec de l'enregistrement : rien n'a été modifié pour ce rôle"})
+                                "error": "Échec de l'enregistrement : l'état de ce rôle est à vérifier "
+                                         "(rouvre la page) avant de recommencer"})
                 continue
             results.append({**item, "status": "changed", "permissions": new})
     return {"results": results}
