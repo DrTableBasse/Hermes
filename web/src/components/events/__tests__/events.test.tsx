@@ -5,7 +5,7 @@ const client = vi.hoisted(() => ({
   api: {
     communityEvents: {
       list: vi.fn(), signup: vi.fn(), admin: vi.fn(), setConfig: vi.fn(), create: vi.fn(), update: vi.fn(),
-      cancel: vi.fn(),
+      cancel: vi.fn(), options: vi.fn(),
     },
   },
 }))
@@ -17,6 +17,7 @@ vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: signIn } }
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 
 import { EventsAdmin } from "@/components/events/events-admin"
+import { OrganizerActions, ProposeEvent } from "@/components/events/member-events"
 import { SignupButtons } from "@/components/events/signup-buttons"
 import { eventMinutes, parisInput, signupOpen } from "@/lib/community-events"
 
@@ -25,7 +26,7 @@ const event = {
   id: 3, title: "Soirée", description: "", game_key: null, game_name: null,
   starts_at: "2030-12-10T20:00:00+00:00", ends_at: "2030-12-10T22:00:00+00:00", capacity: 5,
   organizer_name: "Chef", status: "scheduled" as const, yes_count: 1, maybe_count: 0, my_answer: null,
-  voice_url: null,
+  voice_url: null, is_mine: false,
 }
 const click = async (name: string | RegExp) => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name })) })
@@ -41,7 +42,10 @@ beforeEach(() => {
   events.cancel.mockResolvedValue({ id: 3 })
   events.setConfig.mockResolvedValue({ ok: true })
   events.admin.mockResolvedValue({
-    config: { announce_channel_id: null, category_id: null, max_minutes: 240 },
+    config: {
+      announce_channel_id: null, category_id: null, max_minutes: 240,
+      member_creation: true, member_weekly_max: 3, member_day_max: 1, day_max: 3,
+    },
     games: [{ key: "dbd", name: "Dead by Daylight" }],
   })
   events.list.mockResolvedValue({ upcoming: [event], past: [] })
@@ -144,12 +148,67 @@ describe("administration", () => {
     type(/Salon d’annonce/, "20")
     type(/Catégorie/, "10")
     type(/Durée maximale/, "180")
+    type(/Par membre et par semaine/, "2")
+    type(/Au total par jour/, "0")
     await click("Enregistrer les réglages")
-    expect(events.setConfig).toHaveBeenCalledWith({ announce_channel_id: "20", category_id: "10", max_minutes: 180 })
+    expect(events.setConfig).toHaveBeenCalledWith({
+      announce_channel_id: "20", category_id: "10", max_minutes: 180,
+      member_creation: true, member_weekly_max: 2, member_day_max: 1, day_max: 0,
+    })
+    fireEvent.click(screen.getByLabelText(/Les membres peuvent proposer/))
+    await click("Enregistrer les réglages")
+    expect(events.setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ member_creation: false }))
   })
 
   it("prévient quand rien ne peut être créé faute de réglages", async () => {
     await renderAdmin()
     expect(screen.getByText(/Aucun événement ne peut être créé/)).toBeTruthy()
+  })
+})
+
+describe("événements des membres", () => {
+  beforeEach(() => {
+    events.options.mockResolvedValue({ max_minutes: 240, can_create: true, games: [{ key: "dbd", name: "Dead by Daylight" }] })
+  })
+
+  it("propose un événement avec le formulaire existant", async () => {
+    await act(async () => { render(<ProposeEvent />) })
+    await click("Proposer un événement")
+    type(/Titre/, "Soirée jeux")
+    type(/Début/, "2026-12-12T21:00")
+    await click("Publier l’événement")
+    expect(events.create).toHaveBeenCalledWith({
+      title: "Soirée jeux", description: "", game_key: null, starts_at: "2026-12-12T21:00", minutes: 120, capacity: null,
+    })
+    expect(refresh).toHaveBeenCalled()
+  })
+
+  it("affiche le refus du bot tel quel", async () => {
+    events.create.mockRejectedValue(new ApiError("Tu as déjà un événement ce jour-là."))
+    await act(async () => { render(<ProposeEvent />) })
+    await click("Proposer un événement")
+    type(/Titre/, "Soirée")
+    type(/Début/, "2026-12-12T21:00")
+    await click("Publier l’événement")
+    expect(screen.getByRole("alert").textContent).toContain("ce jour-là")
+  })
+
+  it("création fermée : pas de formulaire", async () => {
+    events.options.mockResolvedValue({ max_minutes: 240, can_create: false, games: [] })
+    await act(async () => { render(<ProposeEvent />) })
+    await click("Proposer un événement")
+    expect(screen.getByText(/fermée pour l’instant/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Publier l’événement" })).toBeNull()
+  })
+
+  it("l’organisateur modifie (seuls les champs changés) puis annule", async () => {
+    await act(async () => { render(<OrganizerActions event={{ ...event, is_mine: true }} />) })
+    await click("Modifier")
+    type(/Titre/, "Nouveau titre")
+    await click("Enregistrer les changements")
+    expect(events.update).toHaveBeenCalledWith(3, { title: "Nouveau titre" })
+    await click("Annuler l’événement")
+    await click("Confirmer")
+    expect(events.cancel).toHaveBeenCalledWith(3)
   })
 })

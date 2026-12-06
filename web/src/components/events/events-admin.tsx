@@ -7,38 +7,14 @@ import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/ad
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
-import type { CommunityEvent, CommunityEventConfig, CommunityEventInput, CommunityEventList, DiscordChannel } from "@/lib/api/types"
-import { eventDate, eventMinutes, parisInput, placesText } from "@/lib/community-events"
+import type { CommunityEvent, CommunityEventConfig, CommunityEventList, DiscordChannel } from "@/lib/api/types"
+import { EMPTY_EVENT_FORM, type EventForm, changedFields, eventDate, formOf, inputOf, placesText } from "@/lib/community-events"
 
 const text = (e: unknown) => botActionErrorText(e)
 
-type Form = { title: string; description: string; game: string; start: string; minutes: string; capacity: string }
-const EMPTY: Form = { title: "", description: "", game: "", start: "", minutes: "120", capacity: "" }
-
-const formOf = (e: CommunityEvent): Form => ({
-  title: e.title,
-  description: e.description,
-  game: e.game_key ?? "",
-  start: parisInput(e.starts_at),
-  minutes: String(eventMinutes(e)),
-  capacity: e.capacity ? String(e.capacity) : "",
-})
-
-const inputOf = (f: Form): CommunityEventInput => ({
-  title: f.title.trim(),
-  description: f.description.trim(),
-  game_key: f.game || null,
-  starts_at: f.start,
-  minutes: Number(f.minutes),
-  capacity: f.capacity ? Number(f.capacity) : null,
-})
-
-/** Seuls les champs modifiés partent : un début inchangé n'est pas revérifié. */
-function changes(before: CommunityEventInput, after: CommunityEventInput): Partial<CommunityEventInput> {
-  return Object.fromEntries(
-    Object.entries(after).filter(([key, value]) => before[key as keyof CommunityEventInput] !== value),
-  )
-}
+type Form = EventForm
+const EMPTY = EMPTY_EVENT_FORM
+const changes = changedFields
 
 type Props = { canCreate: boolean; canConfigure: boolean; channels: Pick<DiscordChannel, "id" | "name" | "type" | "category">[] }
 
@@ -143,6 +119,26 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
               Durée maximale (minutes)
               <input className={FIELD} type="number" min={15} max={240} required value={config.max_minutes} onChange={e => setConfig({ ...config, max_minutes: Number(e.target.value) })} />
             </label>
+            <fieldset className="m-0 grid gap-4 border-0 p-0 sm:col-span-2 sm:grid-cols-2">
+              <legend className="mb-2 p-0 font-semibold">Événements proposés par les membres (le staff n’est soumis à aucune limite)</legend>
+              <label className="flex items-center gap-2 sm:col-span-2">
+                <input type="checkbox" checked={config.member_creation} onChange={e => setConfig({ ...config, member_creation: e.target.checked })} />
+                Les membres peuvent proposer des événements
+              </label>
+              {(
+                [
+                  ["member_weekly_max", "Par membre et par semaine (lundi au dimanche)"],
+                  ["member_day_max", "Par membre et par jour"],
+                  ["day_max", "Au total par jour, sur le serveur"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className={LABEL}>
+                  {label}
+                  <input className={FIELD} type="number" min={0} max={50} required value={config[key]} onChange={e => setConfig({ ...config, [key]: Number(e.target.value) })} />
+                </label>
+              ))}
+              <p className="m-0 text-sm text-muted sm:col-span-2">Jour de début, heure de Paris ; les événements annulés ne comptent pas. 0 ferme la création aux membres.</p>
+            </fieldset>
             <div className="self-end"><Button type="submit" disabled={busy}>Enregistrer les réglages</Button></div>
           </form>
         </Panel>

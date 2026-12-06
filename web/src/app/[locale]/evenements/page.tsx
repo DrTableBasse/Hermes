@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { ProposeEvent } from "@/components/events/member-events"
 import { SignupButtons } from "@/components/events/signup-buttons"
 import { Panel } from "@/components/ui/panel"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -34,7 +35,8 @@ export default async function EventsPage() {
   return (
     <main className="relative pt-10 pb-24">
       <div className="relative mx-auto grid max-w-[900px] grid-cols-[minmax(0,1fr)] gap-8 px-6">
-        <SectionHeading as="h1" title="Événements" sub="Les soirées organisées par le staff. Inscris-toi pour être prévenu." />
+        <SectionHeading as="h1" title="Événements" sub="Les soirées du serveur, organisées par le staff et par les membres. Inscris-toi pour être prévenu." />
+        {token && <ProposeEvent />}
         {!data ? (
           <Panel className="text-center text-muted" role="status">Événements indisponibles pour l’instant.</Panel>
         ) : (

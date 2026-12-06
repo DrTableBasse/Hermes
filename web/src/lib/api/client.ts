@@ -68,6 +68,7 @@ import type {
   PushSubscriptionInput,
   Birthday,
   CommunityEventConfig,
+  CommunityEventOptions,
   CommunityEventInput,
   CommunityEventList,
   EventAnswer,
@@ -167,6 +168,7 @@ export const api = {
       request<Ok>(`/community-events/${seg(id)}/signup`, send("PUT", { answer })),
     admin: () =>
       request<{ config: CommunityEventConfig; games: Array<{ key: string; name: string }> }>("/community-events/admin"),
+    options: () => request<CommunityEventOptions>("/community-events/options"),
     setConfig: (config: CommunityEventConfig) => request<Ok>("/community-events/admin/config", send("PUT", config)),
     create: (data: CommunityEventInput) => request<{ id: number }>("/community-events", send("POST", data)),
     update: (id: number, data: Partial<CommunityEventInput>) =>

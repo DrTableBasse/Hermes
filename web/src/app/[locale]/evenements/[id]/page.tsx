@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { OrganizerActions } from "@/components/events/member-events"
 import { SignupButtons } from "@/components/events/signup-buttons"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
@@ -38,17 +39,19 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               {event.status === "cancelled" && <p className="m-0 font-semibold text-orange">Cet événement est annulé.</p>}
               {event.description && <p className="m-0 whitespace-pre-wrap">{event.description}</p>}
               <p className="m-0 text-sm text-muted">
-                {event.game_name ? `${event.game_name} · ` : ""}Organisé par {event.organizer_name ?? "le staff"}
+                {event.game_name ? `${event.game_name} · ` : ""}Organisé par {event.organizer_name ?? "le serveur"}
               </p>
               <p className="m-0">{placesText(event)}</p>
               {signupOpen(event) && <SignupButtons id={event.id} title={event.title} answer={event.my_answer} signedIn={Boolean(token)} />}
               {event.voice_url && token && (
                 <div><Button href={event.voice_url} variant="discord">Rejoindre le salon vocal</Button></div>
               )}
-              {event.can_manage && (
+              {event.can_manage ? (
                 <p className="m-0 text-sm">
                   <Link href="/admin/evenements" className="text-cyan underline">Modifier ou annuler</Link>
                 </p>
+              ) : (
+                event.can_edit && event.status === "scheduled" && <OrganizerActions event={event} />
               )}
             </Panel>
 

@@ -1,4 +1,4 @@
-import type { CommunityEvent } from "@/lib/api/types"
+import type { CommunityEvent, CommunityEventInput } from "@/lib/api/types"
 
 const long = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long",
@@ -38,4 +38,39 @@ export const signupOpen = (e: Pick<CommunityEvent, "status" | "starts_at">, now 
 export function placesText(e: Pick<CommunityEvent, "yes_count" | "maybe_count" | "capacity">): string {
   const places = e.capacity ? ` / ${e.capacity}` : ""
   return `Je viens : ${e.yes_count}${places} · Peut-être : ${e.maybe_count}`
+}
+
+export type EventForm = {
+  title: string
+  description: string
+  game: string
+  start: string
+  minutes: string
+  capacity: string
+}
+export const EMPTY_EVENT_FORM: EventForm = { title: "", description: "", game: "", start: "", minutes: "120", capacity: "" }
+
+export const formOf = (e: CommunityEvent): EventForm => ({
+  title: e.title,
+  description: e.description,
+  game: e.game_key ?? "",
+  start: parisInput(e.starts_at),
+  minutes: String(eventMinutes(e)),
+  capacity: e.capacity ? String(e.capacity) : "",
+})
+
+export const inputOf = (f: EventForm): CommunityEventInput => ({
+  title: f.title.trim(),
+  description: f.description.trim(),
+  game_key: f.game || null,
+  starts_at: f.start,
+  minutes: Number(f.minutes),
+  capacity: f.capacity ? Number(f.capacity) : null,
+})
+
+/** Seuls les champs modifiés partent : un début inchangé n'est pas revérifié. */
+export function changedFields(before: CommunityEventInput, after: CommunityEventInput): Partial<CommunityEventInput> {
+  return Object.fromEntries(
+    Object.entries(after).filter(([key, value]) => before[key as keyof CommunityEventInput] !== value),
+  )
 }

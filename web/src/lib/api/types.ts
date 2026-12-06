@@ -1558,12 +1558,16 @@ export interface CommunityEvent {
   maybe_count: number
   my_answer: "yes" | "maybe" | null
   voice_url: string | null
+  /** Je suis l'organisateur (faux sans connexion). */
+  is_mine: boolean
 }
 
 export interface CommunityEventDetail extends CommunityEvent {
   /** Vide sans connexion. */
   signups: Array<{ answer: "yes" | "maybe"; name: string }>
   can_manage: boolean
+  /** Staff ou organisateur : peut modifier et annuler. */
+  can_edit: boolean
   report: {
     attended_count: number
     attendees: string[]
@@ -1583,6 +1587,18 @@ export interface CommunityEventConfig {
   announce_channel_id: string | null
   category_id: string | null
   max_minutes: number
+  /** Les membres peuvent proposer des événements ; le staff n'est soumis à aucune limite. */
+  member_creation: boolean
+  member_weekly_max: number
+  member_day_max: number
+  day_max: number
+}
+
+/** Ce que voit un membre qui propose un événement. */
+export interface CommunityEventOptions {
+  max_minutes: number
+  can_create: boolean
+  games: Array<{ key: string; name: string }>
 }
 
 /** `starts_at` : « AAAA-MM-JJTHH:MM » en heure de Paris. */
