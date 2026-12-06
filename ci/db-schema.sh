@@ -32,4 +32,5 @@ sh db/migrate.sh | grep -q 'Aucune migration en attente'   || { echo "migrate.sh
 psql -q -v ON_ERROR_STOP=1 -f ci/test-wafi.sql
 psql -q -v ON_ERROR_STOP=1 -f ci/test-voice-rooms.sql
 psql -q -v ON_ERROR_STOP=1 -f ci/test-birthdays.sql
+psql -q -v ON_ERROR_STOP=1 -f ci/test-community-events.sql
 sh ci/test-migrate.sh
