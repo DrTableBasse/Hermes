@@ -1,5 +1,4 @@
-"""Suggestions (``/suggerer``, ``/suggestion statut``), sondages (``/sondage``) et starboard."""
-import asyncio
+"""Suggestions (``/suggerer``, ``/suggestion statut``) et sondages (``/sondage``)."""
 import logging
 import os
 
@@ -7,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from utils import polls, starboard, suggestions
+from utils import polls, suggestions
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
 from utils.polls_views import OptionButton
@@ -26,7 +25,6 @@ class Community(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        self._star_locks: dict[int, asyncio.Lock] = {}
 
     async def cog_load(self):
         self.bot.add_dynamic_items(VoteButton, OptionButton)
@@ -50,8 +48,8 @@ class Community(commands.Cog):
         await self.bot.wait_until_ready()
 
     # ── Suggestions ──
-    @app_commands.command(name="suggerer", description="Proposer une idée pour le serveur")
-    @app_commands.describe(texte="Ton idée (10 à 1000 caractères, sans lien)")
+    @app_commands.command(name="suggerer", description="Proposer une fonctionnalité pour le serveur Discord ou le site")
+    @app_commands.describe(texte="Ta fonctionnalité (10 à 1000 caractères, sans lien)")
     @app_commands.guild_only()
     @command_enabled()
     async def suggerer(self, interaction: discord.Interaction, texte: app_commands.Range[str, 10, 1000]):
@@ -95,30 +93,6 @@ class Community(commands.Cog):
     async def sondage_cloturer(self, interaction: discord.Interaction, numero: int):
         await interaction.response.defer(ephemeral=True)
         await interaction.followup.send(await polls.cancel_by(interaction.guild, interaction.user, numero), ephemeral=True)
-
-    # ── Starboard ──
-    @commands.Cog.listener()
-    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
-        await self._stars(payload)
-
-    @commands.Cog.listener()
-    async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent):
-        await self._stars(payload)
-
-    async def _stars(self, payload):
-        if str(payload.emoji) != starboard.STAR or payload.guild_id != int(os.getenv("GUILD_ID", "0") or "0"):
-            return
-        guild = self._guild()
-        if guild is None:
-            return
-        lock = self._star_locks.setdefault(payload.message_id, asyncio.Lock())
-        async with lock:  # un seul passage par message : jamais deux reprises
-            try:
-                await starboard.on_reaction_change(guild, payload.channel_id, payload.message_id)
-            except Exception as e:
-                logger.error("Starboard : %s", e, exc_info=True)
-        if not lock.locked():
-            self._star_locks.pop(payload.message_id, None)
 
 
 async def setup(bot):

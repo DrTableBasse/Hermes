@@ -62,8 +62,6 @@ _DEFS = [
        env="GAME_FORUMS_CATEGORY_ID", channel_name="Jeux", channel_type="category"),
     _s("birthday_channel", "Salon des anniversaires", G_CHANNELS, "channel"),
     _s("suggestion_channel", "Salon des suggestions", G_CHANNELS, "channel"),
-    _s("starboard_channel", "Salon du starboard (messages mis en avant par des ⭐)", G_CHANNELS, "channel"),
-    _s("starboard_threshold", "⭐ requises pour le starboard", G_CHANNELS, "int", default="4"),
     _s("ticket_category", "Catégorie des tickets", G_CHANNELS, "category",
        env="TICKET_CATEGORY_ID", channel_name="Tickets", channel_type="category"),
     # Journaux

@@ -2152,13 +2152,3 @@ CREATE TABLE IF NOT EXISTS poll_votes (
     option_idx SMALLINT NOT NULL,
     PRIMARY KEY (poll_id, user_id, option_idx)
 );
-
--- Un message mis en avant : une seule ligne par message d'origine.
-CREATE TABLE IF NOT EXISTS starboard_posts (
-    message_id       BIGINT PRIMARY KEY,
-    channel_id       BIGINT NOT NULL,
-    author_id        BIGINT NOT NULL,
-    board_message_id BIGINT,
-    stars            INTEGER NOT NULL,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);

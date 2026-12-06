@@ -1,4 +1,4 @@
-"""Suggestions, sondages et starboard : règles, quotas, votes, clôture, reprise unique."""
+"""Suggestions et sondages : règles, quotas, votes, clôture."""
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,7 @@ from types import SimpleNamespace as N
 import discord
 import pytest
 
-from utils import polls, settings, starboard, suggestions
+from utils import polls, settings, suggestions
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
 
@@ -92,7 +92,7 @@ def member(i, staff=False, name="Membre"):
 @pytest.fixture
 def world(monkeypatch):
     s = N(suggestions={}, votes={}, polls={}, poll_votes=[], stars={}, muted=set(), blocked=False, recent=0)
-    monkeypatch.setattr(settings, "_cache", {"suggestion_channel": "10", "starboard_channel": "30"})
+    monkeypatch.setattr(settings, "_cache", {"suggestion_channel": "10"})
 
     async def is_muted(m):
         return m.id in s.muted
@@ -102,7 +102,6 @@ def world(monkeypatch):
 
     monkeypatch.setattr("utils.voice_rooms.is_muted", is_muted)
     monkeypatch.setattr(suggestions, "TextChannelType", Channel)
-    monkeypatch.setattr(starboard, "TextChannelType", Channel)
     monkeypatch.setattr(suggestions.ads, "has_blocked_word", blocked)
     monkeypatch.setattr(polls.ads, "has_blocked_word", blocked)
     monkeypatch.setattr(suggestions, "is_staff", lambda m: m.guild_permissions.administrator)
@@ -194,23 +193,6 @@ def world(monkeypatch):
                          delete=p_delete, votes=p_votes, own_votes=p_own, add_vote=p_add, remove_votes=p_remove,
                          claim_close=p_claim, due=p_due).items():
         monkeypatch.setattr(polls, name, fn)
-
-    # starboard
-    async def b_get(i):
-        return s.stars.get(i)
-
-    async def b_create(message_id, channel_id, author_id, board_id, stars):
-        if message_id in s.stars:
-            return False
-        s.stars[message_id] = dict(message_id=message_id, board_message_id=board_id, stars=stars)
-        return True
-
-    async def b_set(i, stars):
-        s.stars[i]["stars"] = stars
-
-    monkeypatch.setattr(starboard, "get", b_get)
-    monkeypatch.setattr(starboard, "create", b_create)
-    monkeypatch.setattr(starboard, "set_stars", b_set)
 
     suggestion_channel, board, public = Channel(10), Channel(30), Channel(40)
     guild = Guild(suggestion_channel, board, public, Channel(41, public=False), Channel(42, nsfw=True))
@@ -362,93 +344,3 @@ def test_poll_can_be_closed_by_its_creator_or_staff_only_once(world):
     assert run(polls.cancel_by(guild, member(7), 1)) == "Sondage n° 1 clos."
     assert run(polls.cancel_by(guild, member(9, staff=True), 1)) == "Ce sondage est déjà clos."
     assert run(polls.cancel_by(guild, member(7), 99)) == "Sondage introuvable."
-
-
-# ── Starboard ────────────────────────────────────────────────────────────────
-
-def starred(channel, message_id, users, author=5, bot=None):
-    people = [N(id=u, bot=False) for u in users] + ([N(id=900, bot=True)] if bot else [])
-
-    async def reaction_users():
-        for p in people:
-            yield p
-
-    reaction = N(emoji="⭐", users=lambda: reaction_users())
-    message = Message(channel, message_id, content="Bon mot", reactions=[reaction],
-                      author=N(id=author, bot=False, display_name="Auteur", display_avatar=N(url="u")))
-    channel.store[message_id] = message
-    return message
-
-
-def stars(guild, channel_id, message_id):
-    run(starboard.on_reaction_change(guild, channel_id, message_id))
-
-
-def test_message_reaching_the_threshold_is_reposted_once_and_followed(world):
-    s, guild = world
-    starred(guild.channels[40], 500, [1, 2, 3])
-    stars(guild, 40, 500)
-    assert guild.channels[30].sent == [] and s.stars == {}  # 3 < 4
-    starred(guild.channels[40], 500, [1, 2, 3, 4])
-    stars(guild, 40, 500)
-    content, kwargs = guild.channels[30].sent[0]
-    assert content == "⭐ **4** · <#40>" and "Bon mot" in kwargs["embed"].description
-    stars(guild, 40, 500)  # même compte : rien de plus
-    assert len(guild.channels[30].sent) == 1
-    starred(guild.channels[40], 500, [1, 2, 3, 4, 5, 6])  # 5 est l'auteur
-    stars(guild, 40, 500)
-    assert len(guild.channels[30].sent) == 1 and s.stars[500]["stars"] == 5
-    assert guild.channels[30].store[1000].edits[-1]["content"] == "⭐ **5** · <#40>"
-    starred(guild.channels[40], 500, [1])
-    stars(guild, 40, 500)
-    assert s.stars[500]["stars"] == 1 and len(guild.channels[30].sent) == 1  # jamais retiré
-
-
-def test_author_bots_and_missing_board_never_count(world, monkeypatch):
-    s, guild = world
-    starred(guild.channels[40], 501, [5, 5, 1, 2, 3], author=5, bot=True)  # 3 membres + auteur + bot
-    stars(guild, 40, 501)
-    assert s.stars == {}
-    bot_author = starred(guild.channels[40], 502, [1, 2, 3, 4])
-    bot_author.author.bot = True
-    stars(guild, 40, 502)
-    assert s.stars == {}
-    starred(guild.channels[40], 503, [1, 2, 3, 4])
-    monkeypatch.setattr(settings, "_cache", {})
-    stars(guild, 40, 503)
-    assert guild.channels[30].sent == []
-
-
-def test_private_nsfw_and_board_channels_are_never_reposted(world):
-    s, guild = world
-    for channel_id in (41, 42, 30):
-        starred(guild.channels[channel_id], 600 + channel_id, [1, 2, 3, 4])
-        stars(guild, channel_id, 600 + channel_id)
-    assert guild.channels[30].sent == [] and s.stars == {}
-
-
-def test_refused_repost_is_retried_and_a_race_leaves_one_post(world, monkeypatch):
-    s, guild = world
-    starred(guild.channels[40], 700, [1, 2, 3, 4])
-    guild.channels[30].broken = True
-    stars(guild, 40, 700)
-    assert s.stars == {}
-    guild.channels[30].broken = False
-    stars(guild, 40, 700)
-    assert 700 in s.stars
-    # une autre passe a déjà créé la ligne : le doublon posté est supprimé
-    s.stars.clear()
-
-    async def lost(*args):
-        return False
-
-    monkeypatch.setattr(starboard, "create", lost)
-    stars(guild, 40, 700)
-    assert guild.channels[30].deleted
-
-
-def test_threshold_setting(monkeypatch):
-    monkeypatch.setattr(settings, "_cache", {"starboard_threshold": "2"})
-    assert starboard.threshold() == 2
-    monkeypatch.setattr(settings, "_cache", {"starboard_threshold": "0"})
-    assert starboard.threshold() == 4  # 0 invalide : valeur par défaut (get() ignore les vides, 0 → 1 au pire)
