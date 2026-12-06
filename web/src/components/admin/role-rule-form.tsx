@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { CatalogAchievement, Grade, ManagedRole, RoleRule, RoleRuleCondition, RoleRuleInput } from "@/lib/api/types"
 import { RULE_CONDITIONS } from "@/lib/role-rules"
@@ -93,9 +93,16 @@ export function RoleRuleForm({ title, submitLabel, initial, roles, achievements,
     if (failure) setError(failure)
   }
 
+  // Le formulaire s'ouvre sous une longue liste : on l'amène à l'écran et on y place le focus.
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    titleRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+    titleRef.current?.focus({ preventScroll: true })
+  }, [])
+
   return (
     <section aria-labelledby={`${ids}-title`} className="grid gap-4 rounded-[20px] border border-line bg-[rgb(19_22_42/0.92)] px-5 py-4">
-      <h2 id={`${ids}-title`} className="m-0 font-display text-lg font-bold">
+      <h2 ref={titleRef} tabIndex={-1} id={`${ids}-title`} className="m-0 scroll-mt-24 font-display text-lg font-bold outline-none">
         {title}
       </h2>
       <form onSubmit={e => void submit(e)} className="grid gap-4">

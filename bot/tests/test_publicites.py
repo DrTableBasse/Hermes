@@ -214,3 +214,8 @@ def test_a_departed_member_still_gets_a_ticket_for_the_staff(monkeypatch):
     monkeypatch.setattr(ads.automod_actions, "find_member", gone)
     asyncio.run(ads.resend_lost_reviews(bot_with(new), NS(get_channel=lambda i: None), None))
     assert new.sent
+
+
+def test_has_link_catches_bare_domains_but_not_plain_sentences():
+    assert ads.has_link("viens sur exemple.com ce soir") and ads.has_link("site.fr/page")
+    assert not ads.has_link("Fin de partie.Il est tard. On joue en v1.0 ce soir.")

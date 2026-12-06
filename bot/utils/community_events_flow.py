@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import discord
 
@@ -79,6 +79,9 @@ def _invalid(message: str) -> dict:
     return {"status": "invalid", "error": message}
 
 
+CREATION_BURST = 5  # créations par membre sur 24 h, événements annulés compris
+
+
 def _refused(status: str, message: str) -> dict:
     return {"status": status, "error": message}
 
@@ -103,6 +106,10 @@ async def _quota_problem(config: dict, organizer_id: int, starts_at, before=None
     if not config["member_creation"] or not config["day_max"] or not config["member_weekly_max"] \
             or not config["member_day_max"]:
         return "Les membres ne peuvent pas créer d'événement pour l'instant : demande au staff."
+    if before is None and await ce.count_created_since(
+            organizer_id, datetime.now(timezone.utc) - timedelta(hours=24)) >= CREATION_BURST:
+        # Créer puis annuler ne rend pas le quota : les annulés comptent pour ce plafond sur 24 h.
+        return f"Tu as déjà créé {_plural(CREATION_BURST, 'événement')} en 24 h (annulés compris) : réessaie plus tard."
     if before is None or ce.week_bounds(before) != ce.week_bounds(starts_at):
         n = await ce.count_between(*ce.week_bounds(starts_at), organizer_id, exclude_id)
         if n >= config["member_weekly_max"]:

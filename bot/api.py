@@ -1716,7 +1716,7 @@ class CommunityEventIn(BaseModel):
 
 
 class CommunityEventPatch(BaseModel):
-    actor_id: int | None = None  # qui demande : un membre ne change que ses événements
+    actor_id: int  # qui demande : un membre ne change que ses événements (web-api l'envoie toujours)
     title: str | None = Field(default=None, max_length=100)
     description: str | None = Field(default=None, max_length=1000)
     game_key: str | None = Field(default=None, max_length=32)
@@ -1726,7 +1726,7 @@ class CommunityEventPatch(BaseModel):
 
 
 class CommunityActorIn(BaseModel):
-    actor_id: int | None = None
+    actor_id: int
 
 
 class CommunitySignupIn(BaseModel):
@@ -1752,16 +1752,16 @@ async def community_event_create(req: CommunityEventIn):
 async def community_event_update(event_id: int, req: CommunityEventPatch):
     from utils import community_events_flow as flow
     changes = req.model_dump(exclude_unset=True)
-    actor_id = changes.pop("actor_id", None)
+    actor_id = changes.pop("actor_id")
     if changes.get("starts_at") is not None:
         _aware(changes["starts_at"])
     return await flow.modify(_get_guild(), event_id, changes, actor_id=actor_id)
 
 
 @app.post("/community-events/{event_id}/cancel", dependencies=[Depends(_require_token)])
-async def community_event_cancel(event_id: int, req: CommunityActorIn | None = None):
+async def community_event_cancel(event_id: int, req: CommunityActorIn):
     from utils import community_events_flow as flow
-    return await flow.cancel(_get_guild(), event_id, actor_id=req.actor_id if req else None)
+    return await flow.cancel(_get_guild(), event_id, actor_id=req.actor_id)
 
 
 @app.post("/community-events/{event_id}/signup", dependencies=[Depends(_require_token)])

@@ -1,7 +1,7 @@
 "use client"
 
 import { Plus } from "lucide-react"
-import { useId, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api/client"
 import type {
@@ -185,6 +185,12 @@ export function RoleRulesAdmin({ initialRules, roles, achievements, grades, canM
       " ?"
     )
   }
+
+  // L'aperçu s'affiche sous la liste : on l'amène à l'écran quand on le demande.
+  const previewId = preview?.id
+  useEffect(() => {
+    if (previewId !== undefined) document.getElementById(`${ids}-preview`)?.scrollIntoView({ block: "start", behavior: "smooth" })
+  }, [previewId, ids])
 
   const editing = form?.kind === "edit" ? rules.find(r => r.id === form.id) : undefined
   const previewed = preview ? rules.find(r => r.id === preview.id) : undefined

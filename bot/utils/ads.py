@@ -16,11 +16,17 @@ REVIEW_TITLE, TITLE = "📣  Publicité à valider", "📣  Publicité"
 NONE = discord.AllowedMentions.none()
 # Dans un embed, `[texte](url)` masque l'adresse : aucune URL dans le texte, le lien a son champ.
 _HIDDEN = re.compile(r"://|\]\(|www\.", re.IGNORECASE)
+# Un nom de domaine écrit sans « https:// » (« exemple.com », « site.fr/page ») : la fin doit être un
+# suffixe courant, pour ne pas prendre « fin.Il » pour une adresse.
+_DOMAIN = re.compile(
+    r"(?<![\w@.-])[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\."
+    r"(?:com|fr|net|org|io|gg|co|me|tv|xyz|info|app|dev|ly|be|ch|de|eu|uk|us|ca|ru|gl|link|club|online|site|shop)"
+    r"(?![\w-])", re.IGNORECASE)
 
 
 def has_link(text: str) -> bool:
-    """Une URL, une adresse masquée ou une invitation Discord dans ``text``."""
-    return bool(_HIDDEN.search(text) or invite_codes(text))
+    """Une URL, un nom de domaine, une adresse masquée ou une invitation Discord dans ``text``."""
+    return bool(_HIDDEN.search(text) or _DOMAIN.search(text) or invite_codes(text))
 
 
 async def has_blocked_word(guild_id: int, text: str) -> bool:

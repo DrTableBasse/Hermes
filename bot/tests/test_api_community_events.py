@@ -29,8 +29,8 @@ def test_routes_reach_the_flow(monkeypatch):
     when = datetime.fromisoformat("2026-12-10T21:00:00+01:00")
     asyncio.run(api.community_event_create(api.CommunityEventIn(
         actor_id=9, title="T", starts_at=when, minutes=60)))
-    asyncio.run(api.community_event_update(1, api.CommunityEventPatch(capacity=None)))
-    asyncio.run(api.community_event_cancel(1))
+    asyncio.run(api.community_event_update(1, api.CommunityEventPatch(actor_id=7, capacity=None)))
+    asyncio.run(api.community_event_cancel(1, api.CommunityActorIn(actor_id=7)))
     answer = asyncio.run(api.community_event_signup(1, api.CommunitySignupIn(user_id=5, answer="yes")))
     assert answer == {"status": "full"}
     assert calls[0][1] == ("guild", 9) and calls[0][2]["starts_at"] == when
@@ -62,5 +62,11 @@ def test_actor_reaches_the_flow_for_update_and_cancel(monkeypatch):
     monkeypatch.setattr(flow, "cancel", cancel)
     asyncio.run(api.community_event_update(1, api.CommunityEventPatch(actor_id=7, title="T")))
     asyncio.run(api.community_event_cancel(1, api.CommunityActorIn(actor_id=7)))
-    asyncio.run(api.community_event_cancel(1))
-    assert calls == [("modify", {"title": "T"}, 7), ("cancel", 7), ("cancel", None)]
+    assert calls == [("modify", {"title": "T"}, 7), ("cancel", 7)]
+
+
+def test_actor_is_required_for_update_and_cancel():
+    with pytest.raises(ValueError):
+        api.CommunityEventPatch(title="T")
+    with pytest.raises(ValueError):
+        api.CommunityActorIn()

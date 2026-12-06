@@ -60,6 +60,9 @@ class Store:
                    if e["status"] != "cancelled" and start <= e["starts_at"] < end
                    and organizer_id in (None, e["organizer_id"]) and e["id"] != exclude_id)
 
+    async def count_created_since(self, organizer_id, since):
+        return sum(1 for e in self.events.values() if e["organizer_id"] == organizer_id)
+
     async def game_name(self, key):
         return "War Dogs" if key == "war-dogs" else None
 
@@ -742,3 +745,13 @@ def test_member_missing_from_cache_is_fetched(world):
         return found
     guild.fetch_member = fetch
     assert post(guild)["status"] == "ok"
+
+
+def test_create_then_cancel_loop_is_capped(world):
+    store, guild = world
+    for i in range(flow.CREATION_BURST):  # des jours différents, chacun annulé aussitôt
+        event = post(guild, starts_at=START + DAY * (i * 6))
+        assert event["status"] == "ok", i
+        store.events[event["id"]]["status"] = "cancelled"
+    refused = post(guild, starts_at=START + DAY * 27)
+    assert refused["status"] == "quota" and "annulés compris" in refused["error"]

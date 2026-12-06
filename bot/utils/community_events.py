@@ -199,6 +199,12 @@ async def count_between(start: datetime, end: datetime, organizer_id: int | None
         start, end, organizer_id, exclude_id)
 
 
+async def count_created_since(organizer_id: int, since: datetime) -> int:
+    """Événements créés par ``organizer_id`` depuis ``since``, annulés compris."""
+    return await db_manager.fetchval(
+        "SELECT count(*) FROM community_events WHERE organizer_id = $1 AND created_at >= $2", organizer_id, since)
+
+
 async def game_name(key: str | None) -> str | None:
     if not key:
         return None

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,14 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [missing, setMissing] = useState(false)
+  // « Modifier » remplit le formulaire plus haut dans la page : on y amène la vue et le clavier.
+  const titleRef = useRef<HTMLInputElement>(null)
+  const editingId = editing?.id
+  useEffect(() => {
+    if (editingId === undefined) return
+    titleRef.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+    titleRef.current?.focus({ preventScroll: true })
+  }, [editingId])
 
   const load = useCallback(async () => {
     try {
@@ -150,7 +158,7 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
           <form className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2" onSubmit={submit}>
             <label className={`${LABEL} sm:col-span-2`}>
               Titre
-              <input className={FIELD} required maxLength={100} value={form.title} onChange={set("title")} />
+              <input ref={titleRef} className={FIELD} required maxLength={100} value={form.title} onChange={set("title")} />
             </label>
             <label className={`${LABEL} sm:col-span-2`}>
               Description
