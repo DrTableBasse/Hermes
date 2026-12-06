@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   'content.edit': 'Modifier les contenus (pages, grades, état-major)',
   'quests.manage': 'Gérer les quêtes',
   'games.manage': 'Gérer les jeux',
+  'events.manage': 'Gérer les événements',
   'roles.manage': 'Gérer les rôles',
   'members.roles': 'Donner ou retirer des rôles',
   'channels.manage': 'Gérer les salons',
@@ -56,7 +57,7 @@ export const PERMISSION_GROUPS: ReadonlyArray<{ label: string; permissions: read
   { label: 'Modération', permissions: ['moderation.view', 'moderation.act', 'moderation.content', 'tickets.manage'] },
   {
     label: 'Contenu',
-    permissions: ['articles.write', 'articles.publish', 'gallery.manage', 'content.edit', 'quests.manage', 'games.manage'],
+    permissions: ['articles.write', 'articles.publish', 'gallery.manage', 'content.edit', 'quests.manage', 'games.manage', 'events.manage'],
   },
   { label: 'Serveur', permissions: ['roles.manage', 'members.roles', 'channels.manage'] },
   { label: 'Administration', permissions: ['admin.view', 'permissions.manage', 'settings.manage', 'analytics.view'] },
