@@ -159,3 +159,17 @@ Chantier 4, livraison 1 (design `docs/superpowers/specs/2026-12-05-evenements-an
 Chantier 4, livraison 2 (même design). Migration `050_birthdays.sql` : `birthdays` (jour et mois, jamais l'année) et `birthday_payouts` (une ligne par membre et par année : montant, échéance du rôle, annonce). Seules `birthday_set` (une modification tous les 30 jours, même après un retrait : `birthday_changes` garde la seule date du dernier changement) et `birthday_gift` (100 WafiPiece, hors plafonds, rien pour un portefeuille infini) écrivent date et cadeau ; web-api n'appelle que `birthday_set` et `DELETE`, seul le bot paie. Test SQL : `ci/test-birthdays.sql`.
 `cogs/system/birthdays.py` + `utils/birthdays.py` : `/anniversaire definir|voir|retirer`, passage à 09:00 (Paris) puis toutes les 10 min (rattrapage le même jour, retrait des rôles échus) ; saisie du jour non fêtée ; 29/02 fêté le 28/02 hors bissextile. Réglages `birthday_channel` (vide : pas d'annonce) et `birthday_role` (créé s'il manque ; refusé s'il donne des pouvoirs). Seule mention : le membre fêté. Site : section « Anniversaire » de `/profil` (`/birthday/me`).
 Effacement RGPD : `/anniversaire retirer` ou `DELETE FROM birthdays` ; `birthday_payouts` et `wafi_ledger` restent (écritures comptables).
+
+---
+
+## Événements
+
+Chantier 4, livraison 3 (design `docs/superpowers/specs/2026-12-05-evenements-anniversaires-anciennete-design.md`). Migration `051_community_events.sql` (`community_events`, `…_signups`, `…_reminders`, `…_presence`, `…_config`). `events` désigne les tombolas et paris : ici tout est préfixé `community_event`. Test SQL : `ci/test-community-events.sql`.
+
+- La base porte l'état ; le bot seul agit sur Discord (`utils/community_events.py` : règles et base ; `community_events_flow.py` : cycle de vie ; `community_events_views.py` : annonce, boutons `cevent:` ; `cogs/system/community_events.py` : boucle d'une minute, écouteurs, `/evenement creer|modifier|annuler`). Boucle, boutons, API et écouteurs passent par `flow.lock`.
+- Droit `events.manage` (site et Discord ; propriétaire et `admin_role` toujours). Réglages (salon d'annonce, catégorie, durée maximale 15 à 240 min) sur `/admin/evenements`, droit `settings.manage` ; sans salon ou catégorie, rien ne se crée. Début futur, 30 jours au plus ; dates saisies en heure de Paris.
+- Inscriptions : seule `community_event_signup` écrit (verrou de ligne ; « Peut-être » hors places) ; elles **ferment au début**. Le site passe par le bot pour que l'annonce suive.
+- Rappels notés avant l'envoi (jamais deux fois, MP refusé non retenté), chacun dans sa fenêtre (24 h à 1 h avant, dernière heure, plage) : une fenêtre manquée est perdue. Au début : notification `community_event` (poussée par la cloche) et **seules mentions** (« Je viens », dans le fil).
+- Salon vocal à T-30, `base_overwrites` seulement (aucune permission individuelle). Son nom finit par `· n°<id>` : le bot le reprend par ce nom après un arrêt, ne pas le renommer. Avertissement à 10 min avec « Prolonger de 30 min » (organisateur et staff). Salon supprimé à la main : événement clos avec compte rendu.
+- Présences : comptées entre le début et la fin ; « venu » = 10 min cumulées. Une annonce supprimée à la main n'est pas republiée. Aucun message du salon n'est conservé.
+- Les listes et pages se lisent sans connexion, mais les pseudos et le lien du vocal exigent une session.
