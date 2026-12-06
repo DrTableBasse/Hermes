@@ -129,7 +129,7 @@ def report_text(report: dict) -> str:
     shown = " ".join(f"<@{u}>" for u in attended[:120])
     if len(attended) > 120:
         shown += f" et {len(attended) - 120} autres"
-    lines = [f"**{len(attended)}** venus (10 min au moins)"]
+    lines = [f"**{len(attended)}** {'venu' if len(attended) < 2 else 'venus'} (10 min au moins)"]
     if shown:
         lines.append(shown)
     lines += [f"Inscrits « Je viens » venus : **{report['yes_attended']}** sur **{report['yes_total']}**",

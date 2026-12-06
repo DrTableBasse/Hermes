@@ -55,7 +55,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             {event.report && (
               <Panel className="grid gap-2">
                 <h2 className="m-0 text-xl font-semibold">Compte rendu</h2>
-                <p className="m-0">{event.report.attended_count} venus (10 min au moins)</p>
+                <p className="m-0">{event.report.attended_count} {event.report.attended_count < 2 ? "venu" : "venus"} (10 min au moins)</p>
                 {event.report.attendees.length > 0 && <p className="m-0 text-sm text-muted">{event.report.attendees.join(", ")}</p>}
                 <p className="m-0">Inscrits « Je viens » venus : {event.report.yes_attended} sur {event.report.yes_total}</p>
                 <p className="m-0">Pic : {event.report.peak} en même temps</p>
