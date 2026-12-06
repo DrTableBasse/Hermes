@@ -197,3 +197,14 @@ Chantier 5. Migration `054_suggestions_polls_starboard.sql` (`suggestions`, `sug
 
 - **Suggestions** (idées de fonctionnalités pour le serveur Discord ou le site) : `/suggerer` (tout membre, 10 à 1000 caractères, 3 par 24 h, ni lien ni mot bloqué de l'automod, ni membre muté) publie un embed avec 👍/👎 **et ouvre un fil dessous** (migration `056`, colonne `thread_id`) : on discute dans le fil, jamais dans le salon ; un vote par membre (le même clic le retire, pas de vote pour la sienne). `/suggestion statut` (administration, ou droits réglés sur le site) : à l'étude, approuvée, refusée, réalisée + note ; chaque décision est annoncée dans le fil ; un statut final retire les boutons, **verrouille et archive le fil** et prévient l'auteur en MP. Droits du salon (`POST /suggestions/prepare-channel`, `suggestions.prepare_channel`) : tout le monde lit et répond dans les fils, personne n'écrit dans le salon ni ne crée de fil, seul le bot publie ; le rôle mute ne répond pas. Un fil refusé par Discord n'annule pas la suggestion.
 - **RGPD** : les suggestions gardent l'identifiant de leur auteur ; pour effacer un membre, `DELETE FROM suggestions` / `suggestion_votes` pour son `user_id` (le message du salon reste à supprimer à la main).
+
+
+---
+
+## Alertes live
+
+Chantier 7. Migration `058_live_alerts.sql` (`live_sources`, `live_announced`). Cog `cogs/system/live_alerts.py`, logique `utils/live_alerts.py`, test `bot/tests/test_live_alerts.py`. Commandes d'administration `/alerte-live ajouter|retirer|liste` (plateforme, chaîne, salon, rôle facultatif à mentionner) ; pas de page de site.
+
+- **Twitch** : API officielle, jeton d'application (`TWITCH_CLIENT_ID` et `TWITCH_CLIENT_SECRET` dans `.env`, application gratuite sur dev.twitch.tv ; sans eux `/alerte-live ajouter` refuse Twitch). Passage toutes les 2 min ; une alerte par diffusion (identifiant de diffusion), aperçu du direct, jeu et spectateurs.
+- **YouTube** : flux RSS public de la chaîne, sans clé (saisie : @pseudo, adresse ou identifiant `UC…`). Passage toutes les 10 min ; **le premier passage note l'existant sans l'annoncer** ; seules les vidéos de moins de 24 h sont annoncées. Une vidéo et un live ne se distinguent pas (même message « vidéo ou live »).
+- **Garanties** : chaque diffusion ou vidéo n'est annoncée qu'une fois par alerte (réservée avant l'envoi, rendue si Discord refuse, nouvel essai au passage suivant) ; seule la mention du rôle choisi est possible (jamais @everyone, jamais un rôle administrateur) ; un salon supprimé ne perd pas l'annonce ; réservations purgées après 90 jours.

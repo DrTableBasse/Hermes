@@ -1,0 +1,251 @@
+"""Alertes live : saisie, lecture des flux, annonce unique, premier passage muet, mentions limitées."""
+import asyncio
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace as N
+
+import discord
+import pytest
+
+from utils import live_alerts as live
+
+NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+UC = "UC" + "a" * 22
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def http_error():
+    return discord.HTTPException(N(status=500, reason="x"), "x")
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Squeezie", "squeezie"), ("https://www.twitch.tv/Squeezie/", "squeezie"), ("twitch.tv/zerator", "zerator"),
+    ("ab", None), ("a b", None), ("https://evil.com/squeezie", None), ("x" * 26, None),
+])
+def test_twitch_input(raw, expected):
+    assert live.parse_twitch(raw) == expected
+
+
+@pytest.mark.parametrize("raw, expected", [
+    (UC, ("id", UC)), (f"https://www.youtube.com/channel/{UC}", ("id", UC)),
+    ("@Squeezie", ("handle", "Squeezie")), ("https://youtube.com/@Squeezie", ("handle", "Squeezie")),
+    ("Squeezie", None), ("https://evil.com/@x", None), ("@a", None), ("UCshort", None),
+])
+def test_youtube_input(raw, expected):
+    assert live.parse_youtube(raw) == expected
+
+
+def feed(*videos):
+    entries = "".join(
+        f"<entry><yt:videoId>{i}</yt:videoId><title>{t}</title><published>{p}</published></entry>"
+        for i, t, p in videos)
+    return ('<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" '
+            'xmlns="http://www.w3.org/2005/Atom"><title>Chaîne</title><author><name>Chef</name></author>'
+            f"{entries}</feed>")
+
+
+def test_feed_is_read_newest_first_and_garbage_is_ignored():
+    xml = feed(("old", "Vieille", "2026-12-01T10:00:00+00:00"), ("new", "Neuve", "2026-12-10T11:00:00+00:00"),
+               ("bad", "Date", "pas une date"))
+    items = live.parse_youtube_feed(xml)
+    assert [i["id"] for i in items] == ["new", "old"] and items[0]["author"] == "Chef"
+    assert live.parse_youtube_feed("<pas du xml") == [] and live.parse_youtube_feed("x" * (live.MAX_BODY + 1)) == []
+
+
+class Channel:
+    def __init__(self, i=10):
+        self.id, self.sent, self.broken = i, [], False
+
+    async def send(self, content=None, **kw):
+        if self.broken:
+            raise http_error()
+        self.sent.append((content, kw))
+
+
+class Role:
+    def __init__(self, i):
+        self.id, self.mention = i, f"<@&{i}>"
+
+
+class Guild:
+    id = 1
+
+    def __init__(self, channel, role=None):
+        self.channel, self.role = channel, role
+
+    def get_channel(self, i):
+        return self.channel if self.channel and i == self.channel.id else None
+
+    def get_role(self, i):
+        return self.role if self.role and i == self.role.id else None
+
+
+@pytest.fixture
+def world(monkeypatch):
+    s = N(sources=[], claimed=set(), seeded=set(), twitch=[], feeds={}, token_calls=0)
+
+    async def sources(platform=None):
+        return [dict(x) for x in s.sources if platform in (None, x["platform"])]
+
+    async def claim(source_id, item):
+        if (source_id, item) in s.claimed:
+            return False
+        s.claimed.add((source_id, item))
+        return True
+
+    async def release(source_id, item):
+        s.claimed.discard((source_id, item))
+
+    async def mark_seeded(source_id):
+        s.seeded.add(source_id)
+        for x in s.sources:
+            if x["id"] == source_id:
+                x["seeded"] = True
+
+    async def twitch_get(path, params):
+        return {"data": s.twitch} if s.twitch is not None else None
+
+    async def request(method, url, **kw):
+        channel_id = kw["params"]["channel_id"]
+        body = s.feeds.get(channel_id)
+        return (200, body) if body is not None else (500, "")
+
+    monkeypatch.setattr(live, "sources", sources)
+    monkeypatch.setattr(live, "claim", claim)
+    monkeypatch.setattr(live, "release", release)
+    monkeypatch.setattr(live, "mark_seeded", mark_seeded)
+    monkeypatch.setattr(live, "twitch_get", twitch_get)
+    monkeypatch.setattr(live, "_request", request)
+    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
+    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
+    return s
+
+
+def source(i, platform, external, role=None, seeded=False, channel=10):
+    return {"id": i, "platform": platform, "external_id": external, "display_name": f"Nom{i}",
+            "discord_channel_id": channel, "ping_role_id": role, "seeded": seeded}
+
+
+STREAM = {"id": "9001", "user_login": "zerator", "type": "live", "title": "Soirée DBD", "game_name": "Dead by Daylight",
+          "viewer_count": 42, "thumbnail_url": "https://static-cdn.jtvnw.net/live_user_zerator-{width}x{height}.jpg"}
+
+
+def test_twitch_live_is_announced_once_with_a_role_mention_only(world):
+    world.sources = [source(1, "twitch", "zerator", role=77)]
+    world.twitch = [STREAM]
+    channel = Channel()
+    guild = Guild(channel, Role(77))
+    run(live.check_twitch(guild))
+    run(live.check_twitch(guild))  # même diffusion : rien de plus
+    assert len(channel.sent) == 1
+    content, kwargs = channel.sent[0]
+    assert content == "<@&77>" and kwargs["allowed_mentions"].everyone is False and kwargs["allowed_mentions"].users is False
+    embed = kwargs["embed"]
+    assert embed.url == "https://twitch.tv/zerator" and embed.title == "Soirée DBD"
+    assert "1280x720" in embed.image.url and [f.value for f in embed.fields] == ["Dead by Daylight", "42"]
+    world.twitch = [{**STREAM, "id": "9002"}]  # nouvelle diffusion : nouvelle alerte
+    run(live.check_twitch(guild))
+    assert len(channel.sent) == 2
+
+
+def test_twitch_ignores_reruns_outages_and_missing_credentials(world, monkeypatch):
+    world.sources = [source(1, "twitch", "zerator")]
+    channel = Channel()
+    guild = Guild(channel)
+    world.twitch = [{**STREAM, "type": ""}]
+    run(live.check_twitch(guild))
+    world.twitch = None  # panne ou jeton refusé
+    run(live.check_twitch(guild))
+    assert channel.sent == []
+    world.twitch = [STREAM]
+    monkeypatch.delenv("TWITCH_CLIENT_ID")
+    run(live.check_twitch(guild))
+    assert channel.sent == []
+
+
+def test_refused_send_is_retried_and_missing_channel_is_not_lost(world):
+    world.sources = [source(1, "twitch", "zerator")]
+    world.twitch = [STREAM]
+    channel = Channel()
+    guild = Guild(channel)
+    channel.broken = True
+    run(live.check_twitch(guild))
+    assert channel.sent == [] and world.claimed == set()  # rendue : nouvel essai au passage suivant
+    channel.broken = False
+    run(live.check_twitch(guild))
+    assert len(channel.sent) == 1
+    gone = Guild(None)
+    world.twitch = [{**STREAM, "id": "9003"}]
+    run(live.check_twitch(gone))
+    assert (1, "9003") not in world.claimed
+
+
+def test_two_alerts_for_one_streamer_each_post_to_their_own_channel(world):
+    world.sources = [source(1, "twitch", "zerator", channel=10), source(2, "twitch", "zerator", channel=11)]
+    world.twitch = [STREAM]
+    one, two = Channel(10), Channel(11)
+
+    class Both(Guild):
+        def get_channel(self, i):
+            return {10: one, 11: two}.get(i)
+
+    run(live.check_twitch(Both(one)))
+    assert len(one.sent) == 1 and len(two.sent) == 1
+
+
+def test_youtube_first_pass_is_silent_then_only_new_recent_videos_are_announced(world):
+    world.sources = [source(1, "youtube", UC)]
+    world.feeds[UC] = feed(("v1", "Première", "2026-12-10T10:00:00+00:00"))
+    channel = Channel()
+    guild = Guild(channel)
+    run(live.check_youtube(guild, NOW))
+    assert channel.sent == [] and 1 in world.seeded  # l'existant est noté sans être annoncé
+    world.feeds[UC] = feed(("v1", "Première", "2026-12-10T10:00:00+00:00"),
+                           ("v2", "Deuxième", "2026-12-10T11:30:00+00:00"),
+                           ("v0", "Trop vieille", "2026-12-01T11:30:00+00:00"))
+    run(live.check_youtube(guild, NOW))
+    run(live.check_youtube(guild, NOW))
+    assert [kw["embed"].title for _, kw in channel.sent] == ["Deuxième"]
+    assert channel.sent[0][1]["embed"].url == "https://www.youtube.com/watch?v=v2"
+
+
+def test_youtube_outage_keeps_the_source_unseeded_and_is_shared_between_alerts(world):
+    world.sources = [source(1, "youtube", UC), source(2, "youtube", UC, channel=11)]
+    channel = Channel()
+    run(live.check_youtube(Guild(channel), NOW))  # flux indisponible (500)
+    assert world.seeded == set()
+    world.feeds[UC] = feed(("v1", "Une", "2026-12-10T10:00:00+00:00"))
+    run(live.check_youtube(Guild(channel), NOW))
+    assert world.seeded == {1, 2}
+
+
+def test_expired_twitch_token_is_renewed_once(monkeypatch):
+    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
+    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
+    monkeypatch.setitem(live._token, "value", "vieux")
+    monkeypatch.setitem(live._token, "expires", 9e12)
+    calls = []
+
+    async def request(method, url, **kw):
+        calls.append((method, url.rsplit("/", 1)[-1], (kw.get("headers") or {}).get("Authorization")))
+        if method == "POST":
+            return 200, json.dumps({"access_token": "neuf", "expires_in": 3600})
+        return (401, "") if kw["headers"]["Authorization"] == "Bearer vieux" else (200, json.dumps({"data": [1]}))
+
+    monkeypatch.setattr(live, "_request", request)
+    assert run(live.twitch_get("streams", [("user_login", "x")])) == {"data": [1]}
+    assert [c[2] for c in calls if c[0] == "GET"] == ["Bearer vieux", "Bearer neuf"]
+    assert run(live.twitch_get("streams", [])) == {"data": [1]} and sum(c[0] == "POST" for c in calls) == 1
+
+
+def test_twitch_refused_credentials_give_nothing(monkeypatch):
+    monkeypatch.setitem(live._token, "value", None)
+
+    async def request(method, url, **kw):
+        return 400, ""
+
+    monkeypatch.setattr(live, "_request", request)
+    assert run(live.twitch_get("streams", [])) is None
