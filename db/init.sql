@@ -1895,3 +1895,207 @@ CREATE TABLE IF NOT EXISTS tenure_milestones (
     announced   BOOLEAN NOT NULL,
     PRIMARY KEY (user_id, years)
 );
+
+-- Anniversaires : jour et mois seulement, jamais l'année. Effacement RGPD : DELETE FROM birthdays
+-- (/anniversaire retirer) ; birthday_payouts et wafi_ledger restent (écritures comptables).
+CREATE TABLE IF NOT EXISTS birthdays (
+    user_id    BIGINT PRIMARY KEY,
+    day        SMALLINT NOT NULL,
+    month      SMALLINT NOT NULL,
+    set_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT birthdays_date_check CHECK (
+        month BETWEEN 1 AND 12 AND day >= 1 AND day <=
+        CASE WHEN month = 2 THEN 29 WHEN month IN (4, 6, 9, 11) THEN 30 ELSE 31 END)
+);
+
+-- Dernier changement de date (sans la date) : gardé après un retrait, sinon retirer puis
+-- redéfinir contournerait la limite des 30 jours.
+CREATE TABLE IF NOT EXISTS birthday_changes (
+    user_id    BIGINT PRIMARY KEY,
+    changed_at TIMESTAMPTZ NOT NULL
+);
+
+-- Une ligne par membre et par année civile : un seul cadeau. Porte aussi le rôle à retirer et l'annonce.
+CREATE TABLE IF NOT EXISTS birthday_payouts (
+    user_id      BIGINT NOT NULL,
+    year         SMALLINT NOT NULL,
+    amount       INTEGER NOT NULL,
+    paid_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    role_id      BIGINT,
+    role_until   TIMESTAMPTZ,
+    role_removed BOOLEAN NOT NULL DEFAULT FALSE,
+    announced    BOOLEAN NOT NULL DEFAULT FALSE,
+    role_given   BOOLEAN NOT NULL DEFAULT FALSE,
+    notified     BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (user_id, year)
+);
+
+-- Statut 'invalid', 'unchanged', 'too_soon' ou 'ok' ; une date modifiable tous les 30 jours.
+CREATE OR REPLACE FUNCTION birthday_set(p_user BIGINT, p_day INT, p_month INT)
+RETURNS TABLE (status TEXT, next_change TIMESTAMPTZ) LANGUAGE plpgsql AS $$
+DECLARE
+    v_row     birthdays%ROWTYPE;
+    v_found   BOOLEAN;
+    v_changed TIMESTAMPTZ;
+BEGIN
+    IF p_day IS NULL OR p_month IS NULL OR p_month NOT BETWEEN 1 AND 12 OR p_day < 1
+       OR p_day > (CASE WHEN p_month = 2 THEN 29 WHEN p_month IN (4, 6, 9, 11) THEN 30 ELSE 31 END) THEN
+        RETURN QUERY SELECT 'invalid'::TEXT, NULL::TIMESTAMPTZ;
+        RETURN;
+    END IF;
+    -- Le verrou de cette ligne sérialise les demandes d'un même membre.
+    INSERT INTO birthday_changes (user_id, changed_at) VALUES (p_user, 'epoch')
+    ON CONFLICT (user_id) DO NOTHING;
+    SELECT c.changed_at INTO v_changed FROM birthday_changes c WHERE c.user_id = p_user FOR UPDATE;
+    SELECT * INTO v_row FROM birthdays b WHERE b.user_id = p_user;
+    v_found := FOUND;
+    IF v_found AND v_row.day = p_day AND v_row.month = p_month THEN
+        RETURN QUERY SELECT 'unchanged'::TEXT, v_changed + INTERVAL '30 days';
+    ELSIF v_changed > now() - INTERVAL '30 days' THEN
+        RETURN QUERY SELECT 'too_soon'::TEXT, v_changed + INTERVAL '30 days';
+    ELSE
+        INSERT INTO birthdays (user_id, day, month) VALUES (p_user, p_day, p_month)
+        ON CONFLICT (user_id) DO UPDATE SET day = p_day, month = p_month, updated_at = now();
+        UPDATE birthday_changes c SET changed_at = now() WHERE c.user_id = p_user;
+        RETURN QUERY SELECT 'ok'::TEXT, now() + INTERVAL '30 days';
+    END IF;
+END $$;
+
+-- Cadeau annuel, hors plafonds de wafi_move ; statut 'paid' ou 'already'. Portefeuille infini : 0 pièce.
+CREATE OR REPLACE FUNCTION birthday_gift(p_user BIGINT, p_year INT, p_amount INT DEFAULT 100)
+RETURNS TABLE (status TEXT, amount INTEGER) LANGUAGE plpgsql AS $$
+DECLARE
+    v_infinite BOOLEAN;
+    v_amount   INTEGER := p_amount;
+BEGIN
+    INSERT INTO birthday_payouts AS p (user_id, year, amount) VALUES (p_user, p_year, p_amount)
+    ON CONFLICT (user_id, year) DO NOTHING;
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT 'already'::TEXT, p.amount FROM birthday_payouts p
+            WHERE p.user_id = p_user AND p.year = p_year;
+        RETURN;
+    END IF;
+    INSERT INTO wallets (user_id) VALUES (p_user) ON CONFLICT (user_id) DO NOTHING;
+    SELECT w.infinite INTO v_infinite FROM wallets w WHERE w.user_id = p_user FOR UPDATE;
+    IF v_infinite THEN
+        v_amount := 0;
+        UPDATE birthday_payouts p SET amount = 0 WHERE p.user_id = p_user AND p.year = p_year;
+    ELSE
+        UPDATE wallets w SET balance = w.balance + v_amount WHERE w.user_id = p_user;
+        INSERT INTO wafi_ledger (user_id, delta, kind, reason)
+        VALUES (p_user, v_amount, 'birthday', 'Anniversaire ' || p_year);
+    END IF;
+    RETURN QUERY SELECT 'paid'::TEXT, v_amount;
+END $$;
+
+-- Événements communautaires (chantier 4, livraison 3). `events` désigne déjà les tombolas et paris.
+-- La base porte tout l'état ; le bot seul agit sur Discord et le rattrape après un redémarrage.
+CREATE TABLE IF NOT EXISTS community_event_config (
+    id                  BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+    announce_channel_id BIGINT,
+    category_id         BIGINT,
+    max_minutes         INTEGER NOT NULL DEFAULT 240 CHECK (max_minutes BETWEEN 15 AND 240)
+);
+INSERT INTO community_event_config (id) VALUES (TRUE) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS community_events (
+    id               SERIAL PRIMARY KEY,
+    guild_id         BIGINT NOT NULL,
+    title            TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100),
+    description      TEXT NOT NULL DEFAULT '' CHECK (char_length(description) <= 1000),
+    game_key         TEXT REFERENCES site_games(key) ON DELETE SET NULL,
+    starts_at        TIMESTAMPTZ NOT NULL,
+    ends_at          TIMESTAMPTZ NOT NULL,
+    capacity         INTEGER CHECK (capacity BETWEEN 1 AND 99),
+    organizer_id     BIGINT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    channel_id       BIGINT,
+    message_id       BIGINT,
+    thread_id        BIGINT,
+    voice_channel_id BIGINT,
+    start_announced  BOOLEAN NOT NULL DEFAULT FALSE,
+    warned           BOOLEAN NOT NULL DEFAULT FALSE,
+    closed_at        TIMESTAMPTZ,
+    report           JSONB,
+    report_published BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT community_events_range CHECK (
+        ends_at - starts_at BETWEEN INTERVAL '15 minutes' AND INTERVAL '4 hours')
+);
+CREATE INDEX IF NOT EXISTS idx_community_events_status ON community_events (status, starts_at);
+
+-- 'yes' = « Je viens » (compte dans les places), 'maybe' = « Peut-être ». « Je ne viens plus » efface la ligne.
+-- signed_at : première réponse ; yes_at : passage à « Je viens » (un rappel déjà passé n'est pas envoyé).
+CREATE TABLE IF NOT EXISTS community_event_signups (
+    event_id  INTEGER NOT NULL REFERENCES community_events(id) ON DELETE CASCADE,
+    user_id   BIGINT NOT NULL,
+    answer    TEXT NOT NULL CHECK (answer IN ('yes', 'maybe')),
+    signed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    yes_at    TIMESTAMPTZ,
+    PRIMARY KEY (event_id, user_id)
+);
+
+-- Indépendante des inscriptions : se retirer puis revenir ne rejoue aucun rappel.
+CREATE TABLE IF NOT EXISTS community_event_reminders (
+    event_id INTEGER NOT NULL REFERENCES community_events(id) ON DELETE CASCADE,
+    user_id  BIGINT NOT NULL,
+    kind     TEXT NOT NULL CHECK (kind IN ('day', 'hour', 'start')),
+    sent_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (event_id, user_id, kind)
+);
+
+-- Présence seule : aucun message du salon n'est conservé.
+CREATE TABLE IF NOT EXISTS community_event_presence (
+    id        BIGSERIAL PRIMARY KEY,
+    event_id  INTEGER NOT NULL REFERENCES community_events(id) ON DELETE CASCADE,
+    user_id   BIGINT NOT NULL,
+    joined_at TIMESTAMPTZ NOT NULL,
+    left_at   TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS community_event_presence_open
+    ON community_event_presence (event_id, user_id) WHERE left_at IS NULL;
+
+-- Réponse 'yes', 'maybe' ou 'no'. Statut : 'ok', 'invalid', 'not_found', 'cancelled', 'ended',
+-- 'started' (les inscriptions ferment au début) ou 'full'. Le verrou de ligne sur l'événement
+-- empêche le site et Discord de dépasser la capacité.
+CREATE OR REPLACE FUNCTION community_event_signup(p_event INT, p_user BIGINT, p_answer TEXT)
+RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE
+    v_event community_events%ROWTYPE;
+    v_taken INTEGER;
+BEGIN
+    IF p_answer IS NULL OR p_answer NOT IN ('yes', 'maybe', 'no') THEN
+        RETURN 'invalid';
+    END IF;
+    SELECT * INTO v_event FROM community_events e WHERE e.id = p_event FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN 'not_found';
+    ELSIF v_event.status = 'cancelled' THEN
+        RETURN 'cancelled';
+    ELSIF v_event.status = 'done' OR v_event.ends_at <= clock_timestamp() THEN
+        RETURN 'ended';
+    ELSIF v_event.starts_at <= clock_timestamp() THEN
+        RETURN 'started';
+    END IF;
+    IF p_answer = 'no' THEN
+        DELETE FROM community_event_signups s WHERE s.event_id = p_event AND s.user_id = p_user;
+        RETURN 'ok';
+    END IF;
+    IF p_answer = 'yes' AND v_event.capacity IS NOT NULL THEN
+        SELECT count(*) INTO v_taken FROM community_event_signups s
+            WHERE s.event_id = p_event AND s.answer = 'yes' AND s.user_id <> p_user;
+        IF v_taken >= v_event.capacity THEN
+            RETURN 'full';
+        END IF;
+    END IF;
+    INSERT INTO community_event_signups AS s (event_id, user_id, answer, signed_at, yes_at)
+    VALUES (p_event, p_user, p_answer, clock_timestamp(),
+            CASE WHEN p_answer = 'yes' THEN clock_timestamp() END)
+    ON CONFLICT (event_id, user_id) DO UPDATE SET
+        answer = EXCLUDED.answer,
+        yes_at = CASE WHEN EXCLUDED.answer <> 'yes' THEN NULL
+                      WHEN s.answer = 'yes' THEN s.yes_at
+                      ELSE EXCLUDED.yes_at END;
+    RETURN 'ok';
+END $$;

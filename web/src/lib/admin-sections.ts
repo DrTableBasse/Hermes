@@ -17,6 +17,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin/galerie", label: "Galerie", permission: "gallery.manage" },
   { href: "/admin/etat-major", label: "État-major", permission: "content.edit" },
   { href: "/admin/jeux", label: "Jeux", permission: "games.manage" },
+  { href: "/admin/evenements", label: "Événements", permission: "events.manage", alsoBy: ["settings.manage"] },
   { href: "/admin/contenus", label: "Contenus", permission: "content.edit" },
   { href: "/admin/analytique", label: "Analytique", permission: "analytics.view" },
   // `members.roles` seul : attribution en lot (R14) ; création, modification et suppression masquées.

@@ -72,6 +72,7 @@ async def poll_bell_once() -> int:
     pushed = 0
     for r in rows:
         url = (f"/tickets/{int(r['related_id'])}" if r.get("type") == "ticket_reply" and r.get("related_id")
+               else f"/evenements/{int(r['related_id'])}" if r.get("type") == "community_event" and r.get("related_id")
                else "/boutique" if r.get("type") == "voice_room" else "/profil")
         await _send_all([r["user_id"]], {"title": r["title"], "body": r["description"] or "", "url": url})
         pushed += 1

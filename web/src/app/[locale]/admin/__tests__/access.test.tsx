@@ -34,6 +34,7 @@ import AdminHome from "@/app/[locale]/admin/page"
 import AnalyticsPage from "@/app/[locale]/admin/analytique/page"
 import CommandsPage from "@/app/[locale]/admin/commandes/page"
 import ContentPage from "@/app/[locale]/admin/contenus/page"
+import EventsAdminPage from "@/app/[locale]/admin/evenements/page"
 import StaffPage from "@/app/[locale]/admin/etat-major/page"
 import GalleryPage from "@/app/[locale]/admin/galerie/page"
 import GamesPage from "@/app/[locale]/admin/jeux/page"
@@ -58,6 +59,7 @@ const PAGES: Array<[string, () => Promise<ReactElement>]> = [
   ["galerie", () => GalleryPage()],
   ["état-major", () => StaffPage()],
   ["jeux", () => GamesPage()],
+  ["événements", () => EventsAdminPage()],
   ["contenus", () => ContentPage()],
   ["analytique", () => AnalyticsPage()],
   ["rôles", () => RolesPage()],
@@ -80,6 +82,7 @@ const PAGE_RIGHTS: Array<[string, string, string]> = [
   ["galerie", "/admin/galerie", "gallery.manage"],
   ["état-major", "/admin/etat-major", "content.edit"],
   ["jeux", "/admin/jeux", "games.manage"],
+  ["événements", "/admin/evenements", "events.manage"],
   ["contenus", "/admin/contenus", "content.edit"],
   ["analytique", "/admin/analytique", "analytics.view"],
   ["rôles", "/admin/roles", "roles.manage"],
@@ -149,7 +152,7 @@ describe("accès à /admin", () => {
     render(await AdminLayout({ children: <p>contenu</p> }))
     expect(screen.getByText("contenu")).toBeTruthy()
     const nav = screen.getByRole("navigation", { name: "Administration" })
-    expect(nav.querySelectorAll("a")).toHaveLength(18)
+    expect(nav.querySelectorAll("a")).toHaveLength(19)
     expect(screen.getByRole("link", { name: "Jeux" }).getAttribute("aria-current")).toBe("page")
     expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBeNull()
   })

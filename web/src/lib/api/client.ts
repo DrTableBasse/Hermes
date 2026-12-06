@@ -65,6 +65,11 @@ import type {
   PushConfig,
   PushPreferences,
   PushSubscriptionInput,
+  Birthday,
+  CommunityEventConfig,
+  CommunityEventInput,
+  CommunityEventList,
+  EventAnswer,
   GradeInput,
   ModerationAction,
   Notification,
@@ -148,6 +153,24 @@ export const api = {
       request<Ok>("/push/preferences", send("PUT", p)),
     subscribe: (s: PushSubscriptionInput) => request<Ok>("/push/subscriptions", send("POST", s)),
     unsubscribe: (endpoint: string) => request<Ok>("/push/subscriptions", send("DELETE", { endpoint })),
+  },
+  birthday: {
+    me: () => request<{ birthday: Birthday | null }>("/birthday/me"),
+    put: (day: number, month: number) =>
+      request<{ status: "ok" | "unchanged" }>("/birthday/me", send("PUT", { day, month })),
+    remove: () => request<Ok>("/birthday/me", send("DELETE")),
+  },
+  communityEvents: {
+    list: () => request<CommunityEventList>("/community-events"),
+    signup: (id: number, answer: EventAnswer) =>
+      request<Ok>(`/community-events/${seg(id)}/signup`, send("PUT", { answer })),
+    admin: () =>
+      request<{ config: CommunityEventConfig; games: Array<{ key: string; name: string }> }>("/community-events/admin"),
+    setConfig: (config: CommunityEventConfig) => request<Ok>("/community-events/admin/config", send("PUT", config)),
+    create: (data: CommunityEventInput) => request<{ id: number }>("/community-events", send("POST", data)),
+    update: (id: number, data: Partial<CommunityEventInput>) =>
+      request<{ id: number }>(`/community-events/${seg(id)}`, send("PATCH", data)),
+    cancel: (id: number) => request<{ id: number }>(`/community-events/${seg(id)}/cancel`, send("POST")),
   },
   lfg: {
     board: () => request<LfgBoard>("/lfg"),

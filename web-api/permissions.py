@@ -16,6 +16,7 @@ PERMISSIONS: dict[str, str] = {
     "content.edit": "Modifier les contenus (pages, grades, état-major)",
     "quests.manage": "Gérer les quêtes",
     "games.manage": "Gérer les jeux",
+    "events.manage": "Gérer les événements",
     "roles.manage": "Gérer les rôles",
     "members.roles": "Donner ou retirer des rôles",
     "channels.manage": "Gérer les salons",

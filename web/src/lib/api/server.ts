@@ -1,6 +1,8 @@
 import "server-only"
 
 import type {
+  CommunityEventDetail,
+  CommunityEventList,
   ShopOverview,
   VoiceRental,
   AccessOverview,
@@ -415,3 +417,10 @@ export const getVoiceRental = async (token: string) =>
 /** Titre de profil acheté à la boutique ; `null` : aucun ou API muette. */
 export const getShopTitle = async (userId: string) =>
   (await apiGetOrNull<{ title: string | null }>(`/shop/titles/${seg(userId)}`, { revalidate: 60 }))?.title ?? null
+
+/** Événements à venir et passés ; lisible sans connexion, `null` en cas d'échec. */
+export const getCommunityEvents = (token?: string) =>
+  apiGetOrNull<CommunityEventList>("/community-events", { token })
+
+export const getCommunityEvent = (id: number, token?: string) =>
+  apiGetOrNull<CommunityEventDetail>(`/community-events/${seg(id)}`, { token })

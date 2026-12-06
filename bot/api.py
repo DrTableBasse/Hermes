@@ -1293,7 +1293,7 @@ async def moderation_appeal_decide(appeal_id: int, action: str, req: ActorReques
         ok = await appeal_actions.decide_appeal(_get_bot(), _get_guild(), appeal,
                                                 accept=action == "accept", by=req.actor_name)
     except Exception:
-        logger.exception("Décision de la contestation %s non exécutée", appeal_id)
+        logging.getLogger(__name__).exception("Décision de la contestation %s non exécutée", appeal_id)
         raise HTTPException(status_code=502, detail="Le mute n'a pas pu être levé ; la contestation reste ouverte")
     return {"ok": ok}
 
@@ -1699,6 +1699,68 @@ async def shop_event_stake(event_id: int, req: EventStakeIn):
         _background.add(task)
         task.add_done_callback(_refreshed)
     return result
+
+
+# ── Événements communautaires (utils/community_events_flow.py) ────────────────
+# web-api a vérifié la session et le droit ``events.manage`` ; les règles sont dans le flux.
+
+class CommunityEventIn(BaseModel):
+    actor_id: int
+    title: str = Field(max_length=100)
+    description: str = Field(default="", max_length=1000)
+    game_key: str | None = Field(default=None, max_length=32)
+    starts_at: datetime
+    minutes: int
+    capacity: int | None = None
+
+
+class CommunityEventPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=1000)
+    game_key: str | None = Field(default=None, max_length=32)
+    starts_at: datetime | None = None
+    minutes: int | None = None
+    capacity: int | None = None
+
+
+class CommunitySignupIn(BaseModel):
+    user_id: int
+    answer: Literal["yes", "maybe", "no"]
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        raise HTTPException(status_code=422, detail="Fuseau horaire attendu")
+    return value
+
+
+@app.post("/community-events", dependencies=[Depends(_require_token)])
+async def community_event_create(req: CommunityEventIn):
+    from utils import community_events_flow as flow
+    return await flow.create(
+        _get_guild(), req.actor_id, title=req.title, description=req.description, game_key=req.game_key,
+        starts_at=_aware(req.starts_at), minutes=req.minutes, capacity=req.capacity)
+
+
+@app.post("/community-events/{event_id}/update", dependencies=[Depends(_require_token)])
+async def community_event_update(event_id: int, req: CommunityEventPatch):
+    from utils import community_events_flow as flow
+    changes = req.model_dump(exclude_unset=True)
+    if changes.get("starts_at") is not None:
+        _aware(changes["starts_at"])
+    return await flow.modify(_get_guild(), event_id, changes)
+
+
+@app.post("/community-events/{event_id}/cancel", dependencies=[Depends(_require_token)])
+async def community_event_cancel(event_id: int):
+    from utils import community_events_flow as flow
+    return await flow.cancel(_get_guild(), event_id)
+
+
+@app.post("/community-events/{event_id}/signup", dependencies=[Depends(_require_token)])
+async def community_event_signup(event_id: int, req: CommunitySignupIn):
+    from utils import community_events_flow as flow
+    return {"status": await flow.signup(_get_guild(), event_id, req.user_id, req.answer)}
 
 
 # ── Salons vocaux loués ───────────────────────────────────────────────────────

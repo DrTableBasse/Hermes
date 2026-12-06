@@ -12,8 +12,8 @@ def _ts_catalog() -> list[tuple[str, str]]:
     return [(m[1], m[2] or m[3]) for m in ENTRY.finditer(TS_FILE.read_text(encoding="utf-8"))]
 
 
-def test_catalog_has_17_entries():
-    assert len(PERMISSIONS) == 17
+def test_catalog_has_18_entries():
+    assert len(PERMISSIONS) == 18
 
 
 def test_catalog_matches_web():

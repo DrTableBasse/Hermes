@@ -71,9 +71,18 @@ const GAMES_SLOW_PATH = /^admin\/games\/(?:[^/]+\/(?:provision|reactivate)|resyn
  */
 const CHANNELS_SLOW_PATH = /^admin\/channels\/(?:[^/]+\/template|staff-resync)\/apply\/?$/
 
+/** Événements : annuler ou déplacer prévient chaque inscrit en MP avant de répondre (60 s côté web-api). */
+function isSlowEventRoute(path: string, method: string): boolean {
+  if (method === "PATCH") return /^community-events\/\d+\/?$/.test(path)
+  // Création et inscription attendent le verrou du bot, parfois pris par l'envoi des rappels.
+  if (method === "PUT") return /^community-events\/\d+\/signup\/?$/.test(path)
+  return method === "POST" && /^community-events(?:\/\d+\/cancel)?\/?$/.test(path)
+}
+
 /** Vrai pour les routes de jeux et de salons qui écrivent sur Discord via le bot (les aperçus restent courts). */
 function isSlowBotRoute(path: string, method: string): boolean {
   const m = method.toUpperCase()
+  if (isSlowEventRoute(path, m)) return true
   if (m === "POST" && /^admin\/games\/?$/.test(path)) return true
   if (m === "DELETE" && /^admin\/games\/[^/]+\/?$/.test(path)) return true
   return m === "POST" && (GAMES_SLOW_PATH.test(path) || CHANNELS_SLOW_PATH.test(path))

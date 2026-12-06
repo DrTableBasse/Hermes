@@ -1,0 +1,234 @@
+"use client"
+
+import Link from "next/link"
+import { useCallback, useEffect, useState } from "react"
+import { ConfirmButton } from "@/components/admin/confirm-button"
+import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
+import { Button } from "@/components/ui/button"
+import { Panel } from "@/components/ui/panel"
+import { api } from "@/lib/api/client"
+import type { CommunityEvent, CommunityEventConfig, CommunityEventInput, CommunityEventList, DiscordChannel } from "@/lib/api/types"
+import { eventDate, eventMinutes, parisInput, placesText } from "@/lib/community-events"
+
+const text = (e: unknown) => botActionErrorText(e)
+
+type Form = { title: string; description: string; game: string; start: string; minutes: string; capacity: string }
+const EMPTY: Form = { title: "", description: "", game: "", start: "", minutes: "120", capacity: "" }
+
+const formOf = (e: CommunityEvent): Form => ({
+  title: e.title,
+  description: e.description,
+  game: e.game_key ?? "",
+  start: parisInput(e.starts_at),
+  minutes: String(eventMinutes(e)),
+  capacity: e.capacity ? String(e.capacity) : "",
+})
+
+const inputOf = (f: Form): CommunityEventInput => ({
+  title: f.title.trim(),
+  description: f.description.trim(),
+  game_key: f.game || null,
+  starts_at: f.start,
+  minutes: Number(f.minutes),
+  capacity: f.capacity ? Number(f.capacity) : null,
+})
+
+/** Seuls les champs modifiés partent : un début inchangé n'est pas revérifié. */
+function changes(before: CommunityEventInput, after: CommunityEventInput): Partial<CommunityEventInput> {
+  return Object.fromEntries(
+    Object.entries(after).filter(([key, value]) => before[key as keyof CommunityEventInput] !== value),
+  )
+}
+
+type Props = { canCreate: boolean; canConfigure: boolean; channels: Pick<DiscordChannel, "id" | "name" | "type" | "category">[] }
+
+/** Réglages (`settings.manage`), création et suivi des événements (`events.manage`). */
+export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
+  const [config, setConfig] = useState<CommunityEventConfig | null>(null)
+  const [games, setGames] = useState<Array<{ key: string; name: string }>>([])
+  const [list, setList] = useState<CommunityEventList | null>(null)
+  const [form, setForm] = useState<Form>(EMPTY)
+  const [editing, setEditing] = useState<CommunityEvent | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<Feedback>(null)
+  const [missing, setMissing] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const [admin, events] = await Promise.all([api.communityEvents.admin(), api.communityEvents.list()])
+      setConfig(admin.config)
+      setMissing(!admin.config.announce_channel_id || !admin.config.category_id)
+      setGames(admin.games)
+      setList(events)
+    } catch (e) {
+      setFeedback({ kind: "error", text: text(e) })
+    }
+  }, [])
+  useEffect(() => {
+    void (async () => load())()
+  }, [load])
+
+  async function act(action: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await action()
+      setFeedback({ kind: "ok", text: done })
+      await load()
+      return true
+    } catch (e) {
+      setFeedback({ kind: "error", text: text(e) })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const data = inputOf(form)
+    const ok = editing
+      ? await act(() => api.communityEvents.update(editing.id, changes(inputOf(formOf(editing)), data)), "Événement modifié.")
+      : await act(() => api.communityEvents.create(data), "Événement publié.")
+    if (ok) {
+      setForm(EMPTY)
+      setEditing(null)
+    }
+  }
+
+  const set = (key: keyof Form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [key]: e.target.value }))
+  const maximum = editing ? 240 : (config?.max_minutes ?? 240)
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      {feedback && (
+        <p role={feedback.kind === "error" ? "alert" : "status"} className={feedback.kind === "error" ? "m-0 text-orange" : "m-0 text-green"}>
+          {feedback.text}
+        </p>
+      )}
+      {config && missing && (
+        <p className="m-0 text-orange">
+          Aucun événement ne peut être créé tant que le salon d’annonce et la catégorie ne sont pas réglés.
+        </p>
+      )}
+
+      {canConfigure && config && (
+        <Panel>
+          <h2 className="mt-0 mb-4 text-lg font-semibold">Réglages</h2>
+          <form
+            className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"
+            onSubmit={e => {
+              e.preventDefault()
+              void act(() => api.communityEvents.setConfig(config), "Réglages enregistrés.")
+            }}
+          >
+            {(
+              [
+                ["announce_channel_id", "Salon d’annonce", (c: Props["channels"][number]) => c.type === "text"],
+                ["category_id", "Catégorie « Événements »", (c: Props["channels"][number]) => c.type === "category"],
+              ] as const
+            ).map(([key, label, keep]) => (
+              <label key={key} className={LABEL}>
+                {label}
+                <select className={FIELD} value={config[key] ?? ""} onChange={e => setConfig({ ...config, [key]: e.target.value || null })}>
+                  <option value="">Aucun</option>
+                  {config[key] && !channels.some(c => c.id === config[key]) && <option value={config[key]}>Introuvable ({config[key]})</option>}
+                  {channels.filter(keep).map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label className={LABEL}>
+              Durée maximale (minutes)
+              <input className={FIELD} type="number" min={15} max={240} required value={config.max_minutes} onChange={e => setConfig({ ...config, max_minutes: Number(e.target.value) })} />
+            </label>
+            <div className="self-end"><Button type="submit" disabled={busy}>Enregistrer les réglages</Button></div>
+          </form>
+        </Panel>
+      )}
+
+      {canCreate && (
+        <Panel>
+          <h2 className="mt-0 mb-4 text-lg font-semibold">{editing ? `Modifier « ${editing.title} »` : "Nouvel événement"}</h2>
+          <form className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2" onSubmit={submit}>
+            <label className={`${LABEL} sm:col-span-2`}>
+              Titre
+              <input className={FIELD} required maxLength={100} value={form.title} onChange={set("title")} />
+            </label>
+            <label className={`${LABEL} sm:col-span-2`}>
+              Description
+              <textarea className={FIELD} rows={3} maxLength={1000} value={form.description} onChange={set("description")} />
+            </label>
+            <label className={LABEL}>
+              Début (heure de Paris)
+              <input className={FIELD} type="datetime-local" required value={form.start} onChange={set("start")} />
+            </label>
+            <label className={LABEL}>
+              Durée (minutes)
+              <input className={FIELD} type="number" min={15} max={maximum} required value={form.minutes} onChange={set("minutes")} />
+            </label>
+            <label className={LABEL}>
+              Jeu (facultatif)
+              <select className={FIELD} value={form.game} onChange={set("game")}>
+                <option value="">Aucun</option>
+                {games.map(g => (
+                  <option key={g.key} value={g.key}>{g.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className={LABEL}>
+              Places (vide : sans limite)
+              <input className={FIELD} type="number" min={1} max={99} value={form.capacity} onChange={set("capacity")} />
+            </label>
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
+              <Button type="submit" disabled={busy}>{editing ? "Enregistrer les changements" : "Créer l’événement"}</Button>
+              {editing && (
+                <Button variant="ghost" onClick={() => { setEditing(null); setForm(EMPTY) }}>Abandonner la modification</Button>
+              )}
+            </div>
+          </form>
+        </Panel>
+      )}
+
+      <Panel>
+        <h2 className="mt-0 mb-4 text-lg font-semibold">À venir</h2>
+        {list && list.upcoming.length === 0 && <p className="m-0 text-sm text-muted">Aucun événement à venir.</p>}
+        <ul className="m-0 grid list-none gap-4 p-0">
+          {list?.upcoming.map(e => (
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3">
+              <span className="min-w-0 break-words">
+                <Link href={`/evenements/${e.id}`} className="font-semibold text-cyan hover:underline">{e.title}</Link>{" "}
+                <span className="text-sm text-muted">{eventDate(e.starts_at)} · {placesText(e)}</span>
+              </span>
+              {canCreate && (
+                <span className="flex flex-wrap gap-2">
+                  <Button variant="ghost" size="sm" aria-label={`Modifier ${e.title}`} onClick={() => { setEditing(e); setForm(formOf(e)) }}>
+                    Modifier
+                  </Button>
+                  <ConfirmButton question="Annuler cet événement et prévenir les inscrits ?" onConfirm={async () => { await act(() => api.communityEvents.cancel(e.id), "Événement annulé.") }}>
+                    <span className="sr-only">Annuler {e.title}</span>
+                    <span aria-hidden="true">Annuler</span>
+                  </ConfirmButton>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel>
+        <h2 className="mt-0 mb-4 text-lg font-semibold">Passés et comptes rendus</h2>
+        {list && list.past.length === 0 && <p className="m-0 text-sm text-muted">Aucun événement passé.</p>}
+        <ul className="m-0 grid list-none gap-3 p-0">
+          {list?.past.map(e => (
+            <li key={e.id} className="min-w-0 break-words">
+              <Link href={`/evenements/${e.id}`} className="font-semibold text-cyan hover:underline">{e.title}</Link>{" "}
+              <span className="text-sm text-muted">{eventDate(e.starts_at)}{e.status === "cancelled" ? " · annulé" : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  )
+}

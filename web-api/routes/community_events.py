@@ -1,0 +1,221 @@
+"""Événements : le site lit la base ; tout ce qui touche Discord passe par le bot.
+
+Les dates saisies sont des heures de Paris, quel que soit le fuseau du navigateur.
+"""
+import json
+from datetime import datetime
+from typing import Literal, Optional
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from pydantic import BaseModel, Field
+
+import bot_client
+import database as db
+from limiter import limiter
+from middleware.auth_middleware import (get_current_user, get_optional_user, has_permission,
+                                        require_any_permission, require_permission)
+
+router = APIRouter(prefix="/community-events", tags=["community-events"])
+PARIS = ZoneInfo("Europe/Paris")
+EventId = Path(ge=1, le=2_147_483_647)
+SNOWFLAKE = r"^\d{1,19}$"
+
+_SIGNUP_REFUSALS = {
+    "full": (409, "L'événement est complet."),
+    "started": (409, "L'événement a commencé : les inscriptions sont closes."),
+    "ended": (409, "Cet événement est terminé."),
+    "cancelled": (409, "Cet événement est annulé."),
+    "not_found": (404, "Événement introuvable."),
+    "not_member": (403, "Rejoins d'abord le serveur Discord."),
+}
+_WRITE_REFUSALS = {"invalid": 422, "not_configured": 409, "failed": 502}
+
+_SELECT = (
+    "SELECT e.id, e.guild_id, e.title, e.description, e.game_key, g.name AS game_name, e.starts_at, e.ends_at, "
+    "e.capacity, e.organizer_id, COALESCE(u.nickname, u.username) AS organizer_name, e.status, "
+    "e.voice_channel_id, e.report, "
+    "(SELECT count(*) FROM community_event_signups s WHERE s.event_id = e.id AND s.answer = 'yes') AS yes_count, "
+    "(SELECT count(*) FROM community_event_signups s WHERE s.event_id = e.id AND s.answer = 'maybe') "
+    "AS maybe_count, "
+    "(SELECT s.answer FROM community_event_signups s WHERE s.event_id = e.id AND s.user_id = $1) AS my_answer "
+    "FROM community_events e LEFT JOIN site_games g ON g.key = e.game_key "
+    "LEFT JOIN user_voice_data u ON u.user_id = e.organizer_id ")
+
+
+def _user_id(user: Optional[dict]) -> Optional[int]:
+    return int(user["sub"]) if user else None
+
+
+def _event(row, user: Optional[dict]) -> dict:
+    voice = row["voice_channel_id"] if user else None  # lien réservé aux personnes connectées
+    return {
+        "id": row["id"], "title": row["title"], "description": row["description"],
+        "game_key": row["game_key"], "game_name": row["game_name"],
+        "starts_at": row["starts_at"].isoformat(), "ends_at": row["ends_at"].isoformat(),
+        "capacity": row["capacity"], "organizer_name": row["organizer_name"] if user else None, "status": row["status"],
+        "yes_count": row["yes_count"], "maybe_count": row["maybe_count"], "my_answer": row["my_answer"],
+        "voice_url": (f"https://discord.com/channels/{row['guild_id']}/{voice}"
+                      if voice and row["status"] == "scheduled" else None),
+    }
+
+
+@router.get("")
+async def list_events(user: Optional[dict] = Depends(get_optional_user)):
+    upcoming = await db.fetch(
+        _SELECT + "WHERE e.status = 'scheduled' AND e.ends_at > now() ORDER BY e.starts_at LIMIT 100",
+        _user_id(user))
+    past = await db.fetch(
+        _SELECT + "WHERE e.status <> 'scheduled' OR e.ends_at <= now() ORDER BY e.starts_at DESC LIMIT 30",
+        _user_id(user))
+    return {"upcoming": [_event(r, user) for r in upcoming], "past": [_event(r, user) for r in past]}
+
+
+# ── Administration (déclarée avant « /{event_id} ») ──────────────────────────
+
+@router.get("/admin")
+async def admin_overview(user: dict = Depends(get_current_user)):
+    require_any_permission(user, "events.manage", "settings.manage")
+    config = await db.fetchrow(
+        "SELECT announce_channel_id, category_id, max_minutes FROM community_event_config") or {}
+    games = await db.fetch("SELECT key, name FROM site_games WHERE active AND NOT archived ORDER BY position")
+    announce, category = config.get("announce_channel_id"), config.get("category_id")
+    return {"config": {"announce_channel_id": str(announce) if announce else None,
+                       "category_id": str(category) if category else None,
+                       "max_minutes": config.get("max_minutes", 240)},
+            "games": [dict(g) for g in games]}
+
+
+class ConfigIn(BaseModel):
+    announce_channel_id: Optional[str] = Field(default=None, pattern=SNOWFLAKE)
+    category_id: Optional[str] = Field(default=None, pattern=SNOWFLAKE)
+    max_minutes: int = Field(ge=15, le=240)
+
+
+@router.put("/admin/config")
+@limiter.limit("10/minute")
+async def set_config(request: Request, body: ConfigIn, user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    await db.execute(
+        "UPDATE community_event_config SET announce_channel_id = $1, category_id = $2, max_minutes = $3",
+        int(body.announce_channel_id) if body.announce_channel_id else None,
+        int(body.category_id) if body.category_id else None, body.max_minutes)
+    return {"ok": True}
+
+
+# ── Un événement ─────────────────────────────────────────────────────────────
+
+@router.get("/{event_id}")
+async def get_event(event_id: int = EventId, user: Optional[dict] = Depends(get_optional_user)):
+    row = await db.fetchrow(_SELECT + "WHERE e.id = $2", _user_id(user), event_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Événement introuvable.")
+    report = row["report"]
+    report = json.loads(report) if isinstance(report, str) else report
+    signups, attendees = [], []
+    if user:  # les pseudos ne sont montrés qu'aux personnes connectées
+        signups = await db.fetch(
+            "SELECT s.answer, COALESCE(u.nickname, u.username, 'Membre') AS name FROM community_event_signups s "
+            "LEFT JOIN user_voice_data u ON u.user_id = s.user_id WHERE s.event_id = $1 ORDER BY s.signed_at",
+            event_id)
+        if report and report["attended"]:
+            known = await db.fetch(
+                "SELECT user_id, COALESCE(nickname, username) AS name FROM user_voice_data "
+                "WHERE user_id = ANY($1::bigint[])", report["attended"])
+            names = {r["user_id"]: r["name"] for r in known}
+            attendees = [names.get(u) or "Membre" for u in report["attended"]]
+    event = _event(row, user)
+    event["signups"] = [dict(s) for s in signups]
+    event["can_manage"] = has_permission(user, "events.manage")
+    event["report"] = None if not report else {
+        "attended_count": len(report["attended"]), "attendees": attendees,
+        "yes_total": report["yes_total"], "yes_attended": report["yes_attended"],
+        "peak": report["peak"], "duration_seconds": report["duration_seconds"]}
+    return event
+
+
+async def _relay(path: str, payload: dict) -> dict:
+    # Une annulation ou un report prévient chaque inscrit en MP : le bot peut mettre du temps.
+    result = await bot_client.bot_post(path, json=payload, timeout=60)
+    if result is None:
+        raise HTTPException(status_code=502,
+                            detail="Le bot est injoignable : vérifie la liste avant de réessayer.")
+    return result
+
+
+async def _write(path: str, payload: dict) -> dict:
+    result = await _relay(path, payload)
+    if result.get("status") != "ok":
+        raise HTTPException(status_code=_WRITE_REFUSALS.get(result.get("status"), 502),
+                            detail=result.get("error") or "Réponse inattendue du bot.")
+    return {"id": result["id"]}
+
+
+class SignupIn(BaseModel):
+    answer: Literal["yes", "maybe", "no"]
+
+
+@router.put("/{event_id}/signup")
+@limiter.limit("10/minute")
+async def signup(request: Request, body: SignupIn, event_id: int = EventId,
+                 user: dict = Depends(get_current_user)):
+    result = await _relay(f"/community-events/{event_id}/signup",
+                          {"user_id": int(user["sub"]), "answer": body.answer})
+    if result.get("status") != "ok":
+        code, detail = _SIGNUP_REFUSALS.get(result.get("status"), (502, "Réponse inattendue du bot."))
+        raise HTTPException(status_code=code, detail=detail)
+    return {"ok": True}
+
+
+def _paris_iso(value: datetime) -> str:
+    """Heure de Paris saisie sans fuseau ; un fuseau explicite est respecté."""
+    return (value if value.tzinfo else value.replace(tzinfo=PARIS)).isoformat()
+
+
+class EventIn(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=1000)
+    game_key: Optional[str] = Field(default=None, max_length=32)
+    starts_at: datetime
+    minutes: int = Field(ge=15, le=240)
+    capacity: Optional[int] = Field(default=None, ge=1, le=99)
+
+
+class EventPatch(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    game_key: Optional[str] = Field(default=None, max_length=32)
+    starts_at: Optional[datetime] = None
+    minutes: Optional[int] = Field(default=None, ge=15, le=240)
+    capacity: Optional[int] = Field(default=None, ge=1, le=99)
+
+
+@router.post("")
+@limiter.limit("5/minute")
+async def create_event(request: Request, body: EventIn, user: dict = Depends(get_current_user)):
+    require_permission(user, "events.manage")
+    return await _write("/community-events", {
+        **body.model_dump(exclude={"starts_at"}), "starts_at": _paris_iso(body.starts_at),
+        "actor_id": int(user["sub"])})
+
+
+@router.patch("/{event_id}")
+@limiter.limit("10/minute")
+async def update_event(request: Request, body: EventPatch, event_id: int = EventId,
+                       user: dict = Depends(get_current_user)):
+    require_permission(user, "events.manage")
+    # Seuls les champs envoyés changent ; ``null`` efface le jeu ou la limite de places.
+    changes = body.model_dump(exclude_unset=True)
+    for key in ("title", "description", "starts_at", "minutes"):
+        if changes.get(key) is None:
+            changes.pop(key, None)
+    if "starts_at" in changes:
+        changes["starts_at"] = _paris_iso(changes["starts_at"])
+    return await _write(f"/community-events/{event_id}/update", changes)
+
+
+@router.post("/{event_id}/cancel")
+@limiter.limit("5/minute")
+async def cancel_event(request: Request, event_id: int = EventId, user: dict = Depends(get_current_user)):
+    require_permission(user, "events.manage")
+    return await _write(f"/community-events/{event_id}/cancel", {})

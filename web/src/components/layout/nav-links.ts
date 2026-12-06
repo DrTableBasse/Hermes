@@ -8,6 +8,7 @@ export const MAIN_LINKS: NavLink[] = [
   { href: "/", label: "Accueil" },
   { href: "/#jeux", label: "Jeux" },
   { href: "/progression", label: "Progression" },
+  { href: "/evenements", label: "Événements" },
   { href: "/hermes", label: "Hermes" },
   { href: "/galerie", label: "Galerie" },
 ]
