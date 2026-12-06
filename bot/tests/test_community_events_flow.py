@@ -755,3 +755,9 @@ def test_create_then_cancel_loop_is_capped(world):
         store.events[event["id"]]["status"] = "cancelled"
     refused = post(guild, starts_at=START + DAY * 27)
     assert refused["status"] == "quota" and "annulés compris" in refused["error"]
+
+
+def test_stage_channel_takes_no_thread_and_mentions_go_to_the_channel():
+    stage = object.__new__(discord.StageChannel)
+    assert not flow._takes_threads(stage) and not flow._takes_threads(object.__new__(discord.VoiceChannel))
+    assert flow._takes_threads(object.__new__(discord.TextChannel))

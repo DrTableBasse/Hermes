@@ -125,6 +125,11 @@ async def _quota_problem(config: dict, organizer_id: int, starts_at, before=None
     return None
 
 
+def _takes_threads(channel) -> bool:
+    """Un salon de conférence ou un vocal n'accepte pas de fil : les mentions partent alors dans le salon."""
+    return not isinstance(channel, (discord.StageChannel, discord.VoiceChannel))
+
+
 async def _open_thread(guild, event_id: int, message, title: str) -> None:
     """Fil de l'annonce ; celui créé juste avant un arrêt est repris (même identifiant que le message)."""
     try:
@@ -159,6 +164,8 @@ async def _repair_announce(guild, event, now) -> None:
     channel = guild.get_channel(event["channel_id"] or 0) or announce
     if channel is None:
         return
+    if event["message_id"] and not _takes_threads(channel):
+        return  # annonce en place, pas de fil possible : rien à rétablir (pas de retentative chaque minute)
     try:
         if event["message_id"]:
             message = channel.get_partial_message(event["message_id"])
@@ -170,7 +177,8 @@ async def _repair_announce(guild, event, now) -> None:
                     view=views.signup_view(event, now), allowed_mentions=NONE)
             await ce.set_message(event["id"], channel.id, message.id)
             event.update(channel_id=channel.id, message_id=message.id)
-        await _open_thread(guild, event["id"], message, event["title"])
+        if _takes_threads(channel):
+            await _open_thread(guild, event["id"], message, event["title"])
     except discord.HTTPException as e:
         logger.warning("Annonce de l'événement %s non rétablie : %s", event["id"], e)
 
@@ -241,7 +249,8 @@ async def create(guild, actor_id: int, *, title: str, description: str, game_key
             return {"status": "failed", "error": "Je ne peux pas écrire dans le salon d'annonce : "
                                                  "rien n'a été créé."}
         await ce.set_message(event_id, announce.id, message.id)
-        await _open_thread(guild, event_id, message, title.strip())
+        if _takes_threads(announce):
+            await _open_thread(guild, event_id, message, title.strip())
     return {"status": "ok", "id": event_id}
 
 
@@ -477,11 +486,12 @@ async def _warn(event, channel, now) -> None:
 # ── Rappels, début, clôture ──────────────────────────────────────────────────
 
 async def _announce_start(guild, event, user_ids: list[int]) -> None:
-    """Seules mentions du système : les inscrits « Je viens », dans le fil."""
-    if not event["thread_id"] or not user_ids:
+    """Seules mentions du système : les inscrits « Je viens », dans le fil (le salon, sans fil possible)."""
+    target = event["thread_id"] or event["channel_id"]
+    if not target or not user_ids:
         return
     try:
-        thread = await _destination(guild, event["thread_id"])
+        thread = await _destination(guild, target)
         link = f" <#{event['voice_channel_id']}>" if event["voice_channel_id"] else ""
         for batch in ce.mention_batches(user_ids):
             await thread.send(
