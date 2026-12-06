@@ -86,3 +86,10 @@ def test_get_bool_desactive_par_defaut(monkeypatch):
     assert settings.get_bool("bot_start_message") is True
     monkeypatch.setattr(settings, "_cache", {"bot_start_message": "false"})
     assert settings.get_bool("bot_start_message") is False
+
+
+def test_reglages_des_anniversaires():
+    from utils.settings_registry import G_CHANNELS, G_ROLES, SETTINGS
+    channel, role = SETTINGS["birthday_channel"], SETTINGS["birthday_role"]
+    assert (channel.group, channel.kind, channel.channel_name) == (G_CHANNELS, "channel", None)
+    assert (role.group, role.kind, role.default) == (G_ROLES, "role", None)

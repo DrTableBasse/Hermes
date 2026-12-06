@@ -60,6 +60,7 @@ _DEFS = [
        channel_name="tickets", channel_type="text", public=True),
     _s("game_forums_category", "Catégorie des forums de jeux", G_CHANNELS, "category",
        env="GAME_FORUMS_CATEGORY_ID", channel_name="Jeux", channel_type="category"),
+    _s("birthday_channel", "Salon des anniversaires", G_CHANNELS, "channel"),
     _s("ticket_category", "Catégorie des tickets", G_CHANNELS, "category",
        env="TICKET_CATEGORY_ID", channel_name="Tickets", channel_type="category"),
     # Journaux
@@ -92,6 +93,7 @@ _DEFS = [
        G_ROLES, "text", env="AUTHORIZED_ROLES"),
     _s("staff_roles", "Rôles du staff (identifiants séparés par des virgules)",
        G_ROLES, "text"),
+    _s("birthday_role", "Rôle d'anniversaire", G_ROLES, "role"),
     _s("role_batman", "Rôle Batman", G_ROLES, "role", env="ROLE_BATMAN"),
     _s("role_level_5", "Rôle du niveau 5", G_XP, "role", env="ROLE_LEVEL_5"),
     _s("role_level_10", "Rôle du niveau 10", G_XP, "role", env="ROLE_LEVEL_10"),
