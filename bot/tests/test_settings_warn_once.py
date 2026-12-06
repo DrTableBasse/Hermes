@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import settings  # noqa: E402
+from utils.core import settings  # noqa: E402
 
 
 class FakeGuild:

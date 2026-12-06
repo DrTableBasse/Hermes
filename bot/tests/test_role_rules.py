@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.role_rules import (  # noqa: E402
+from utils.access.role_rules import (  # noqa: E402
     CONDITIONS, MemberStats, Rule, find_conflicts, matches, plan_changes,
 )
 

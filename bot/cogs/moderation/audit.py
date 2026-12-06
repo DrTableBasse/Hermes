@@ -6,13 +6,13 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.embed_style import voice_time
-from utils.database import (
+from utils.core.embed_style import voice_time
+from utils.core.database import (
     voice_manager, message_stats_manager, xp_manager,
     db_manager, bump_manager, invite_manager,
 )
-from utils.decorators import administration_only
-from utils.embed_style import hermes_embed, Colors
+from utils.core.decorators import administration_only
+from utils.core.embed_style import hermes_embed, Colors
 
 logger = logging.getLogger(__name__)
 

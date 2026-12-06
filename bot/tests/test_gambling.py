@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import discord
 import pytest
 
-from cogs.system import gambling
+from cogs.economy import gambling
 
 
 def run(coro):

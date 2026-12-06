@@ -1,8 +1,8 @@
 import asyncio
 from datetime import date
 
-from utils import database
-from utils.embed_style import voice_time
+from utils.core import database
+from utils.core.embed_style import voice_time
 
 
 def test_voice_time_has_a_single_shape():

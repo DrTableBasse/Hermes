@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import moderation_report as mr  # noqa: E402
+from utils.moderation import moderation_report as mr  # noqa: E402
 
 run = asyncio.run
 

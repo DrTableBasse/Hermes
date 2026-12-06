@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import api  # noqa: E402
-from utils import voice_rooms as rooms  # noqa: E402
+from utils.economy import voice_rooms as rooms  # noqa: E402
 
 
 def test_renew_abandon_and_end_reach_the_bot(monkeypatch):

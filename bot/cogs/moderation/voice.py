@@ -6,11 +6,11 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from utils.embed_style import voice_time
-from utils.command_manager import command_enabled
-from utils.database import voice_manager, db_manager, streak_manager, quest_manager, notification_manager, achievement_manager
-from utils.logging import log_voice_event
-from utils.embed_style import hermes_embed, leaderboard_embed, Colors
+from utils.core.embed_style import voice_time
+from utils.access.command_manager import command_enabled
+from utils.core.database import voice_manager, db_manager, streak_manager, quest_manager, notification_manager, achievement_manager
+from utils.core.logging import log_voice_event
+from utils.core.embed_style import hermes_embed, leaderboard_embed, Colors
 
 logger = logging.getLogger(__name__)
 

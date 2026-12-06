@@ -1,4 +1,4 @@
-"""Validations des jeux côté web-api (étape 4, tâche 4) : copie identique de ``bot/utils/games.py``.
+"""Validations des jeux côté web-api (étape 4, tâche 4) : copie identique de ``bot/utils/community/games.py``.
 
 1. La source des fonctions recopiées est identique à celle du bot (lecture AST, sans importer
    discord.py) : une correction d'un côté qui oublie l'autre fait échouer ce test.
@@ -13,7 +13,7 @@ import game_rules
 from game_rules import COMMAND_RE, NOTIFICATION_EMOJIS, validate_command_name, validate_emoji
 
 ROOT = Path(__file__).resolve().parents[2]
-BOT_GAMES = ROOT / "bot/utils/games.py"
+BOT_GAMES = ROOT / "bot/utils/community/games.py"
 WEB_GAMES = Path(game_rules.__file__)
 NOTIFICATIONS = set(NOTIFICATION_EMOJIS)
 
@@ -38,12 +38,12 @@ def test_copie_identique_au_bot():
     assert {"validate_command_name", "validate_emoji", "_is_single_unicode_emoji", "COMMAND_RE",
             "_CUSTOM_EMOJI", "_EMOJI_RANGES"} <= copied
     for name in sorted(copied):
-        assert name in bot, f"{name} absent de bot/utils/games.py"
-        assert web[name] == bot[name], f"{name} diffère de bot/utils/games.py"
+        assert name in bot, f"{name} absent de bot/utils/community/games.py"
+        assert web[name] == bot[name], f"{name} diffère de bot/utils/community/games.py"
 
 
 def test_emojis_de_notification_identiques_au_bot():
-    tree = ast.parse((ROOT / "bot/cogs/system/reaction_roles.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "bot/cogs/community/reaction_roles.py").read_text(encoding="utf-8"))
     node = next(n for n in tree.body if isinstance(n, ast.AnnAssign)
                 and getattr(n.target, "id", "") == "NOTIFICATION_ROLES")
     assert tuple(ast.literal_eval(node.value)) == NOTIFICATION_EMOJIS

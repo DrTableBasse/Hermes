@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import shop  # noqa: E402
+from utils.economy import shop  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -297,7 +297,7 @@ class StreakDb:
     (2, True, 6, 1), (2, False, 1, 0), (3, True, 1, 0), (1, True, 6, 0),
 ])
 def test_the_shield_saves_exactly_one_missed_day(gap, shield, streak, used):
-    from utils.database import StreakManager
+    from utils.core.database import StreakManager
     d = StreakDb(gap, shield)
     assert run(StreakManager(d).update_voice_streak(9))["streak"] == streak
     assert d.used == used
@@ -385,7 +385,7 @@ def test_a_boost_multiplies_xp_and_never_coins(monkeypatch, uncapped):
     ({"status": "funds", "balance": 0}, "infini"),
 ])
 def test_donner_always_answers_and_explains_the_infinite_wallet(monkeypatch, db, outcome, expected):
-    from cogs.system import shop as cog
+    from cogs.economy import shop as cog
     sent = []
 
     async def give(*a):
@@ -463,7 +463,7 @@ def test_xp_and_coins_are_capped_independently(monkeypatch, granted, xp_added, c
 
 
 def test_quest_coins_are_not_paid_twice_by_the_xp_path(db):
-    from utils import activity
+    from utils.gamification import activity
     assert run(activity.grant(1, "quest", 60)) == (60, 0)
     run(shop.earn(1, 60, "quest"))
     assert not db.sql("wafi_move")
@@ -499,7 +499,7 @@ def test_a_redeployed_quest_pays_nothing_and_the_next_period_pays(db, monkeypatc
 
 
 def test_catch_up_ignores_unpayable_quests():
-    from utils.database import QuestManager
+    from utils.core.database import QuestManager
     seen = []
 
     async def fetch(sql, *a):
@@ -516,7 +516,7 @@ def test_a_bump_pays_through_the_capped_move(db):
 
 
 def test_expired_quests_are_switched_off_before_anything_else(db):
-    from utils.database import QuestManager
+    from utils.core.database import QuestManager
     db.other = 1  # les quêtes courantes existent déjà
     run(QuestManager(db).create_weekly_quests())
     assert "week_end < $1" in db.calls[0][0] and "is_active = FALSE" in db.calls[0][0]
@@ -596,7 +596,7 @@ def test_quests_command_does_not_promise_a_reward_already_paid(monkeypatch):
 
 
 def test_progress_tells_which_quests_were_already_rewarded():
-    from utils.database import QuestManager
+    from utils.core.database import QuestManager
     seen = []
 
     async def fetch(sql, *a):

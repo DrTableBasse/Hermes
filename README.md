@@ -18,7 +18,7 @@ Cinq conteneurs Docker (`compose.yml`) sur un réseau interne `hermes` :
 
 ```
 .
-├── bot/            # Bot Discord : main.py, api.py, cogs/{fun,gamification,moderation,system,utilities}/, utils/, tests/
+├── bot/            # Bot Discord : main.py, api.py, cogs/<domaine>/, utils/<domaine>/, tests/ (domaines : bot/CLAUDE.md)
 ├── web-api/        # API REST : main.py, routes/, middleware/, tests/
 ├── web/            # Site Next.js : src/app/[locale]/, src/components/, src/lib/
 ├── backup/         # Service de sauvegarde (run.sh, restore.sh, lib/)

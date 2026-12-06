@@ -11,8 +11,8 @@ import discord  # noqa: E402
 import pytest  # noqa: E402
 from discord import app_commands  # noqa: E402
 
-from utils import command_permissions as cp  # noqa: E402
-from utils.decorators import administration_only  # noqa: E402
+from utils.access import command_permissions as cp  # noqa: E402
+from utils.core.decorators import administration_only  # noqa: E402
 
 ADMIN_ROLE, VIP, MEMBRE, SUPPRIME = 40, 15, 10, 777
 OWNER_ID = 999

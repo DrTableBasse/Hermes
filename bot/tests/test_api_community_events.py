@@ -10,7 +10,7 @@ import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
 import api  # noqa: E402
-from utils import community_events_flow as flow  # noqa: E402
+from utils.community import community_events_flow as flow  # noqa: E402
 
 
 def test_routes_reach_the_flow(monkeypatch):

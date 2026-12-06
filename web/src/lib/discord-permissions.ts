@@ -1,4 +1,4 @@
-/** Catalogue des permissions Discord : copie de bot/utils/permission_catalog.py (un test vérifie l'identité). */
+/** Catalogue des permissions Discord : copie de bot/utils/access/permission_catalog.py (un test vérifie l'identité). */
 export const PERMISSION_FAMILIES: { family: string; permissions: { key: string; label: string }[] }[] = [
   {
     family: "Général",

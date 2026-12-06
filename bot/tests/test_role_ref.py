@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.role_ref import role_ref  # noqa: E402
+from utils.access.role_ref import role_ref  # noqa: E402
 
 
 def test_stored_id_is_used_alone():

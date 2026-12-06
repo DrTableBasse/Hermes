@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import shop  # noqa: E402
+from utils.economy import shop  # noqa: E402
 
 VIP = 1336395680209698997
 OPENS = "Ce rôle ouvre un salon ou y donne des pouvoirs."
@@ -76,7 +76,7 @@ def test_make_permanent_returns_the_role_names(monkeypatch):
     (["A", "B"], "✅ Définitif pour Zed : A, B. Les pièces ne sont pas rendues."),
 ])
 def test_role_definitif_answer(monkeypatch, names, expected):
-    from cogs.system import shop as cog
+    from cogs.economy import shop as cog
     said = []
 
     async def defer(**k):

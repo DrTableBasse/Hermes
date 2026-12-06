@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import discord
 from aiohttp import web
 
-from utils import health_alerts, settings
-from utils.alerting import DownTracker
+from utils.core import health_alerts, settings
+from utils.core.alerting import DownTracker
 
 
 def run(coro):
@@ -128,7 +128,7 @@ def test_aucun_salon_ne_leve_pas(monkeypatch):
 
 import io
 
-from utils import alert_format
+from utils.core import alert_format
 
 PING = "279205522970902528"
 NOW = datetime(2026, 11, 30, 20, 4, tzinfo=timezone.utc)

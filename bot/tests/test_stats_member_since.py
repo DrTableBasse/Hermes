@@ -6,7 +6,7 @@ from types import SimpleNamespace as N
 import pytest
 
 from cogs.gamification import stats as stats_module
-from utils import command_manager
+from utils.access import command_manager
 
 TODAY = date(2026, 12, 5)
 RECORDED = datetime(2022, 3, 12, 10, tzinfo=timezone.utc)

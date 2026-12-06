@@ -152,9 +152,9 @@ def _flags(role_id):
     return sorted(dp.value_to_flags(role["permissions"]))
 
 
-# ── Catalogue : copie fidèle de bot/utils/permission_catalog.py ────────────
+# ── Catalogue : copie fidèle de bot/utils/access/permission_catalog.py ────────────
 
-BOT_CATALOG = Path(__file__).resolve().parents[2] / "bot" / "utils" / "permission_catalog.py"
+BOT_CATALOG = Path(__file__).resolve().parents[2] / "bot" / "utils" / "access" / "permission_catalog.py"
 
 
 @pytest.mark.skipif(not BOT_CATALOG.exists(), reason="code du bot absent (image web-api)")

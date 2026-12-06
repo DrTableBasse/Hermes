@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.live_stats import MemberView, MessageCounter, summarize  # noqa: E402
+from utils.server.live_stats import MemberView, MessageCounter, summarize  # noqa: E402
 
 ROLES = {"lol": "League of Legends", "dbd": "Dead by Daylight"}
 

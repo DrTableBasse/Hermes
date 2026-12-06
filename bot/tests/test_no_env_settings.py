@@ -1,4 +1,4 @@
-"""Les réglages du registre se lisent en base (utils.settings), jamais dans l'environnement."""
+"""Les réglages du registre se lisent en base (utils.core.settings), jamais dans l'environnement."""
 import os
 import re
 import sys
@@ -6,12 +6,12 @@ import sys
 BOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BOT_DIR)
 
-from utils.settings_registry import SETTINGS  # noqa: E402
+from utils.core.settings_registry import SETTINGS  # noqa: E402
 
 # Seuls ces fichiers lisent les anciens noms : l'amorçage depuis .env et le registre lui-même.
 _ALLOWED = {
-    os.path.join("utils", "settings.py"),
-    os.path.join("utils", "settings_registry.py"),
+    os.path.join("utils", "core", "settings.py"),
+    os.path.join("utils", "core", "settings_registry.py"),
 }
 # Tout littéral égal à un ancien nom : couvre getenv('X') comme les noms passés à un
 # assistant (ex. _get_channel_id('ADMIN_LOG_CHANNEL_ID')) avant d'atteindre getenv.
@@ -40,4 +40,4 @@ def _offenders() -> list[str]:
 
 def test_no_registry_env_read_in_code():
     offenders = _offenders()
-    assert not offenders, "Lectures d'environnement à migrer vers utils.settings :\n" + "\n".join(offenders)
+    assert not offenders, "Lectures d'environnement à migrer vers utils.core.settings :\n" + "\n".join(offenders)

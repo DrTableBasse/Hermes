@@ -23,7 +23,7 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from utils import ticket_chat  # noqa: E402
+from utils.tickets import ticket_chat  # noqa: E402
 
 
 TOKEN = "jeton-de-test"

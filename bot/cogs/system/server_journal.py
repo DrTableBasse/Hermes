@@ -10,8 +10,8 @@ from typing import Optional
 import discord
 from discord.ext import commands
 
-from utils.audit_events import record
-from utils.server_events import VOICE_FLAG_ATTRS, message_snapshot, voice_actions
+from utils.moderation.audit_events import record
+from utils.moderation.server_events import VOICE_FLAG_ATTRS, message_snapshot, voice_actions
 
 logger = logging.getLogger(__name__)
 

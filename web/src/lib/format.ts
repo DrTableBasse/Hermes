@@ -151,7 +151,7 @@ function parisDayParts(date: Date): { year: number; month: number; day: number }
 
 /**
  * « Membre depuis le 12/03/2022 (2 ans) » : même texte que `member_since_text` du bot
- * (`bot/utils/tenure.py`). Années pleines au jour de Paris ; un 29 février est atteint le 1er mars.
+ * (`bot/utils/community/tenure.py`). Années pleines au jour de Paris ; un 29 février est atteint le 1er mars.
  */
 export function formatMemberSince(iso: string, now: Date): string {
   const joined = parisDayParts(new Date(iso))

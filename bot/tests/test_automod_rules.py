@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.automod_rules import (  # noqa: E402
+from utils.moderation.automod_rules import (  # noqa: E402
     AutomodConfig, RaidTracker, SpamTracker, check_message, invite_codes,
 )
 

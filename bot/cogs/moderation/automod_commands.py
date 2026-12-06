@@ -6,10 +6,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils import automod_actions, automod_audit, automod_store
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
-from utils.embed_style import Colors, hermes_embed
+from utils.moderation import automod_actions, automod_audit, automod_store
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
+from utils.core.embed_style import Colors, hermes_embed
 
 logger = logging.getLogger(__name__)
 

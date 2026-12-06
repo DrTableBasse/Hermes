@@ -65,7 +65,7 @@ invites_permanent      = Gauge('hermes_invites_permanent',     "Codes d'invitati
 async def refresh(guild=None):
     """Interroge la BDD et met à jour toutes les jauges. guild = discord.Guild or None."""
     try:
-        from utils.database import db_manager
+        from utils.core.database import db_manager
 
         # ── Membres ───────────────────────────────────────────────────────────
         members_total.set(
@@ -253,7 +253,7 @@ async def refresh(guild=None):
             ).set(row['total_xp'])
 
         # ── Invitations ───────────────────────────────────────────────────────
-        from utils.database import invite_manager
+        from utils.core.database import invite_manager
         inv_stats = await invite_manager.get_invite_stats()
         invites_total.set(inv_stats['total_codes'])
         invites_uses_total.set(inv_stats['total_uses'])

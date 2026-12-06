@@ -1,7 +1,7 @@
 """Secrets et infrastructure uniquement.
 
 Les réglages du serveur (salons, rôles, seuils, URL) sont en base : voir
-``utils/settings.py`` et ``utils/settings_registry.py``.
+``utils/core/settings.py`` et ``utils/core/settings_registry.py``.
 """
 import os
 from dotenv import load_dotenv

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import ads  # noqa: E402
+from utils.economy import ads  # noqa: E402
 
 
 class DB:

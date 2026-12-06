@@ -10,8 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import birthdays, settings  # noqa: E402
-from utils.tenure import PARIS  # noqa: E402
+from utils.community import birthdays  # noqa: E402
+from utils.core import settings
+from utils.community.tenure import PARIS  # noqa: E402
 
 CHANNEL_ID, ROLE_ID = 500, 600
 
@@ -403,15 +404,15 @@ def test_http_failure_is_retried_later(env):
 # ── Cog ──────────────────────────────────────────────────────────────────────
 
 def test_commands_are_toggleable():
-    from cogs.system.birthdays import Birthdays
-    from utils.command_manager import toggleable_names
+    from cogs.community.birthdays import Birthdays
+    from utils.access.command_manager import toggleable_names
 
     names = toggleable_names(Birthdays.__cog_app_commands__)
     assert set(names) == {"anniversaire definir", "anniversaire retirer", "anniversaire voir"}
 
 
 def test_concurrent_passes_pay_and_announce_once(env, monkeypatch):
-    from cogs.system import birthdays as cog_module
+    from cogs.community import birthdays as cog_module
 
     monkeypatch.setenv("GUILD_ID", "1")
     monkeypatch.setattr(cog_module.discord.utils, "utcnow", lambda: NOW)

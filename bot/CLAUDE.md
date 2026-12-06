@@ -6,21 +6,36 @@ Guidance for the Discord bot (`bot/`). Loaded when working under this directory.
 
 ## Cog System
 
-Cogs live in `bot/cogs/{fun,gamification,moderation,system,utilities}/`. Auto-discovered by `bot/utils/constants.py::cogs_names()` — every `.py` file in those directories is loaded. No manual registration needed.
+Cogs live in `bot/cogs/<domain>/` and helpers in `bot/utils/<domain>/`, with the same domains:
+
+| Domain | `cogs/` | `utils/` |
+|---|---|---|
+| `core` | — | database, settings, logging, alerts, constants, decorators |
+| `access` | — | command toggles and permissions, role rules |
+| `moderation` | warn, kick, automod, appeals, reports… | automod, appeals, member checks, audit |
+| `tickets` | ticket manager, ticket panel | ticket types, chat, transcripts |
+| `economy` | shop, gambling, ads, voice rooms | WafiPiece, raffles/bets, ads, voice rooms |
+| `community` | events, birthdays, tenure, welcome, bump, invites, reaction roles, gallery | events, birthdays, tenure, games, gallery |
+| `gamification` | XP, quests, streaks, achievements | achievement images, activity, grades |
+| `server` | — | channel templates, channels API, live stats |
+| `system` | journals, health, metrics, role engine, command management | — |
+| `fun`, `utilities` | jokes, confessions, games, anime, info | — |
+
+Cogs are auto-discovered by `bot/utils/core/constants.py::cogs_names()` from the folders in `COG_DIRECTORIES` (a new cog folder must be added there) — every `.py` file in them is loaded. No manual registration needed. A new helper goes in the `utils/<domain>/` of its feature; imports are always absolute (`from utils.economy import shop`).
 
 ### Adding a command
 
 1. Create `bot/cogs/<category>/my_command.py`
 2. Implement `async def setup(bot): await bot.add_cog(MyCog(bot))`
-3. Use `@command_enabled()` from `bot/utils/command_manager.py` to gate execution
-4. Use `@administration_only()` from `bot/utils/decorators.py` for privileged commands
+3. Use `@command_enabled()` from `bot/utils/access/command_manager.py` to gate execution
+4. Use `@administration_only()` from `bot/utils/core/decorators.py` for privileged commands
 5. Restart the bot — cog loads and slash commands sync automatically
 
 ### Mandatory command pattern
 
 ```python
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
 
 class MyCog(commands.Cog):
     @app_commands.command()
@@ -34,7 +49,7 @@ class MyCog(commands.Cog):
 
 ---
 
-## Database Layer (`bot/utils/database.py`)
+## Database Layer (`bot/utils/core/database.py`)
 
 Global `asyncpg` pool shared across the process; manager singletons are initialized at import time.
 
@@ -59,7 +74,7 @@ Anything that touches the DB or bot state must come after step 3.
 
 ---
 
-## Logging (`bot/utils/logging.py`)
+## Logging (`bot/utils/core/logging.py`)
 
 Structured logging via Discord embeds. Channel resolution priority:
 - Specialized env var (e.g. `VOICE_LOG_CHANNEL_ID`) → falls back to `LOG_CHANNEL_ID`

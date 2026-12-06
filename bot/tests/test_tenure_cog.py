@@ -5,8 +5,8 @@ from types import SimpleNamespace as N
 
 import pytest
 
-from cogs.system import tenure as tenure_module
-from utils import settings
+from cogs.community import tenure as tenure_module
+from utils.core import settings
 
 TODAY = date(2026, 12, 5)
 CHANNEL_ID = 500

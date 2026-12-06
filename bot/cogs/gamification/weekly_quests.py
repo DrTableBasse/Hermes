@@ -6,10 +6,10 @@ from discord.ext import commands, tasks
 from datetime import time
 from typing import Optional
 from zoneinfo import ZoneInfo
-from utils.database import quest_manager, db_manager, notification_manager
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
-from utils.embed_style import hermes_embed, progress_bar, Colors
+from utils.core.database import quest_manager, db_manager, notification_manager
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
+from utils.core.embed_style import hermes_embed, progress_bar, Colors
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ class WeeklyQuestsCog(commands.Cog):
 
     async def _check_quest_achievements(self, user_id: int):
         try:
-            from utils.database import achievement_manager
+            from utils.core.database import achievement_manager
             notifier = self.bot.get_cog('AchievementsNotifier')
             if notifier:
                 total = await db_manager.fetchval(

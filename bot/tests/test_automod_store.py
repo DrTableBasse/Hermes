@@ -7,8 +7,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import automod_store  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.moderation import automod_store  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 
 class FakeDb:

@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.games import (  # noqa: E402
+from utils.community.games import (  # noqa: E402
     COMMAND_RE, LEGACY_FORUM_NAMES, forum_name, forum_overwrites,
     validate_command_name, validate_emoji,
 )
@@ -140,7 +140,7 @@ def test_surcharges_sans_role_ni_staff_ni_bot():
 
 def test_dangerous_permissions_pure():
     import discord
-    from utils.games import has_dangerous_permissions
+    from utils.community.games import has_dangerous_permissions
     assert not has_dangerous_permissions(discord.Permissions(6479531585))
     assert not has_dangerous_permissions(discord.Permissions(0))
     for name in ("administrator", "manage_roles", "mention_everyone", "view_guild_insights",

@@ -3,8 +3,8 @@ import os
 import logging
 import discord
 from discord.ext import commands
-from utils import settings
-from utils.embed_style import hermes_embed, Colors
+from utils.core import settings
+from utils.core.embed_style import hermes_embed, Colors
 
 logger = logging.getLogger(__name__)
 FIELD_LIMIT = 1024

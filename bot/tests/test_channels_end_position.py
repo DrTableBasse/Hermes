@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 import discord
 
-from utils import channels_api
+from utils.server import channels_api
 
 
 def _ch(cid, kind, category_id=None, position=0):

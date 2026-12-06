@@ -1,6 +1,6 @@
 """Règles de rôles automatiques appliquées par le bot (évènements, aperçu, réconciliation).
 
-Le calcul est dans ``utils.role_rules`` (pur) ; ce cog lit les règles et les
+Le calcul est dans ``utils.access.role_rules`` (pur) ; ce cog lit les règles et les
 statistiques en base, puis ajoute ou retire les rôles Discord et journalise.
 """
 from __future__ import annotations
@@ -12,12 +12,12 @@ import time
 import discord
 from discord.ext import commands, tasks
 
-from utils import settings
-from utils.audit_events import record
-from utils.database import db_manager
-from utils.grades import load_grades
-from utils.role_rules import MemberStats, Rule, matches, plan_changes
-from utils.tenure import full_years, paris_today
+from utils.core import settings
+from utils.moderation.audit_events import record
+from utils.core.database import db_manager
+from utils.gamification.grades import load_grades
+from utils.access.role_rules import MemberStats, Rule, matches, plan_changes
+from utils.community.tenure import full_years, paris_today
 
 logger = logging.getLogger(__name__)
 

@@ -13,9 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 
 from cogs.moderation import member_check as mc  # noqa: E402
-from utils import member_check_rules as rules  # noqa: E402
-from utils import member_check_store as store  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.moderation import member_check_rules as rules  # noqa: E402
+from utils.moderation import member_check_store as store  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 run = asyncio.run
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
@@ -196,8 +196,8 @@ def click_env(monkeypatch, *, staff=True, row=None, target="present"):
     monkeypatch.setattr(mc.store, "get_by_message", by_message)
     monkeypatch.setattr(mc.store, "decide", decide)
     monkeypatch.setattr(mc.store, "reopen", reopen)
-    monkeypatch.setattr("utils.member_check_actions.store.decide", decide)
-    monkeypatch.setattr("utils.member_check_actions.store.reopen", reopen)
+    monkeypatch.setattr("utils.moderation.member_check_actions.store.decide", decide)
+    monkeypatch.setattr("utils.moderation.member_check_actions.store.reopen", reopen)
     monkeypatch.setattr(mc.automod_actions, "is_staff", lambda m: staff)
 
     async def kick(reason=None):
@@ -256,7 +256,7 @@ def test_kick_is_recorded_before_the_kick_so_the_leave_event_cannot_win(monkeypa
     async def kick(reason=None):
         order.append("kick")
 
-    monkeypatch.setattr("utils.member_check_actions.store.decide", decide)
+    monkeypatch.setattr("utils.moderation.member_check_actions.store.decide", decide)
     inter.guild.get_member(2).kick = kick
     run(view.btn_kick.callback(inter))
     assert order == ["decide", "kick"]
@@ -282,6 +282,6 @@ def test_api_error_while_looking_up_the_member_is_a_failure_not_a_crash(monkeypa
     async def boom(guild, uid):
         raise discord.HTTPException(NS(status=500, reason="x"), "boom")
 
-    monkeypatch.setattr("utils.member_check_actions.automod_actions.find_member", boom)
+    monkeypatch.setattr("utils.moderation.member_check_actions.automod_actions.find_member", boom)
     run(view.btn_kick.callback(inter))
     assert st.decided == [] and "impossible" in inter.response.sent[0].lower()

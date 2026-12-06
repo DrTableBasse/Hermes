@@ -8,10 +8,10 @@ import discord
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from cogs.system import ticket_manager as tm  # noqa: E402
-from cogs.system import ticket_panel as tp  # noqa: E402
-from utils import ticket_types as tt  # noqa: E402
-from utils import command_permissions  # noqa: E402
+from cogs.tickets import ticket_manager as tm  # noqa: E402
+from cogs.tickets import ticket_panel as tp  # noqa: E402
+from utils.tickets import ticket_types as tt  # noqa: E402
+from utils.access import command_permissions  # noqa: E402
 
 run = asyncio.run
 
@@ -254,7 +254,7 @@ def test_panel_command_lives_in_the_staff_group_and_is_admin_only():
 
 
 def test_the_cog_no_longer_exposes_newticket():
-    from cogs.system import ticket_manager as tm
+    from cogs.tickets import ticket_manager as tm
     top_level = {c.name for c in tm.Tickets.__cog_app_commands__}
     assert "newticket" not in top_level
     assert not hasattr(tm, "NewTicketModal")

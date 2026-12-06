@@ -23,9 +23,9 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from utils import automod_actions, automod_audit, automod_store  # noqa: E402
-from utils.automod_audit import AuditGap  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.moderation import automod_actions, automod_audit, automod_store  # noqa: E402
+from utils.moderation.automod_audit import AuditGap  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 TOKEN = "jeton-de-test"
 

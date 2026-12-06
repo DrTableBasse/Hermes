@@ -7,8 +7,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import grades  # noqa: E402
-from utils.grades import DEFAULT_GRADES, grade_for_level, next_grade, load_grades  # noqa: E402
+from utils.gamification import grades  # noqa: E402
+from utils.gamification.grades import DEFAULT_GRADES, grade_for_level, next_grade, load_grades  # noqa: E402
 
 GRADES = DEFAULT_GRADES
 

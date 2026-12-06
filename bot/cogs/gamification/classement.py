@@ -3,12 +3,12 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
-from utils.database import (
+from utils.core.database import (
     voice_manager, message_stats_manager, xp_manager,
     db_manager, streak_manager, bump_manager, invite_manager,
 )
-from utils.command_manager import command_enabled
-from utils.embed_style import leaderboard_embed, voice_time
+from utils.access.command_manager import command_enabled
+from utils.core.embed_style import leaderboard_embed, voice_time
 
 logger = logging.getLogger(__name__)
 

@@ -5,11 +5,11 @@ from datetime import datetime, timezone
 import discord
 from discord.ext import commands
 
-from utils import automod_actions, automod_store
-from utils import member_check_rules as rules
-from utils import member_check_store as store
-from utils.member_check_actions import decide_check
-from utils.embed_style import Colors, hermes_embed
+from utils.moderation import automod_actions, automod_store
+from utils.moderation import member_check_rules as rules
+from utils.moderation import member_check_store as store
+from utils.moderation.member_check_actions import decide_check
+from utils.core.embed_style import Colors, hermes_embed
 
 logger = logging.getLogger(__name__)
 

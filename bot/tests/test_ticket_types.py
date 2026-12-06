@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import ticket_types as tt  # noqa: E402
+from utils.tickets import ticket_types as tt  # noqa: E402
 
 run = asyncio.run
 

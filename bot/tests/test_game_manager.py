@@ -13,8 +13,9 @@ from discord import app_commands
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cogs.fun import game_manager as gm_module  # noqa: E402
-from cogs.system import reaction_roles as rr_module  # noqa: E402
-from utils import command_manager, settings  # noqa: E402
+from cogs.community import reaction_roles as rr_module  # noqa: E402
+from utils.access import command_manager  # noqa: E402
+from utils.core import settings
 
 GUILD = 42
 LEGACY = [  # (clé, nom, couleur, position, émoji) — tels qu'amorcés par la migration 023

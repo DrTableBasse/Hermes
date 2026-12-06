@@ -7,7 +7,7 @@ import discord
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from cogs.system import ticket_manager as tm  # noqa: E402
+from cogs.tickets import ticket_manager as tm  # noqa: E402
 
 run = asyncio.run
 

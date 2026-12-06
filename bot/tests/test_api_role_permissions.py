@@ -25,8 +25,8 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from utils import command_permissions as cp  # noqa: E402
-from utils.decorators import administration_only  # noqa: E402
+from utils.access import command_permissions as cp  # noqa: E402
+from utils.core.decorators import administration_only  # noqa: E402
 
 TOKEN = "jeton-de-test"
 REASON = "via le site par Alice"

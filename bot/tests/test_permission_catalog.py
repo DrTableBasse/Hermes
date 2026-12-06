@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.permission_catalog import (  # noqa: E402
+from utils.access.permission_catalog import (  # noqa: E402
     FAMILIES, escalation_error, flags_to_value, value_to_flags,
 )
 

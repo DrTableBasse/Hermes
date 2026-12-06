@@ -13,10 +13,10 @@ import discord
 from discord.ext import commands, tasks
 
 from config import GUILD_ID
-from utils.audit_events import (
+from utils.moderation.audit_events import (
     attach_deleted_by, attach_discord_entry, map_audit_action, purge_older_than, record, timeout_change,
 )
-from utils.server_events import audit_to_events
+from utils.moderation.server_events import audit_to_events
 
 logger = logging.getLogger(__name__)
 

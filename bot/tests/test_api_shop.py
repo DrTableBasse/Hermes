@@ -8,7 +8,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import api  # noqa: E402
-from utils import shop  # noqa: E402
+from utils.economy import shop  # noqa: E402
 
 H = {"Authorization": "Bearer t"}
 

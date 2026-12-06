@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cogs.system import role_engine as engine_module  # noqa: E402
-from cogs.system import achievements_notifier as notifier_module  # noqa: E402
+from cogs.gamification import achievements_notifier as notifier_module  # noqa: E402
 from cogs.gamification import xp as xp_module  # noqa: E402
 from cogs.moderation import voice as voice_module  # noqa: E402
 

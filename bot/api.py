@@ -93,8 +93,8 @@ async def metrics():
 
 @app.post("/warns", dependencies=[Depends(_require_token)])
 async def add_warn(req: WarnRequest):
-    from utils.database import warn_manager
-    from utils.embed_style import send_sanction_dm
+    from utils.core.database import warn_manager
+    from utils.core.embed_style import send_sanction_dm
     ok = await warn_manager.add_warn(req.user_id, req.reason, req.moderator_id)
     if not ok:
         raise HTTPException(status_code=500, detail="Failed to add warn")
@@ -115,19 +115,19 @@ async def add_warn(req: WarnRequest):
 
 @app.get("/warns/{user_id}", dependencies=[Depends(_require_token)])
 async def get_warns(user_id: int):
-    from utils.database import warn_manager
+    from utils.core.database import warn_manager
     warns = await warn_manager.get_user_warns(user_id)
     return {"warns": warns}
 
 @app.delete("/warns/{warn_id}", dependencies=[Depends(_require_token)])
 async def delete_warn(warn_id: int):
-    from utils.database import warn_manager
+    from utils.core.database import warn_manager
     ok = await warn_manager.delete_warn(warn_id)
     return {"success": ok}
 
 @app.put("/warns/{warn_id}", dependencies=[Depends(_require_token)])
 async def update_warn(warn_id: int, reason: str):
-    from utils.database import warn_manager
+    from utils.core.database import warn_manager
     ok = await warn_manager.update_reason(warn_id, reason)
     return {"success": ok}
 
@@ -165,7 +165,7 @@ def _handle_discord_errors(fn):
 @app.post("/moderation/kick", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def kick_user(req: ModerationRequest):
-    from utils.embed_style import send_sanction_dm
+    from utils.core.embed_style import send_sanction_dm
     guild  = _get_guild()
     member = await _get_member(guild, req.user_id)
     mod = guild.get_member(req.moderator_id)
@@ -182,7 +182,7 @@ async def kick_user(req: ModerationRequest):
 @app.post("/moderation/ban", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def ban_user(req: ModerationRequest):
-    from utils.embed_style import send_sanction_dm
+    from utils.core.embed_style import send_sanction_dm
     guild  = _get_guild()
     member = await _get_member(guild, req.user_id)
     mod = guild.get_member(req.moderator_id)
@@ -207,7 +207,7 @@ async def unban_user(user_id: int):
 @app.post("/moderation/timeout", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def timeout_user(req: TempModerationRequest):
-    from utils.embed_style import send_sanction_dm
+    from utils.core.embed_style import send_sanction_dm
     guild  = _get_guild()
     member = await _get_member(guild, req.user_id)
     mod = guild.get_member(req.moderator_id)
@@ -236,7 +236,7 @@ async def untimeout_user(user_id: int):
 
 def _toggleable_commands() -> dict[str, str]:
     """Commandes désactivables (globales et de serveur, jeux compris) : nom complet -> description."""
-    from utils.command_manager import toggleable_names
+    from utils.access.command_manager import toggleable_names
     bot = _get_bot()
     guild = discord.Object(id=int(os.getenv('GUILD_ID', '0')))
     return toggleable_names([*bot.tree.get_commands(), *bot.tree.get_commands(guild=guild)])
@@ -244,7 +244,7 @@ def _toggleable_commands() -> dict[str, str]:
 
 @app.get("/commands", dependencies=[Depends(_require_token)])
 async def list_commands():
-    from utils.command_manager import CommandStatusManager
+    from utils.access.command_manager import CommandStatusManager
     statuses = await CommandStatusManager.get_all(int(os.getenv('GUILD_ID', '0')) or None)
     descriptions = _toggleable_commands()
     return {"commands": {name: statuses.get(name, True) for name in descriptions},
@@ -252,7 +252,7 @@ async def list_commands():
 
 @app.post("/commands/toggle", dependencies=[Depends(_require_token)])
 async def toggle_command(req: CommandToggleRequest):
-    from utils.command_manager import CommandStatusManager
+    from utils.access.command_manager import CommandStatusManager
 
     if req.command_name not in _toggleable_commands():
         raise HTTPException(status_code=404, detail="Commande inconnue ou non désactivable")
@@ -270,13 +270,13 @@ async def toggle_command(req: CommandToggleRequest):
                                          actor_name=actor_name)
 
     if ok and req.moderator_id and _bot:
-        from utils import settings
+        from utils.core import settings
         if settings.get('admin_log_channel'):
             try:
                 guild = _get_guild()
                 channel = await settings.configured_channel(guild, 'admin_log_channel')
                 if channel:
-                    from utils.embed_style import hermes_embed, Colors
+                    from utils.core.embed_style import hermes_embed, Colors
                     mod = guild.get_member(req.moderator_id)
                     mod_display = mod.mention if mod else f"<@{req.moderator_id}>"
                     status = "activée ✅" if req.enabled else "désactivée ❌"
@@ -311,7 +311,7 @@ def _leaves(cmd) -> list:
 
 
 def _catalog_entry(cmd) -> dict:
-    from utils import command_permissions
+    from utils.access import command_permissions
     leaves = _leaves(cmd)
     return {
         "name": cmd.name,
@@ -341,7 +341,7 @@ async def commands_catalog():
 @app.post("/command-permissions/reload", dependencies=[Depends(_require_token)])
 async def command_permissions_reload():
     """Relit ``command_permissions`` ; en échec, 503 et l'ancienne liste reste appliquée."""
-    from utils import command_permissions
+    from utils.access import command_permissions
     try:
         count = await command_permissions.reload()
     except Exception as e:
@@ -513,7 +513,7 @@ async def remove_member_role(user_id: int, role_id: int, req: ActorRequest):
 # effectives du serveur, « Administrateur » = toutes) ; activer « Administrateur » :
 # propriétaire seul, avec ``confirm_administrator``.
 
-from utils.permission_catalog import FAMILIES, escalation_error  # noqa: E402
+from utils.access.permission_catalog import FAMILIES, escalation_error  # noqa: E402
 
 CATALOG_MASK = 0  # bits de toutes les permissions du catalogue
 for _family, _perms in FAMILIES:
@@ -823,8 +823,8 @@ async def discord_member_rank(user_id: int):
 # propriétaire exempté), rôles R strictement sous l'acteur, pas de retrait de surcharge
 # d'un rôle au-dessus de lui, jeton d'aperçu (409 si l'état a changé).
 
-from utils import channels_api  # noqa: E402
-from utils.channel_templates import TEMPLATES  # noqa: E402
+from utils.server import channels_api  # noqa: E402
+from utils.server.channel_templates import TEMPLATES  # noqa: E402
 
 ChannelType = Literal["text", "voice", "forum", "announcement", "category"]
 TemplateName = Literal["public", "role_required", "announcements", "staff"]
@@ -900,7 +900,7 @@ def _template_roles(guild: discord.Guild, actor: discord.Member, template: str,
 
 
 def _staff_role_ids(guild: discord.Guild) -> list[int]:
-    from utils import settings
+    from utils.core import settings
     return [r.id for r in settings.get_roles(guild, "staff_roles")]
 
 
@@ -1194,7 +1194,7 @@ async def template_apply(channel_id: int, req: TemplateApplyRequest):
 
 @app.post("/settings/reload", dependencies=[Depends(_require_token)])
 async def settings_reload():
-    from utils import settings
+    from utils.core import settings
     await settings.load()
     return {"ok": True}
 
@@ -1207,7 +1207,7 @@ def _automod_gap_payload(gap) -> dict:
 
 
 async def _mute_role_and_gaps(guild: discord.Guild):
-    from utils import automod_audit, automod_store
+    from utils.moderation import automod_audit, automod_store
     cfg = await automod_store.load_config(guild.id)
     role = guild.get_role(cfg.mute_role_id) if cfg.mute_role_id else None
     if role is None:
@@ -1232,7 +1232,7 @@ async def automod_audit_route():
 
 @app.post("/automod/audit/fix", dependencies=[Depends(_require_token)])
 async def automod_audit_fix(req: ActorRequest):
-    from utils import automod_audit
+    from utils.moderation import automod_audit
     guild = _get_guild()
     role, gaps = await _mute_role_and_gaps(guild)
     fixed = await automod_audit.apply_mute_overwrites(guild, role, gaps)
@@ -1240,7 +1240,7 @@ async def automod_audit_fix(req: ActorRequest):
 
 
 async def _automod_decide(case_id: int, actor_name: str, kick: bool) -> dict:
-    from utils import automod_actions, automod_store
+    from utils.moderation import automod_actions, automod_store
     if await automod_store.get_case(case_id) is None:
         raise HTTPException(status_code=404, detail="Cas introuvable")
     action = automod_actions.kick_case if kick else automod_actions.lift_case
@@ -1264,7 +1264,7 @@ async def moderation_report_route():
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
-    from utils import moderation_report
+    from utils.moderation import moderation_report
     end = datetime.now(ZoneInfo("Europe/Paris")).date() + timedelta(days=1)
     guild = _get_guild()
     stats = await moderation_report.collect_stats(guild.id, end - timedelta(days=7), end)
@@ -1283,7 +1283,7 @@ async def moderation_report_route():
 
 @app.post("/moderation/appeals/{appeal_id}/{action}", dependencies=[Depends(_require_token)])
 async def moderation_appeal_decide(appeal_id: int, action: str, req: ActorRequest):
-    from utils import appeal_actions, appeal_store
+    from utils.moderation import appeal_actions, appeal_store
     if action not in ("accept", "reject"):
         raise HTTPException(status_code=404, detail="Action inconnue")
     appeal = await appeal_store.get_appeal(appeal_id)
@@ -1300,7 +1300,7 @@ async def moderation_appeal_decide(appeal_id: int, action: str, req: ActorReques
 
 @app.post("/moderation/checks/{check_id}/{action}", dependencies=[Depends(_require_token)])
 async def moderation_check_decide(check_id: int, action: str, req: ActorRequest):
-    from utils import member_check_actions, member_check_store
+    from utils.moderation import member_check_actions, member_check_store
     if action not in ("approve", "kick"):
         raise HTTPException(status_code=404, detail="Action inconnue")
     check = await member_check_store.get_check(check_id)
@@ -1328,7 +1328,8 @@ class OpenTicketRequest(BaseModel):
 @app.post("/tickets/open", dependencies=[Depends(_require_token)])
 async def tickets_open(req: OpenTicketRequest):
     """Ouvre un ticket de panneau pour un membre (demandé par le site) : même logique que le formulaire Discord."""
-    from utils import automod_actions, ticket_types
+    from utils.moderation import automod_actions
+    from utils.tickets import ticket_types
     guild = _get_guild()
     try:
         member = await automod_actions.find_member(guild, req.user_id)
@@ -1369,7 +1370,7 @@ class TicketMessageIn(BaseModel):
 @app.get("/tickets/channel/{channel_id}/messages", dependencies=[Depends(_require_token)])
 async def ticket_messages(channel_id: int, after: int | None = None):
     """Historique du salon d'un ticket (lu par le site)."""
-    from utils import ticket_chat
+    from utils.tickets import ticket_chat
     try:
         result = await ticket_chat.fetch_messages(_get_guild(), channel_id, after)
     except discord.HTTPException:
@@ -1383,7 +1384,7 @@ async def ticket_messages(channel_id: int, after: int | None = None):
 @app.post("/tickets/channel/{channel_id}/messages", dependencies=[Depends(_require_token)])
 async def ticket_post_message(channel_id: int, req: TicketMessageIn):
     """Poste le message d'un membre du site dans le salon de son ticket."""
-    from utils import ticket_chat
+    from utils.tickets import ticket_chat
     try:
         import base64
         image = base64.b64decode(req.image_b64) if req.image_b64 else None
@@ -1401,7 +1402,7 @@ async def ticket_post_message(channel_id: int, req: TicketMessageIn):
 @app.post("/tickets/panel/refresh", dependencies=[Depends(_require_token)])
 async def tickets_panel_refresh():
     """Met à jour le message du panneau (types modifiés depuis le site)."""
-    from cogs.system import ticket_panel
+    from cogs.tickets import ticket_panel
     try:
         message = await ticket_panel.publish_panel(_get_bot(), _get_guild())
     except discord.HTTPException:
@@ -1413,7 +1414,7 @@ async def tickets_panel_refresh():
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):
-    from utils import settings
+    from utils.core import settings
     guild = _get_guild()
     try:
         channel = await settings.ensure_channel(guild, req.key)
@@ -1533,7 +1534,7 @@ async def game_unarchive(key: GameKey):
 
 @app.get("/status", dependencies=[Depends(_require_token)])
 async def status():
-    from utils.runtime import STARTED_AT
+    from utils.core.runtime import STARTED_AT
     bot = _get_bot()
     latency = bot.latency  # secondes ; nan/inf tant que la passerelle n'a pas répondu
     latency_ms = int(round(latency * 1000)) if latency == latency and latency != float("inf") else 0
@@ -1589,7 +1590,7 @@ def collect_staff(guild: discord.Guild) -> list[dict]:
 
     Le libellé ``role`` est le nom du rôle Discord réel ; un rôle non réglé est ignoré.
     """
-    from utils import settings
+    from utils.core import settings
     staff: dict[int, dict] = {}
     for key in ("admin_role", "mod_role"):  # l'ordre fixe la priorité
         role = settings.get_role(guild, key)
@@ -1643,26 +1644,26 @@ class AdChannelsIn(BaseModel):
 
 @app.post("/ads/channels", dependencies=[Depends(_require_token)])
 async def ads_channels(req: AdChannelsIn):
-    from utils import ads
+    from utils.economy import ads
     problem = await ads.configure(_get_guild(), req.channel_id)
     return {"ok": problem is None, "problem": problem}
 
 
 @app.post("/shop/buy", dependencies=[Depends(_require_token)])
 async def shop_buy(req: ShopBuyIn):
-    from utils import shop
+    from utils.economy import shop
     return await shop.buy(_get_guild(), req.user_id, req.item_id)
 
 
 @app.post("/shop/pieces", dependencies=[Depends(_require_token)])
 async def shop_pieces(req: ShopPiecesIn):
-    from utils import shop
+    from utils.economy import shop
     return await shop.staff_move(req.user_id, req.amount, req.reason.strip(), req.actor)
 
 
 @app.get("/shop/roles/{role_id}/check", dependencies=[Depends(_require_token)])
 async def shop_role_check(role_id: int):
-    from utils import shop
+    from utils.economy import shop
     return {"problem": await shop.role_problem(_get_guild(), role_id)}
 
 
@@ -1683,14 +1684,14 @@ class EventStakeIn(BaseModel):
 
 @app.get("/shop/events", dependencies=[Depends(_require_token)])
 async def shop_events(user_id: int):
-    from utils import site_events
+    from utils.economy import site_events
     return {"events": await site_events.listing(_get_guild(), user_id)}
 
 
 @app.post("/shop/events/{event_id}/stake", dependencies=[Depends(_require_token)])
 async def shop_event_stake(event_id: int, req: EventStakeIn):
-    from cogs.system.gambling import refresh
-    from utils import site_events
+    from cogs.economy.gambling import refresh
+    from utils.economy import site_events
     result = await site_events.stake(_get_guild(), req.user_id, event_id, req.choice, req.qty)
     if result["status"] == "ok":
         # La mise est faite : répondre sans attendre l'édition du message (limite de débit Discord),
@@ -1701,7 +1702,7 @@ async def shop_event_stake(event_id: int, req: EventStakeIn):
     return result
 
 
-# ── Événements communautaires (utils/community_events_flow.py) ────────────────
+# ── Événements communautaires (utils/community/community_events_flow.py) ────────────────
 # web-api a vérifié la session (et, pour les réglages, les droits) ; qui peut quoi (staff ou organisateur) et
 # les limites des membres sont décidés dans le flux, à partir de ``actor_id``.
 
@@ -1742,7 +1743,7 @@ def _aware(value: datetime) -> datetime:
 
 @app.post("/community-events", dependencies=[Depends(_require_token)])
 async def community_event_create(req: CommunityEventIn):
-    from utils import community_events_flow as flow
+    from utils.community import community_events_flow as flow
     return await flow.create(
         _get_guild(), req.actor_id, title=req.title, description=req.description, game_key=req.game_key,
         starts_at=_aware(req.starts_at), minutes=req.minutes, capacity=req.capacity)
@@ -1750,7 +1751,7 @@ async def community_event_create(req: CommunityEventIn):
 
 @app.post("/community-events/{event_id}/update", dependencies=[Depends(_require_token)])
 async def community_event_update(event_id: int, req: CommunityEventPatch):
-    from utils import community_events_flow as flow
+    from utils.community import community_events_flow as flow
     changes = req.model_dump(exclude_unset=True)
     actor_id = changes.pop("actor_id", None)
     if changes.get("starts_at") is not None:
@@ -1760,13 +1761,13 @@ async def community_event_update(event_id: int, req: CommunityEventPatch):
 
 @app.post("/community-events/{event_id}/cancel", dependencies=[Depends(_require_token)])
 async def community_event_cancel(event_id: int, req: CommunityActorIn | None = None):
-    from utils import community_events_flow as flow
+    from utils.community import community_events_flow as flow
     return await flow.cancel(_get_guild(), event_id, actor_id=req.actor_id if req else None)
 
 
 @app.post("/community-events/{event_id}/signup", dependencies=[Depends(_require_token)])
 async def community_event_signup(event_id: int, req: CommunitySignupIn):
-    from utils import community_events_flow as flow
+    from utils.community import community_events_flow as flow
     return {"status": await flow.signup(_get_guild(), event_id, req.user_id, req.answer)}
 
 
@@ -1778,17 +1779,17 @@ class VoiceRoomMemberIn(BaseModel):
 
 @app.post("/voice-rooms/renew", dependencies=[Depends(_require_token)])
 async def voice_room_renew(req: VoiceRoomMemberIn):
-    from utils import voice_rooms
+    from utils.economy import voice_rooms
     return await voice_rooms.renew(_get_guild(), req.user_id)
 
 
 @app.post("/voice-rooms/abandon", dependencies=[Depends(_require_token)])
 async def voice_room_abandon(req: VoiceRoomMemberIn):
-    from utils import voice_rooms
+    from utils.economy import voice_rooms
     return await voice_rooms.abandon(req.user_id)
 
 
 @app.post("/voice-rooms/{rental_id}/end", dependencies=[Depends(_require_token)])
 async def voice_room_end(rental_id: int):
-    from utils import voice_rooms
+    from utils.economy import voice_rooms
     return {"ended": await voice_rooms.end(_get_guild(), rental_id, "staff")}

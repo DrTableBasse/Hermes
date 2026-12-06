@@ -12,14 +12,14 @@ import pytest  # noqa: E402
 
 @pytest.mark.parametrize("method", ["update_voice_streak", "update_message_streak"])
 def test_first_streak_day_counts_in_the_record(method):
-    from utils.database import StreakManager
+    from utils.core.database import StreakManager
     seen = []
 
     async def execute(sql, *a):
         seen.append(sql)
 
     async def fetchrow(sql, *a):
-        from utils.database import streak_day
+        from utils.core.database import streak_day
         return {"last_active_date": streak_day(), "last_message_date": streak_day(), "current_streak": 1,
                 "max_streak": 1, "xp_multiplier": 1.0, "messages_today": 1}
 
@@ -29,7 +29,7 @@ def test_first_streak_day_counts_in_the_record(method):
 
 @pytest.mark.parametrize("command", ["portefeuille", "boutique", "pieces"])
 def test_shop_commands_acknowledge_before_working(monkeypatch, command):
-    from cogs.system import shop as cog
+    from cogs.economy import shop as cog
     calls = []
 
     def record(name, result=None):
@@ -49,7 +49,7 @@ def test_shop_commands_acknowledge_before_working(monkeypatch, command):
 
 @pytest.mark.parametrize("price,expected", [(1, "(1 pièce l'un)"), (5, "(5 pièces l'un)")])
 def test_ticket_price_plural(price, expected):
-    from cogs.system.gambling import AmountModal
+    from cogs.economy.gambling import AmountModal
 
     async def build():
         return AmountModal({"id": 1, "kind": "raffle", "ticket_price": price, "max_per_user": 3}, 0)

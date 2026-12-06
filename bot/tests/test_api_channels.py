@@ -25,7 +25,8 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from utils import channels_api, settings  # noqa: E402
+from utils.server import channels_api  # noqa: E402
+from utils.core import settings
 
 TOKEN = "jeton-de-test"
 REASON = "via le site par Alice"

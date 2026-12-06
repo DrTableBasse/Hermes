@@ -14,7 +14,7 @@ type Phase =
 
 const forumsText = (n: number) => `${n} forum${n > 1 ? "s" : ""} de jeux`
 
-/** Permissions posées par Hermes sur les forums de jeux (`bot/utils/games.forum_overwrites`). */
+/** Permissions posées par Hermes sur les forums de jeux (`bot/utils/community/games.forum_overwrites`). */
 const PERMISSION_LABEL: Record<string, string> = {
   view_channel: "voir le salon",
   send_messages: "écrire",

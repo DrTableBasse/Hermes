@@ -12,7 +12,7 @@ prometheus_client = pytest.importorskip("prometheus_client")
 generate_latest = prometheus_client.generate_latest
 
 import metrics  # noqa: E402
-from utils import database  # noqa: E402
+from utils.core import database  # noqa: E402
 
 WARNED_NAME = "MembreAverti"
 INVITE_CODE = "AbCdEf12"

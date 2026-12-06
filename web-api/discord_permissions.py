@@ -1,6 +1,6 @@
 """Catalogue des permissions Discord et règle anti-escalade, côté web-api.
 
-Copie de ``bot/utils/permission_catalog.py`` (web-api n'embarque pas discord.py) : mêmes
+Copie de ``bot/utils/access/permission_catalog.py`` (web-api n'embarque pas discord.py) : mêmes
 familles, clés, libellés et bits, même règle ``escalation_error`` — vérifié par
 ``tests/test_permissions_admin.py``. Le contrôle est fait ici (403 clair avant d'appeler le
 bot) et refait par le bot (défense en profondeur) : les deux doivent rester identiques.

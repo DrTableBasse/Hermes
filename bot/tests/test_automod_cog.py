@@ -9,8 +9,8 @@ import discord
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cogs.moderation import automod as am  # noqa: E402
-from utils import automod_store  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.moderation import automod_store  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 run = asyncio.run
 
@@ -180,7 +180,7 @@ def test_delete_failure_is_tolerated(monkeypatch):
 
 
 def test_escalate_opens_case_through_actions(monkeypatch):
-    from utils import automod_actions
+    from utils.moderation import automod_actions
     seen = []
 
     async def fake_open(bot, guild, member, cfg):

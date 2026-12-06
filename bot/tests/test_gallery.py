@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.gallery import MAX_IMAGE_BYTES, accept_attachment, classify_clip, find_clip_url, sniff_image  # noqa: E402
+from utils.community.gallery import MAX_IMAGE_BYTES, accept_attachment, classify_clip, find_clip_url, sniff_image  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
@@ -80,7 +80,7 @@ def test_clip_urls_are_canonical():
 
 import asyncio  # noqa: E402
 
-from utils.gallery import forget_message  # noqa: E402
+from utils.community.gallery import forget_message  # noqa: E402
 
 
 class _FakeDB:

@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
 
-from utils import community_events as ce  # noqa: E402
-from utils.tenure import PARIS  # noqa: E402
+from utils.community import community_events as ce  # noqa: E402
+from utils.community.tenure import PARIS  # noqa: E402
 
 
 def paris(d, h=12, mi=0, m=12, y=2026):

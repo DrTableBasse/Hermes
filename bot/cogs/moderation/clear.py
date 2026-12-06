@@ -1,11 +1,11 @@
 import discord
 from discord import app_commands
 from discord.ext import commands
-from utils.audit_events import record
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
-from utils.logging import log_command
-from utils.embed_style import hermes_embed, Colors
+from utils.moderation.audit_events import record
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
+from utils.core.logging import log_command
+from utils.core.embed_style import hermes_embed, Colors
 
 
 class ClearCog(commands.Cog):

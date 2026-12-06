@@ -22,8 +22,8 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from utils import appeal_actions, appeal_store, member_check_actions, member_check_store  # noqa: E402
-from utils import moderation_report  # noqa: E402
+from utils.moderation import appeal_actions, appeal_store, member_check_actions, member_check_store  # noqa: E402
+from utils.moderation import moderation_report  # noqa: E402
 
 TOKEN = "jeton-de-test"
 H = {"Authorization": f"Bearer {TOKEN}"}

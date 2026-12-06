@@ -5,8 +5,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils import appeal_actions
-from utils.command_manager import command_enabled
+from utils.moderation import appeal_actions
+from utils.access.command_manager import command_enabled
 
 logger = logging.getLogger(__name__)
 

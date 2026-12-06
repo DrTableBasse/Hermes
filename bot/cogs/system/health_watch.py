@@ -11,9 +11,9 @@ from datetime import datetime, timezone
 
 from discord.ext import commands, tasks
 
-from utils import settings
-from utils.alerting import DownTracker
-from utils.health_alerts import (ErrorCounterHandler, format_alert, log_paths, probe_web_api, send_alert,
+from utils.core import settings
+from utils.core.alerting import DownTracker
+from utils.core.health_alerts import (ErrorCounterHandler, format_alert, log_paths, probe_web_api, send_alert,
                                  watch_step, web_api_fields)
 
 logger = logging.getLogger(__name__)

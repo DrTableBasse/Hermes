@@ -2,11 +2,11 @@ import asyncio
 import discord
 from discord import app_commands
 from discord.ext import commands
-from utils.audit_events import record
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
-from utils.logging import log_command, log_admin_action
-from utils.embed_style import hermes_embed, moderation_embed, send_sanction_dm, Colors
+from utils.moderation.audit_events import record
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
+from utils.core.logging import log_command, log_admin_action
+from utils.core.embed_style import hermes_embed, moderation_embed, send_sanction_dm, Colors
 
 
 class TempBanCog(commands.Cog):

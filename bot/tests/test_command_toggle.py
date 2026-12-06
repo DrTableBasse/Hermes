@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest  # noqa: E402
 from discord import app_commands  # noqa: E402
 
-from utils import command_manager as cm  # noqa: E402
+from utils.access import command_manager as cm  # noqa: E402
 
 
 class Cog:

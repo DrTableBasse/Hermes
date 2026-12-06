@@ -7,9 +7,9 @@ import discord
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import automod_actions as aa  # noqa: E402
-from utils import automod_audit, automod_store  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.moderation import automod_actions as aa  # noqa: E402
+from utils.moderation import automod_audit, automod_store  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 run = asyncio.run
 MUTE = AutomodConfig.default().mute_role_id

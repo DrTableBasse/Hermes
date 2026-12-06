@@ -133,7 +133,7 @@ def _writes(bot):
     return [c for c in bot["calls"] if c[0] != "get"]
 
 
-# ── find_conflicts (portage de bot/utils/role_rules.py, Ruling R1) ──────────
+# ── find_conflicts (portage de bot/utils/access/role_rules.py, Ruling R1) ──────────
 
 def test_find_conflicts_same_role_with_remove_when_lost():
     rules = [

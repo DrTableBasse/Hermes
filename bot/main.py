@@ -16,17 +16,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 load_dotenv()
 
 # Logs dans le volume partagé (lus par web-api pour joindre les derniers logs aux alertes).
-from utils.alert_format import setup_file_logging
+from utils.core.alert_format import setup_file_logging
 setup_file_logging("bot")
 
 from config import validate_config, BOT_API_PORT
-from utils.constants import cogs_names
-from utils import runtime  # noqa: F401 — fixe STARTED_AT au démarrage du processus
-from utils.database import init_database, voice_manager, message_stats_manager, db_manager, achievement_manager, command_stats_manager
-from utils.command_manager import init_command_status_table
-from utils import command_permissions
-from utils.audit_events import record_command
-from utils.embed_style import hermes_embed, Colors
+from utils.core.constants import cogs_names
+from utils.core import runtime  # noqa: F401 — fixe STARTED_AT au démarrage du processus
+from utils.core.database import init_database, voice_manager, message_stats_manager, db_manager, achievement_manager, command_stats_manager
+from utils.access.command_manager import init_command_status_table
+from utils.access import command_permissions
+from utils.moderation.audit_events import record_command
+from utils.core.embed_style import hermes_embed, Colors
 
 console = Console()
 intents  = discord.Intents.all()
@@ -104,7 +104,7 @@ async def on_ready():
         console.print(f"[yellow]⚠️ Rôles autorisés des commandes: {e} (migration 025 appliquée ?)[/yellow]")
 
     # Réglages du serveur : amorçage depuis l'environnement puis chargement (avant les cogs)
-    from utils import settings
+    from utils.core import settings
     try:
         await settings.seed_from_env(guild)
         await settings.load()
@@ -191,7 +191,7 @@ async def on_message(message: discord.Message):
             if xp_cog:
                 from cogs.gamification.xp import XP_MESSAGE
                 await xp_cog.award_xp(message.author.id, XP_MESSAGE, 'message', channel=message.channel)
-            from utils.database import streak_manager, quest_manager
+            from utils.core.database import streak_manager, quest_manager
             streak_result = await streak_manager.update_message_streak(message.author.id)
             completed = await quest_manager.update_progress(message.author.id, 'messages', 1)
             if completed:
@@ -288,7 +288,7 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     if bot.user and payload.user_id == bot.user.id:
         return
     try:
-        from utils.database import quest_manager
+        from utils.core.database import quest_manager
         completed = await quest_manager.update_progress(payload.user_id, 'reactions_given', 1)
         if completed:
             quest_cog = bot.get_cog('WeeklyQuestsCog')

@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.channel_templates import (  # noqa: E402
+from utils.server.channel_templates import (  # noqa: E402
     TEMPLATES, Overwrite, plan, preview_token, template_overwrites,
 )
 

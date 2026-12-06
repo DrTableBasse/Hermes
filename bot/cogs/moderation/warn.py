@@ -3,12 +3,12 @@ import time
 import logging
 from discord import app_commands
 from discord.ext import commands
-from utils.database import warn_manager
-from utils.audit_events import record
-from utils.command_manager import command_enabled
-from utils.decorators import administration_only
-from utils.logging import log_command, log_admin_action
-from utils.embed_style import hermes_embed, moderation_embed, Colors
+from utils.core.database import warn_manager
+from utils.moderation.audit_events import record
+from utils.access.command_manager import command_enabled
+from utils.core.decorators import administration_only
+from utils.core.logging import log_command, log_admin_action
+from utils.core.embed_style import hermes_embed, moderation_embed, Colors
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ class WarnCog(commands.Cog):
         )
         # Si l'utilisateur n'a plus de warns, vérifier warn_free + warn_free_days
         try:
-            from utils.database import achievement_manager, db_manager
+            from utils.core.database import achievement_manager, db_manager
             notifier = self.bot.get_cog('AchievementsNotifier')
             if notifier:
                 remaining = await db_manager.fetchval(

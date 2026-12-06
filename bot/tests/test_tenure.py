@@ -1,7 +1,7 @@
 """Calculs d'ancienneté : années pleines au jour de Paris, paliers, libellés."""
 from datetime import UTC, date, datetime
 
-from utils.tenure import (
+from utils.community.tenure import (
     MILESTONES,
     full_years,
     member_since_text,

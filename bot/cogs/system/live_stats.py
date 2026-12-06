@@ -11,9 +11,9 @@ import os
 import discord
 from discord.ext import commands, tasks
 
-from utils import settings
-from utils.database import db_manager
-from utils.live_stats import MemberView, MessageCounter, summarize
+from utils.core import settings
+from utils.core.database import db_manager
+from utils.server.live_stats import MemberView, MessageCounter, summarize
 
 logger = logging.getLogger(__name__)
 

@@ -4,9 +4,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils.database import db_manager
-from utils.command_manager import command_enabled
-from utils.embed_style import hermes_embed, Colors
+from utils.core.database import db_manager
+from utils.access.command_manager import command_enabled
+from utils.core.embed_style import hermes_embed, Colors
 
 logger = logging.getLogger(__name__)
 

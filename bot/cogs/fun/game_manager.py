@@ -1,7 +1,7 @@
 """Jeux pilotés par ``site_games`` : rôle, forum réservé et commande ``/<jeu>`` gérés par le bot.
 
 - Au démarrage : lecture de ``site_games`` ; les jeux ``provisioned`` sans identifiant sont
-  rattachés par nom (rôle = nom du jeu, forum = ``utils.games.forum_name``), sans rien créer
+  rattachés par nom (rôle = nom du jeu, forum = ``utils.community.games.forum_name``), sans rien créer
   ni réécrire les surcharges des forums existants.
 - Une commande de serveur par jeu actif (provisionné, non archivé, nom de commande renseigné),
   ajoutée ou retirée de ``bot.tree`` ; synchronisation regroupée (une au plus par ``SYNC_DELAY``).
@@ -18,11 +18,11 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utils import settings
-from utils.command_manager import TOGGLE_ATTR, command_enabled
-from utils.database import db_manager
-from utils.embed_style import Colors, hermes_embed
-from utils.games import DEFAULT_LFG_COOLDOWN, forum_name, forum_overwrites, has_dangerous_permissions
+from utils.core import settings
+from utils.access.command_manager import TOGGLE_ATTR, command_enabled
+from utils.core.database import db_manager
+from utils.core.embed_style import Colors, hermes_embed
+from utils.community.games import DEFAULT_LFG_COOLDOWN, forum_name, forum_overwrites, has_dangerous_permissions
 
 logger = logging.getLogger(__name__)
 
@@ -456,7 +456,7 @@ class GameManager(commands.Cog):
 
     def taken_emojis(self, exclude_key: str | None = None) -> set[str]:
         """Émojis interdits pour le jeu ``exclude_key`` : autres jeux et rôles de notification."""
-        from cogs.system.reaction_roles import NOTIFICATION_ROLES
+        from cogs.community.reaction_roles import NOTIFICATION_ROLES
         return set(NOTIFICATION_ROLES) | {
             g.emoji for g in self.games.values() if g.emoji and g.key != exclude_key}
 

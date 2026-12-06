@@ -7,8 +7,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from utils import automod_actions, automod_store, moderation_report, settings
-from utils.command_manager import command_enabled
+from utils.moderation import automod_actions, automod_store, moderation_report
+from utils.core import settings
+from utils.access.command_manager import command_enabled
 
 logger = logging.getLogger(__name__)
 

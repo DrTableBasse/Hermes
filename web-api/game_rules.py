@@ -1,4 +1,4 @@
-"""Validations des jeux (nom de commande, émoji) : copie à l'identique de ``bot/utils/games.py``.
+"""Validations des jeux (nom de commande, émoji) : copie à l'identique de ``bot/utils/community/games.py``.
 
 web-api ne peut pas importer le bot (dépendance discord.py) : les fonctions sont recopiées et
 ``tests/test_game_rules.py`` vérifie que leur source reste identique à celle du bot.
@@ -6,7 +6,7 @@ web-api ne peut pas importer le bot (dépendance discord.py) : les fonctions son
 import re
 
 # Émojis du message de rôles par réaction (``NOTIFICATION_ROLES`` de
-# ``bot/cogs/system/reaction_roles.py``) : interdits aux jeux.
+# ``bot/cogs/community/reaction_roles.py``) : interdits aux jeux.
 NOTIFICATION_EMOJIS = ("⭐", "📺", "🎭")
 
 COMMAND_RE = r"^[a-z0-9_-]{1,32}$"

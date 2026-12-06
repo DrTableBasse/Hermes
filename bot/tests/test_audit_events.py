@@ -10,8 +10,8 @@ import discord
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils import audit_events  # noqa: E402
-from utils.audit_events import (  # noqa: E402
+from utils.moderation import audit_events  # noqa: E402
+from utils.moderation.audit_events import (  # noqa: E402
     MAX_VALUE_LEN, command_options, map_audit_action, timeout_change,
 )
 

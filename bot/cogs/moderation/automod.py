@@ -1,7 +1,7 @@
 """Automod : supprime les infractions évidentes, journalise, prévient le membre.
 
 Au seuil de strikes, ``_escalate`` met le membre en retrait et ouvre un ticket (voir
-``utils/automod_actions.py``). Le rôle de mute peut être contourné par l'autorisation d'un autre
+``utils/moderation/automod_actions.py``). Le rôle de mute peut être contourné par l'autorisation d'un autre
 rôle ; ``on_message`` supprime donc aussi les messages d'un membre muté hors de son ticket.
 """
 import logging
@@ -12,12 +12,13 @@ from typing import Optional
 import discord
 from discord.ext import commands, tasks
 
-from utils import automod_actions, automod_store, settings
-from utils.automod_rules import (
+from utils.moderation import automod_actions, automod_store
+from utils.core import settings
+from utils.moderation.automod_rules import (
     AutomodConfig, RaidTracker, SpamTracker, Violation, check_message,
 )
-from utils.embed_style import Colors, hermes_embed
-from utils.health_alerts import send_alert
+from utils.core.embed_style import Colors, hermes_embed
+from utils.core.health_alerts import send_alert
 
 logger = logging.getLogger(__name__)
 

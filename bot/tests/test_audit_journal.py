@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cogs.system import audit_journal  # noqa: E402
-from utils import audit_events  # noqa: E402
+from utils.moderation import audit_events  # noqa: E402
 
 BOT_ID = 42
 MOD_ID = 7

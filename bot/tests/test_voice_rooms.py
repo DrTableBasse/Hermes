@@ -10,10 +10,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import voice_room_log as vlog  # noqa: E402
-from utils import voice_room_perms as perms  # noqa: E402
-from utils import voice_rooms as rooms  # noqa: E402
-from utils.automod_rules import AutomodConfig  # noqa: E402
+from utils.economy import voice_room_log as vlog  # noqa: E402
+from utils.economy import voice_room_perms as perms  # noqa: E402
+from utils.economy import voice_rooms as rooms  # noqa: E402
+from utils.moderation.automod_rules import AutomodConfig  # noqa: E402
 
 NOW = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
 
@@ -278,7 +278,7 @@ def test_unlock_without_category(db):
 
 
 def test_shop_buy_voice_room_goes_through_rent(db, monkeypatch):
-    from utils import shop
+    from utils.economy import shop
 
     class ShopDb(Db):
         async def fetchrow(self, sql, *a):

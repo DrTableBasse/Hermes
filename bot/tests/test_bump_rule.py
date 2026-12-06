@@ -4,9 +4,9 @@ from types import SimpleNamespace as N
 
 import pytest
 
-from cogs.system import bump_tracker as tracker_module
+from cogs.community import bump_tracker as tracker_module
 from cogs.system import role_engine as engine_module
-from utils import settings
+from utils.core import settings
 
 # Réutilise les faux Discord et le banc d'essai du moteur de règles.
 from tests.test_role_engine import FakeRole, env, rule_row, run  # noqa: F401
@@ -175,7 +175,7 @@ class Managers:
 
 
 def _install_managers(monkeypatch, count):
-    import utils.database as database
+    import utils.core.database as database
 
     async def sync_member(*a, **k):
         return None

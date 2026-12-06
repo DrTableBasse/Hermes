@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import site_events  # noqa: E402
+from utils.economy import site_events  # noqa: E402
 
 END = datetime(2027, 1, 1, tzinfo=timezone.utc)
 
@@ -115,7 +115,7 @@ def test_the_announcement_must_be_readable(fake, monkeypatch, channel_id, status
 
 def test_the_stake_answers_without_waiting_for_the_announcement(monkeypatch):
     import api
-    from cogs.system import gambling
+    from cogs.economy import gambling
 
     async def stake(*a):
         return {"status": "ok", "balance": 1}

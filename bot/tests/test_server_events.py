@@ -18,12 +18,12 @@ def vs(**kw):
 # ── Brief ────────────────────────────────────────────────────────────────────
 
 def test_voice_move_is_single_action():
-    from utils.server_events import voice_actions
+    from utils.moderation.server_events import voice_actions
     assert voice_actions(vs(channel=1), vs(channel=2)) == ["move"]
 
 
 def test_voice_join_leave_and_mute():
-    from utils.server_events import voice_actions
+    from utils.moderation.server_events import voice_actions
     assert voice_actions(vs(), vs(channel=1)) == ["join"]
     assert voice_actions(vs(channel=1), vs()) == ["leave"]
     assert voice_actions(vs(channel=1), vs(channel=1, self_mute=True)) == ["self_mute"]
@@ -31,31 +31,31 @@ def test_voice_join_leave_and_mute():
 
 
 def test_message_snapshot_truncates_and_marks_unavailable():
-    from utils.server_events import message_snapshot, MAX_CONTENT_LEN
+    from utils.moderation.server_events import message_snapshot, MAX_CONTENT_LEN
     assert len(message_snapshot("x" * 5000, [], 0)["content"]) == MAX_CONTENT_LEN + 1
     assert message_snapshot(None, ["a.png"], 2) == {"content": "[contenu indisponible]", "attachments": ["a.png"], "embeds": 2}
 
 
 def test_audit_member_role_update_splits_add_remove():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     ev = audit_to_events(discord.AuditLogAction.member_role_update, {"roles": [V(id=1, name="A")]}, {"roles": [V(id=2, name="B")]})
     assert [(k, a) for k, a, _ in ev] == [("member_role", "add"), ("member_role", "remove")]
 
 
 def test_diff_details_only_changed_fields():
-    from utils.server_events import diff_details
+    from utils.moderation.server_events import diff_details
     assert diff_details({"name": "a", "hoist": False}, {"name": "b", "hoist": False}) == {"changes": {"name": {"avant": "a", "après": "b"}}}
 
 
 # ── Mise en forme ────────────────────────────────────────────────────────────
 
 def test_voice_unchanged_state_gives_nothing():
-    from utils.server_events import voice_actions
+    from utils.moderation.server_events import voice_actions
     assert voice_actions(vs(channel=1), vs(channel=1)) == []
 
 
 def test_voice_flags_both_directions_and_stream():
-    from utils.server_events import voice_actions
+    from utils.moderation.server_events import voice_actions
     assert voice_actions(vs(channel=1, self_mute=True), vs(channel=1)) == ["self_mute"]
     assert voice_actions(vs(channel=1), vs(channel=1, deaf=True, self_deaf=True)) == ["server_deafen", "self_deafen"]
     assert voice_actions(vs(channel=1), vs(channel=1, self_stream=True)) == ["stream_start"]
@@ -63,17 +63,17 @@ def test_voice_flags_both_directions_and_stream():
 
 
 def test_voice_leave_while_streaming_is_only_leave():
-    from utils.server_events import voice_actions
+    from utils.moderation.server_events import voice_actions
     assert voice_actions(vs(channel=1, self_stream=True, self_mute=True), vs()) == ["leave"]
 
 
 def test_message_snapshot_short_content_kept():
-    from utils.server_events import message_snapshot
+    from utils.moderation.server_events import message_snapshot
     assert message_snapshot("salut", [], 0) == {"content": "salut", "attachments": [], "embeds": 0}
 
 
 def test_diff_details_readable_values():
-    from utils.server_events import diff_details
+    from utils.moderation.server_events import diff_details
     changes = diff_details(
         {"colour": discord.Colour(0x12AB34), "permissions": discord.Permissions(send_messages=True)},
         {"colour": discord.Colour(0xFF0000), "permissions": discord.Permissions(send_messages=True, kick_members=True)},
@@ -83,13 +83,13 @@ def test_diff_details_readable_values():
 
 
 def test_diff_details_enum_object_and_missing_side():
-    from utils.server_events import diff_details
+    from utils.moderation.server_events import diff_details
     changes = diff_details({}, {"type": discord.ChannelType.text, "category": V(id=3, name="Jeux")})["changes"]
     assert changes == {"type": {"avant": None, "après": "text"}, "category": {"avant": None, "après": "Jeux"}}
 
 
 def test_audit_role_channel_thread_emoji_invite_server():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     A = discord.AuditLogAction
     cases = {
         A.role_create: ("role", "create"), A.role_update: ("role", "update"), A.role_delete: ("role", "delete"),
@@ -110,7 +110,7 @@ def test_audit_role_channel_thread_emoji_invite_server():
 
 
 def test_audit_overwrites_are_permission_events():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     for action, verb in ((discord.AuditLogAction.overwrite_create, "create"),
                          (discord.AuditLogAction.overwrite_update, "update"),
                          (discord.AuditLogAction.overwrite_delete, "delete")):
@@ -120,7 +120,7 @@ def test_audit_overwrites_are_permission_events():
 
 
 def test_role_permissions_change_stays_role_update():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     ev = audit_to_events(discord.AuditLogAction.role_update,
                          {"permissions": discord.Permissions.none()},
                          {"permissions": discord.Permissions(kick_members=True)})
@@ -128,7 +128,7 @@ def test_role_permissions_change_stays_role_update():
 
 
 def test_audit_member_update_nickname_only():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     A = discord.AuditLogAction
     assert audit_to_events(A.member_update, {"nick": "a"}, {"nick": "b"}) == [
         ("member", "nickname", {"changes": {"nick": {"avant": "a", "après": "b"}}})
@@ -138,13 +138,13 @@ def test_audit_member_update_nickname_only():
 
 
 def test_audit_member_role_details():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     ev = audit_to_events(discord.AuditLogAction.member_role_update, {}, {"roles": [V(id=2, name="B")]})
     assert ev == [("member_role", "add", {"role": "B", "role_id": 2})]
 
 
 def test_audit_untracked_and_sanctions_give_nothing():
-    from utils.server_events import audit_to_events
+    from utils.moderation.server_events import audit_to_events
     A = discord.AuditLogAction
     for action in (A.webhook_create, A.kick, A.ban, A.unban, A.message_delete, A.message_bulk_delete):
         assert audit_to_events(action, {"name": "a"}, {"name": "b"}) == []

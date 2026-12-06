@@ -4,14 +4,14 @@ import logging
 import discord
 from discord import app_commands
 from discord.ext import commands
-from utils.embed_style import voice_time
-from utils.database import (
+from utils.core.embed_style import voice_time
+from utils.core.database import (
     voice_manager, message_stats_manager, xp_manager,
     db_manager, streak_manager, bump_manager, invite_manager,
 )
-from utils.command_manager import command_enabled
-from utils.embed_style import hermes_embed, progress_bar, Colors
-from utils.tenure import member_since_text, paris_today
+from utils.access.command_manager import command_enabled
+from utils.core.embed_style import hermes_embed, progress_bar, Colors
+from utils.community.tenure import member_since_text, paris_today
 
 logger = logging.getLogger(__name__)
 

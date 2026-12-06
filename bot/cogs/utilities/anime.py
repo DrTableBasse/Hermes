@@ -12,8 +12,8 @@ import requests
 from bs4 import BeautifulSoup
 from PIL import Image
 
-from utils import settings
-from utils.command_manager import command_enabled
+from utils.core import settings
+from utils.access.command_manager import command_enabled
 
 logger = logging.getLogger(__name__)
 

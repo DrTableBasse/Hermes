@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import discord  # noqa: E402
 
-from utils import ticket_chat as tc  # noqa: E402
+from utils.tickets import ticket_chat as tc  # noqa: E402
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 

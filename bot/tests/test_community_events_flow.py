@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import community_events as ce, community_events_flow as flow  # noqa: E402
-from utils.tenure import PARIS  # noqa: E402
+from utils.community import community_events as ce, community_events_flow as flow  # noqa: E402
+from utils.community.tenure import PARIS  # noqa: E402
 
 START = datetime(2026, 12, 10, 21, tzinfo=PARIS)
 END = START + timedelta(hours=2)
@@ -28,7 +28,7 @@ def run(coro):
 
 
 class Store:
-    """Reproduit les écritures de ``utils.community_events``."""
+    """Reproduit les écritures de ``utils.community.community_events``."""
 
     def __init__(self):
         self.events, self.people, self.reminders, self.rows, self.notifications = {}, {}, set(), [], []

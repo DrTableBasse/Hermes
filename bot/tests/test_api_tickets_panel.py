@@ -23,8 +23,9 @@ except ImportError:
     finally:
         del sys.modules["prometheus_client"]
 
-from cogs.system import ticket_panel  # noqa: E402
-from utils import automod_actions, ticket_types  # noqa: E402
+from cogs.tickets import ticket_panel  # noqa: E402
+from utils.moderation import automod_actions  # noqa: E402
+from utils.tickets import ticket_types
 
 TOKEN = "jeton-de-test"
 H = {"Authorization": f"Bearer {TOKEN}"}

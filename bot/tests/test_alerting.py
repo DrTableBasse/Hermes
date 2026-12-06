@@ -1,7 +1,7 @@
 """Logique d'alerte partagée avec web-api (module pur, copié à l'identique)."""
 from pathlib import Path
 
-from utils.alerting import DownTracker, RateWindow, Transition
+from utils.core.alerting import DownTracker, RateWindow, Transition
 
 
 def test_deux_echecs_ne_declenchent_rien():
@@ -62,6 +62,6 @@ def test_fenetre_d_erreurs_realerte_apres_30_minutes_si_ca_continue():
 
 
 def test_copie_identique_dans_web_api():
-    bot = Path(__file__).resolve().parents[1] / "utils" / "alerting.py"
+    bot = Path(__file__).resolve().parents[1] / "utils" / "core" / "alerting.py"
     api = Path(__file__).resolve().parents[2] / "web-api" / "alerting.py"
     assert bot.read_text(encoding="utf-8") == api.read_text(encoding="utf-8")

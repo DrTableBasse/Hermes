@@ -14,7 +14,7 @@ export type Clip = {
 }
 
 /*
- * Formes canoniques produites par le bot (bot/utils/gallery.py, canonical_clip) et rien d'autre :
+ * Formes canoniques produites par le bot (bot/utils/community/gallery.py, canonical_clip) et rien d'autre :
  * la chaîne entière doit correspondre, l'hôte et le schéma sont fixés par l'expression.
  */
 const CANONICAL: Record<ClipProvider, RegExp> = {

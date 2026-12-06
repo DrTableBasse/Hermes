@@ -7,7 +7,7 @@ import discord
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.automod_audit import (  # noqa: E402
+from utils.moderation.automod_audit import (  # noqa: E402
     REQUIRED_DENIES, AuditGap, ChannelInfo, apply_mute_overwrites, audit_mute_role, lock_member, unlock_member,
 )
 

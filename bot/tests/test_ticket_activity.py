@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 import pytest  # noqa: E402
 
-from utils import ticket_chat as tc  # noqa: E402
+from utils.tickets import ticket_chat as tc  # noqa: E402
 from tests.test_ticket_chat import person, site_embed  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -129,7 +129,7 @@ def test_a_database_failure_never_breaks_the_listener(env, monkeypatch):
 
 
 def test_the_ticket_cog_listens_to_messages_and_invalidates_the_cache():
-    from cogs.system import ticket_manager as tm
+    from cogs.tickets import ticket_manager as tm
     src = open(tm.__file__, encoding="utf-8").read()
     assert "async def on_message" in src and "ticket_chat.on_ticket_message" in src
     assert src.count("ticket_chat.invalidate_cache()") >= 2  # ouverture et fermeture

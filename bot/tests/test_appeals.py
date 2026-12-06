@@ -10,9 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import discord  # noqa: E402
 
-from utils import appeal_actions as aa  # noqa: E402
-from utils import appeal_store as store  # noqa: E402
-from utils import automod_store  # noqa: E402
+from utils.moderation import appeal_actions as aa  # noqa: E402
+from utils.moderation import appeal_store as store  # noqa: E402
+from utils.moderation import automod_store  # noqa: E402
 
 run = asyncio.run
 

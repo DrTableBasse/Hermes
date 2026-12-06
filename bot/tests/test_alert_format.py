@@ -8,14 +8,14 @@ from urllib.parse import quote
 
 import pytest
 
-from utils import alert_format as af
+from utils.core import alert_format as af
 
 PING = "279205522970902528"
 NOW = datetime(2026, 12, 2, 1, 7, tzinfo=timezone.utc)
 
 
 def test_les_copies_sont_identiques():
-    bot = Path(__file__).resolve().parents[1] / "utils" / "alert_format.py"
+    bot = Path(__file__).resolve().parents[1] / "utils" / "core" / "alert_format.py"
     api = Path(__file__).resolve().parents[2] / "web-api" / "alert_format.py"
     assert bot.read_text(encoding="utf-8") == api.read_text(encoding="utf-8")
 

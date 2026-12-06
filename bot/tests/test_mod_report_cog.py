@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import discord  # noqa: E402
 
 from cogs.moderation import mod_report  # noqa: E402
-from utils import moderation_report  # noqa: E402
+from utils.moderation import moderation_report  # noqa: E402
 
 run = asyncio.run
 
@@ -130,7 +130,7 @@ def test_report_command_is_for_the_staff_like_the_buttons(monkeypatch):
     async def enabled(name, guild_id, use_cache=True):
         return True
 
-    monkeypatch.setattr("utils.command_manager.CommandStatusManager.get", enabled)
+    monkeypatch.setattr("utils.access.command_manager.CommandStatusManager.get", enabled)
     sent = []
 
     class Resp:

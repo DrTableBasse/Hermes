@@ -23,7 +23,7 @@ from routes import admin
 router = APIRouter(prefix="/admin", tags=["roles"])
 logger = logging.getLogger(__name__)
 
-# Même liste fermée que bot/utils/role_rules.CONDITIONS.
+# Même liste fermée que bot/utils/access/role_rules.CONDITIONS.
 CONDITIONS = frozenset({
     "voice_hours", "messages", "level", "grade",
     "achievement", "streak_days", "bumps", "invites",
@@ -313,7 +313,7 @@ async def job_status(job_id: str, user: dict = Depends(get_current_user)):
 def find_conflicts(rules: list[dict], role_names: dict[str, str] | None = None) -> list[str]:
     """Deux règles actives sur le même rôle dont l'une a « retirer si perdu ».
 
-    Portage de ``bot/utils/role_rules.find_conflicts`` (Ruling R1) : même règle, mêmes cas de test.
+    Portage de ``bot/utils/access/role_rules.find_conflicts`` (Ruling R1) : même règle, mêmes cas de test.
     """
     role_names = role_names or {}
     by_role: dict[int, list[dict]] = {}

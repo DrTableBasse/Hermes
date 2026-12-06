@@ -2,7 +2,7 @@
 
 Le SQL n'est pas exécuté (pas de PostgreSQL dans les tests) : on lit la migration et ``init.sql``
 et on vérifie qu'ils posent les mêmes colonnes et le même amorçage que les jeux historiques du bot
-(``bot/utils/games.py``).
+(``bot/utils/community/games.py``).
 """
 import ast
 import re
@@ -19,8 +19,8 @@ EMOJIS = {"dbd": "🔪", "lol": "⚔️", "warframe": "🚀", "overwatch": "🌀
 
 
 def _bot_constant(name: str):
-    """Constante littérale de ``bot/utils/games.py`` (lue par AST, sans importer le bot)."""
-    tree = ast.parse((ROOT / "bot/utils/games.py").read_text(encoding="utf-8"))
+    """Constante littérale de ``bot/utils/community/games.py`` (lue par AST, sans importer le bot)."""
+    tree = ast.parse((ROOT / "bot/utils/community/games.py").read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         target = node.target if isinstance(node, ast.AnnAssign) else (
             node.targets[0] if isinstance(node, ast.Assign) else None)
