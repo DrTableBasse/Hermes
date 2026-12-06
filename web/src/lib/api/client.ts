@@ -17,6 +17,7 @@ import type {
   AutomodConfigUpdate,
   ModerationReport,
   AutomodGap,
+  AccessBatchResult,
   AccessUpdateResult,
   CommandPermissionsUpdateResult,
   DiscordPermissionsUpdateResult,
@@ -276,6 +277,8 @@ export const api = {
     auditFacets: () => request<AuditFacets>("/admin/audit/facets"),
     putAccess: (roleId: Snowflake, permissions: string[]) =>
       request<AccessUpdateResult>(`/admin/access/${seg(roleId)}`, send("PUT", { permissions })),
+    putAccessBatch: (roleIds: Snowflake[], permissions: string[], mode: "add" | "replace") =>
+      request<AccessBatchResult>("/admin/access/batch", send("PUT", { role_ids: roleIds, permissions, mode })),
     putRolePermissions: (roleId: Snowflake, permissions: string[], confirmAdministrator: boolean) =>
       request<DiscordPermissionsUpdateResult>(
         `/admin/permissions/discord/${seg(roleId)}`,

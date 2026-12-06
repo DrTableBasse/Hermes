@@ -18,6 +18,17 @@ NONE = discord.AllowedMentions.none()
 _HIDDEN = re.compile(r"://|\]\(|www\.", re.IGNORECASE)
 
 
+def has_link(text: str) -> bool:
+    """Une URL, une adresse masquée ou une invitation Discord dans ``text``."""
+    return bool(_HIDDEN.search(text) or invite_codes(text))
+
+
+async def has_blocked_word(guild_id: int, text: str) -> bool:
+    """Un mot bloqué de l'automod (il ne voit ni les commandes ni les messages du bot)."""
+    rules = AutomodConfig.from_row(await db_manager.fetchrow("SELECT * FROM automod_config WHERE guild_id = $1", guild_id))
+    return bool(check_message(rules, text, 0))
+
+
 def _valid(text: str, link: str | None) -> bool:
     if not 10 <= len(text) <= 500 or _HIDDEN.search(text) or invite_codes(f"{text} {link or ''}"):
         return False
@@ -67,8 +78,7 @@ async def submit(bot, guild, member, text: str, link: str | None, view=None) -> 
     if not _valid(text, link):
         return {"status": "invalid"}
     # Les mots bloqués de l'automod valent aussi ici : il ne voit pas les commandes ni les messages du bot.
-    rules = AutomodConfig.from_row(await db_manager.fetchrow("SELECT * FROM automod_config WHERE guild_id = $1", guild.id))
-    if check_message(rules, f"{text} {link or ''}", 0):
+    if await has_blocked_word(guild.id, f"{text} {link or ''}"):
         return {"status": "blocked"}
     settings = await config()
     if not settings or not settings["channel_id"] or guild.get_channel(settings["channel_id"]) is None:

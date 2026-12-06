@@ -2,7 +2,7 @@
 import asyncio
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as N
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,7 +32,9 @@ class Store:
 
     def __init__(self):
         self.events, self.people, self.reminders, self.rows, self.notifications = {}, {}, set(), [], []
-        self.cfg = {"announce_channel_id": ANNOUNCE, "category_id": CATEGORY, "max_minutes": 240}
+        self.cfg = {"announce_channel_id": ANNOUNCE, "category_id": CATEGORY, "max_minutes": 240,
+                    "member_creation": True, "member_weekly_max": 3, "member_day_max": 1, "day_max": 3}
+        self.staff, self.muted, self.blocked = {9}, set(), False
         self.fail_set_voice = False
 
     def add(self, **changes):
@@ -52,6 +54,11 @@ class Store:
 
     async def config(self):
         return dict(self.cfg)
+
+    async def count_between(self, start, end, organizer_id=None, exclude_id=None):
+        return sum(1 for e in self.events.values()
+                   if e["status"] != "cancelled" and start <= e["starts_at"] < end
+                   and organizer_id in (None, e["organizer_id"]) and e["id"] != exclude_id)
 
     async def game_name(self, key):
         return "War Dogs" if key == "war-dogs" else None
@@ -273,13 +280,21 @@ def world(monkeypatch):
     async def no_mute(_):
         return None
 
-    async def no_right(_):
-        return False
+    async def right(member):
+        return member.id in store.staff
+
+    async def muted(member):
+        return member.id in store.muted
+
+    async def blocked(guild_id, text):
+        return store.blocked
 
     monkeypatch.setattr(flow, "CategoryType", Category)
     monkeypatch.setattr(flow, "base_overwrites", lambda g, c, m: {"base": True})
     monkeypatch.setattr(flow, "mute_role_id", no_mute)
-    monkeypatch.setattr(ce, "has_events_right", no_right)
+    monkeypatch.setattr(ce, "has_events_right", right)
+    monkeypatch.setattr(flow, "is_muted", muted)
+    monkeypatch.setattr(flow.ads, "has_blocked_word", blocked)
     return store, guild
 
 
@@ -446,11 +461,13 @@ def test_extension_is_reserved_and_capped(world):
     assert "maximale" in run(flow.extend(guild, 1, organizer, now=START + timedelta(hours=3, minutes=55)))
 
 
-def create(guild, **changes):
+def create(guild, actor=9, **changes):
     values = dict(title="Soirée <@123>", description="@everyone", game_key=None, starts_at=START,
                   minutes=60, capacity=None, now=START - timedelta(days=1))
     values.update(changes)
-    return run(flow.create(guild, 9, **values))
+    if actor not in guild.members:
+        guild.member(actor)
+    return run(flow.create(guild, actor, **values))
 
 
 @pytest.mark.parametrize("key", ["announce_channel_id", "category_id"])
@@ -525,3 +542,181 @@ def test_orphan_voice_channel_of_a_closed_event_is_removed(world):
     guild.channels[6001] = Channel(6001, "Autre salon", CATEGORY, guild)
     tick(guild, START)
     assert 6000 in guild.deleted and 6001 not in guild.deleted
+
+
+# ── Événements créés par les membres ─────────────────────────────────────────
+
+MEMBER = 200
+DAY = timedelta(days=1)
+
+
+def post(guild, actor=MEMBER, **changes):
+    return create(guild, actor, **changes)
+
+
+def test_member_creates_and_becomes_organizer(world):
+    store, guild = world
+    assert post(guild)["status"] == "ok" and store.events[1]["organizer_id"] == MEMBER
+
+
+def test_unknown_or_muted_member_cannot_create(world):
+    store, guild = world
+    assert run(flow.create(guild, 555, title="T", description="", game_key=None, starts_at=START, minutes=60,
+                           capacity=None, now=START - DAY))["status"] == "forbidden"
+    store.muted.add(MEMBER)
+    assert post(guild)["status"] == "forbidden" and store.events == {}
+    assert post(guild, 9)["status"] == "ok"  # le staff, lui, passe
+
+
+def test_fourth_event_of_the_week_is_refused(world):
+    store, guild = world
+    for i in range(3):  # lundi, mercredi, vendredi
+        assert post(guild, starts_at=START + DAY * (i * 2 - 3), now=START - 5 * DAY)["status"] == "ok"
+    refused = post(guild, starts_at=START + DAY * 2)  # samedi, même semaine
+    assert refused["status"] == "quota" and "3 événements cette semaine" in refused["error"]
+    assert post(guild, starts_at=START + DAY * 4)["status"] == "ok"  # lundi suivant : autre semaine
+    assert len(store.events) == 4
+
+
+def test_two_events_the_same_day_are_refused(world):
+    store, guild = world
+    assert post(guild)["status"] == "ok"
+    refused = post(guild, starts_at=START + timedelta(hours=1))
+    assert refused["status"] == "quota" and refused["error"] == "Tu as déjà un événement ce jour-là."
+    assert post(guild, starts_at=START + DAY)["status"] == "ok"
+
+
+def test_fourth_event_of_the_day_is_refused_for_members_only(world):
+    store, guild = world
+    for user in (201, 202, 203):
+        assert post(guild, user)["status"] == "ok"
+    refused = post(guild, 204)
+    assert refused["status"] == "quota" and refused["error"] == "Ce jour-là compte déjà 3 événements."
+    assert post(guild, 9)["status"] == "ok"  # le staff est exempt
+
+
+def test_staff_has_no_limits(world):
+    store, guild = world
+    for i in range(5):
+        assert post(guild, 9, starts_at=START + timedelta(hours=i))["status"] == "ok"
+    assert len(store.events) == 5
+
+
+def test_cancelled_events_do_not_count(world):
+    store, guild = world
+    assert post(guild)["status"] == "ok"
+    assert post(guild)["status"] == "quota"
+    assert run(flow.cancel(guild, 1, actor_id=MEMBER))["status"] == "ok"
+    assert post(guild)["status"] == "ok"
+
+
+def test_week_runs_monday_to_sunday_across_a_clock_change():
+    # Passage à l'heure d'été : dimanche 29 mars 2026. Lundi 23 mars 00:00 (+01) au 30 mars 00:00 (+02).
+    monday, nxt = ce.week_bounds(datetime(2026, 3, 29, 23, 30, tzinfo=PARIS))
+    assert monday == datetime(2026, 3, 22, 23, tzinfo=timezone.utc)
+    assert nxt == datetime(2026, 3, 29, 22, tzinfo=timezone.utc)
+    start, end = ce.day_bounds(datetime(2026, 3, 29, 12, tzinfo=PARIS))
+    assert end - start == timedelta(hours=23)
+    # Lundi 00:00 (+02) appartient à la nouvelle semaine, dimanche 23:59 à l'ancienne.
+    assert ce.week_bounds(datetime(2026, 3, 30, 0, 0, tzinfo=PARIS))[0] == nxt
+    assert ce.week_bounds(datetime(2026, 3, 29, 23, 59, tzinfo=PARIS))[0] == monday
+
+
+def test_clock_change_week_counts_every_day(world):
+    store, guild = world
+    base = datetime(2026, 3, 22, 20, tzinfo=PARIS)  # dimanche avant le changement : semaine précédente
+    now = datetime(2026, 3, 1, tzinfo=PARIS)
+    assert post(guild, starts_at=base, now=now)["status"] == "ok"
+    for day in (23, 25, 29):  # lundi, mercredi, dimanche 23:30 de la même semaine
+        starts = datetime(2026, 3, day, 23, 30 if day == 29 else 20, tzinfo=PARIS)
+        assert post(guild, starts_at=starts, now=now)["status"] == "ok", day
+    # Lundi 30 mars 00:30 (+02) : nouvelle semaine, trois places libres encore.
+    assert post(guild, starts_at=datetime(2026, 3, 30, 0, 30, tzinfo=PARIS), now=now)["status"] == "ok"
+    assert post(guild, starts_at=datetime(2026, 3, 27, 20, tzinfo=PARIS), now=now)["status"] == "quota"
+
+
+def test_closed_creation_and_zero_limits_refuse_members_not_staff(world):
+    store, guild = world
+    for key, value in (("member_creation", False), ("day_max", 0), ("member_weekly_max", 0)):
+        store.cfg.update(member_creation=True, day_max=3, member_weekly_max=3)
+        store.cfg[key] = value
+        assert post(guild)["status"] == "quota" and store.events == {}, key
+        assert post(guild, 9)["status"] == "ok"
+        store.events.clear()
+
+
+def test_limits_are_adjustable(world):
+    store, guild = world
+    store.cfg.update(member_weekly_max=1)
+    assert post(guild)["status"] == "ok"
+    assert "1 événement cette semaine" in post(guild, starts_at=START + DAY)["error"]
+    store.cfg.update(member_weekly_max=5, member_day_max=2)
+    assert post(guild, starts_at=START + timedelta(hours=1))["status"] == "ok"
+    assert "2 événements ce jour-là" in post(guild, starts_at=START + timedelta(hours=2))["error"]
+
+
+@pytest.mark.parametrize("text", ["https://exemple.fr", "voir www.exemple.fr", "[ici](http://x.fr)",
+                                   "discord.gg/abcdef", "discord.com/invite/abcdef"])
+def test_members_cannot_post_links_but_staff_can(world, text):
+    store, guild = world
+    assert post(guild, title=f"Soirée {text}")["status"] == "invalid"
+    assert post(guild, description=f"Infos : {text}")["status"] == "invalid" and store.events == {}
+    assert post(guild, 9, description=text)["status"] == "ok"
+
+
+def test_members_cannot_use_blocked_words(world):
+    store, guild = world
+    store.blocked = True
+    assert post(guild)["status"] == "invalid" and "mot interdit" in post(guild)["error"]
+    assert post(guild, 9)["status"] == "ok"
+
+
+def test_member_modifies_only_own_events(world):
+    store, guild = world
+    post(guild)
+    guild.member(201)
+    other = run(flow.modify(guild, 1, {"title": "Autre"}, actor_id=201, now=START - DAY))
+    assert other["status"] == "forbidden" and store.events[1]["title"] != "Autre"
+    assert run(flow.cancel(guild, 1, actor_id=201))["status"] == "forbidden"
+    assert run(flow.modify(guild, 1, {"title": "Mieux"}, actor_id=MEMBER, now=START - DAY))["status"] == "ok"
+    guild.member(9)
+    assert run(flow.modify(guild, 1, {"title": "Staff"}, actor_id=9, now=START - DAY))["status"] == "ok"
+    assert run(flow.cancel(guild, 1, actor_id=9))["status"] == "ok"
+
+
+def test_member_modification_filters_links_staff_exempt(world):
+    store, guild = world
+    post(guild)
+    bad = run(flow.modify(guild, 1, {"description": "https://x.fr"}, actor_id=MEMBER, now=START - DAY))
+    assert bad["status"] == "invalid"
+    guild.member(9)
+    assert run(flow.modify(guild, 1, {"description": "https://x.fr"}, actor_id=9, now=START - DAY))["status"] == "ok"
+
+
+def test_moving_to_a_full_day_or_week_is_refused(world):
+    store, guild = world
+    for user in (201, 202, 203):
+        post(guild, user, starts_at=START + DAY)  # vendredi plein
+    post(guild)  # jeudi
+    moved = run(flow.modify(guild, 4, {"starts_at": START + DAY + timedelta(hours=1)}, actor_id=MEMBER,
+                            now=START - DAY))
+    assert moved["status"] == "quota" and "3 événements" in moved["error"]
+    assert store.events[4]["starts_at"] == START
+    # Même jour : son propre événement ne compte pas contre lui.
+    ok = run(flow.modify(guild, 4, {"starts_at": START + timedelta(hours=1)}, actor_id=MEMBER, now=START - DAY))
+    assert ok["status"] == "ok"
+    guild.member(9)  # le staff déplace sans limite
+    assert run(flow.modify(guild, 4, {"starts_at": START + DAY}, actor_id=9, now=START - DAY))["status"] == "ok"
+
+
+def test_moving_to_a_day_with_another_own_event_is_refused(world):
+    store, guild = world
+    post(guild)
+    post(guild, starts_at=START + DAY)
+    moved = run(flow.modify(guild, 2, {"starts_at": START + timedelta(hours=1)}, actor_id=MEMBER, now=START - DAY))
+    assert moved["status"] == "quota" and "ce jour-là" in moved["error"]
+
+
+def test_duration_cap_applies_to_members(world):
+    store, guild = world
+    assert post(guild, minutes=241)["status"] == "invalid"

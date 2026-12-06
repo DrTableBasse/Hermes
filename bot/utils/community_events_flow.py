@@ -12,10 +12,10 @@ from datetime import timedelta
 
 import discord
 
-from utils import community_events as ce, community_events_views as views
+from utils import ads, community_events as ce, community_events_views as views
 from utils.embed_style import voice_time
 from utils.voice_room_perms import base_overwrites
-from utils.voice_rooms import _channel as find_channel, mute_role_id
+from utils.voice_rooms import _channel as find_channel, is_muted, mute_role_id
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +77,45 @@ async def _settings(guild):
 
 def _invalid(message: str) -> dict:
     return {"status": "invalid", "error": message}
+
+
+def _refused(status: str, message: str) -> dict:
+    return {"status": status, "error": message}
+
+
+def _plural(n: int, noun: str) -> str:
+    return f"{n} {noun}{'s' if n > 1 else ''}"
+
+
+async def _content_problem(guild, title: str, description: str) -> str | None:
+    """Titre et description d'un membre : ni lien ni invitation, ni mot bloqué de l'automod."""
+    text = f"{title}\n{description}"
+    if ads.has_link(text):
+        return "Pas de lien ni d'invitation Discord dans le titre ou la description."
+    if await ads.has_blocked_word(guild.id, text):
+        return "Le titre ou la description contient un mot interdit."
+    return None
+
+
+async def _quota_problem(config: dict, organizer_id: int, starts_at, before=None, exclude_id=None) -> str | None:
+    """Limites d'un membre, selon le jour de DÉBUT (Paris). ``before`` : ancien début d'un événement déplacé,
+    une limite n'est revérifiée que si le jour ou la semaine change. À appeler sous ``lock``."""
+    if not config["member_creation"] or not config["day_max"] or not config["member_weekly_max"] \
+            or not config["member_day_max"]:
+        return "Les membres ne peuvent pas créer d'événement pour l'instant : demande au staff."
+    if before is None or ce.week_bounds(before) != ce.week_bounds(starts_at):
+        n = await ce.count_between(*ce.week_bounds(starts_at), organizer_id, exclude_id)
+        if n >= config["member_weekly_max"]:
+            return f"Tu as déjà {_plural(config['member_weekly_max'], 'événement')} cette semaine."
+    if before is None or ce.day_bounds(before) != ce.day_bounds(starts_at):
+        day = ce.day_bounds(starts_at)
+        if await ce.count_between(*day, organizer_id, exclude_id) >= config["member_day_max"]:
+            limit = config["member_day_max"]
+            return "Tu as déjà un événement ce jour-là." if limit == 1 else \
+                f"Tu as déjà {limit} événements ce jour-là."
+        if await ce.count_between(*day, None, exclude_id) >= config["day_max"]:
+            return f"Ce jour-là compte déjà {_plural(config['day_max'], 'événement')}."
+    return None
 
 
 async def _open_thread(guild, event_id: int, message, title: str) -> None:
@@ -149,17 +188,29 @@ async def _sweep_orphans(guild) -> None:
 
 async def create(guild, actor_id: int, *, title: str, description: str, game_key: str | None,
                  starts_at, minutes: int, capacity: int | None, now=None) -> dict:
+    """Le staff crée sans limite ; un membre est soumis au contenu filtré et aux quotas (sous le verrou)."""
     now = now or _now()
     config, announce, category = await _settings(guild)
     if announce is None or category is None:
         return {"status": "not_configured", "error": NOT_CONFIGURED}
+    member = guild.get_member(actor_id)
+    if member is None or member.bot:
+        return _refused("forbidden", "Rejoins d'abord le serveur Discord pour créer un événement.")
+    staff = await ce.has_events_right(member)
+    if not staff:
+        if await is_muted(member):
+            return _refused("forbidden", "Tu es muté : tu ne peux pas créer d'événement.")
     problem = ce.validate(title=title, description=description, starts_at=starts_at, minutes=minutes,
                           capacity=capacity, now=now, max_minutes=config["max_minutes"])
     if problem:
         return _invalid(problem)
     if game_key and await ce.game_name(game_key) is None:
         return _invalid("Jeu inconnu.")
+    if not staff and (problem := await _content_problem(guild, title, description)):
+        return _invalid(problem)
     async with lock:
+        if not staff and (problem := await _quota_problem(config, actor_id, starts_at)):
+            return _refused("quota", problem)
         event_id = await ce.create(guild.id, title.strip(), description.strip(), game_key or None,
                                    starts_at, starts_at + timedelta(minutes=minutes), capacity, actor_id)
         event = await ce.get(event_id)
@@ -176,13 +227,32 @@ async def create(guild, actor_id: int, *, title: str, description: str, game_key
     return {"status": "ok", "id": event_id}
 
 
-async def modify(guild, event_id: int, changes: dict, now=None) -> dict:
-    """``changes`` : title, description, game_key, starts_at, minutes, capacity (absent = inchangé)."""
+async def _may_edit(guild, actor_id: int | None, event) -> tuple[bool, dict | None]:
+    """(soumis aux limites, refus). ``actor_id`` None : appel interne de confiance. Sinon organisateur ou staff."""
+    if actor_id is None:
+        return False, None
+    member = guild.get_member(actor_id)
+    if member is None:
+        return False, _refused("forbidden", "Rejoins d'abord le serveur Discord.")
+    if await ce.has_events_right(member):
+        return False, None
+    if event["organizer_id"] != actor_id:
+        return False, _refused("forbidden", "Seuls l'organisateur et le staff peuvent changer cet événement.")
+    return True, None
+
+
+async def modify(guild, event_id: int, changes: dict, now=None, actor_id: int | None = None) -> dict:
+    """``changes`` : title, description, game_key, starts_at, minutes, capacity (absent = inchangé).
+
+    ``actor_id`` : qui demande ; l'organisateur non staff reste soumis au filtre et aux quotas."""
     now = now or _now()
     async with lock:
         event = await ce.get(event_id)
         if event is None or event["status"] != "scheduled" or now >= event["ends_at"]:
             return _invalid("Cet événement est introuvable, annulé ou terminé.")
+        restricted, refusal = await _may_edit(guild, actor_id, event)
+        if refusal:
+            return refusal
         config = await ce.config()
         old_minutes = int((event["ends_at"] - event["starts_at"]).total_seconds() // 60)
         title = changes.get("title", event["title"]).strip()
@@ -204,6 +274,13 @@ async def modify(guild, event_id: int, changes: dict, now=None) -> dict:
             return _invalid(problem)
         if ends_at <= now:
             return _invalid("La fin serait déjà passée.")
+        if restricted:
+            if ("title" in changes or "description" in changes) and (
+                    problem := await _content_problem(guild, title, description)):
+                return _invalid(problem)
+            if moved and (problem := await _quota_problem(config, event["organizer_id"], starts_at,
+                                                          before=event["starts_at"], exclude_id=event_id)):
+                return _refused("quota", problem)
         if game_key and game_key != event["game_key"] and await ce.game_name(game_key) is None:
             return _invalid("Jeu inconnu.")
         signups = await ce.signups(event_id)
@@ -230,8 +307,14 @@ async def modify(guild, event_id: int, changes: dict, now=None) -> dict:
     return {"status": "ok", "id": event_id}
 
 
-async def cancel(guild, event_id: int, now=None) -> dict:
+async def cancel(guild, event_id: int, now=None, actor_id: int | None = None) -> dict:
     async with lock:
+        if actor_id is not None:
+            event = await ce.get(event_id)
+            if event is not None:
+                _, refusal = await _may_edit(guild, actor_id, event)
+                if refusal:
+                    return refusal
         if not await ce.cancel(event_id):
             return _invalid("Cet événement est introuvable, annulé ou terminé.")
         event = await ce.get(event_id)

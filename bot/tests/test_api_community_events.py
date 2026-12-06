@@ -44,3 +44,23 @@ def test_naive_date_is_refused(monkeypatch):
         asyncio.run(api.community_event_create(api.CommunityEventIn(
             actor_id=9, title="T", starts_at=datetime(2026, 12, 10), minutes=60)))
     assert error.value.status_code == 422
+
+
+def test_actor_reaches_the_flow_for_update_and_cancel(monkeypatch):
+    calls = []
+
+    async def modify(guild, event_id, changes, now=None, actor_id=None):
+        calls.append(("modify", changes, actor_id))
+        return {"status": "ok", "id": event_id}
+
+    async def cancel(guild, event_id, now=None, actor_id=None):
+        calls.append(("cancel", actor_id))
+        return {"status": "ok", "id": event_id}
+
+    monkeypatch.setattr(api, "_get_guild", lambda: "guild")
+    monkeypatch.setattr(flow, "modify", modify)
+    monkeypatch.setattr(flow, "cancel", cancel)
+    asyncio.run(api.community_event_update(1, api.CommunityEventPatch(actor_id=7, title="T")))
+    asyncio.run(api.community_event_cancel(1, api.CommunityActorIn(actor_id=7)))
+    asyncio.run(api.community_event_cancel(1))
+    assert calls == [("modify", {"title": "T"}, 7), ("cancel", 7), ("cancel", None)]

@@ -1,4 +1,4 @@
-"""Événements : boucle d'une minute, écouteurs vocaux et commandes ``/evenement`` (staff)."""
+"""Événements : boucle d'une minute, écouteurs vocaux et commandes ``/evenement`` (tous les membres)."""
 import logging
 import os
 
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class CommunityEvents(commands.Cog):
-    evenement = app_commands.Group(name="evenement", description="Événements du serveur (staff)",
+    evenement = app_commands.Group(name="evenement", description="Événements du serveur",
                                    guild_only=True)
 
     def __init__(self, bot: commands.Bot):
@@ -51,12 +51,10 @@ class CommunityEvents(commands.Cog):
         if channel.type == discord.ChannelType.voice:
             await flow.channel_deleted(channel.guild, channel.id)
 
-    async def _staff(self, interaction: discord.Interaction) -> bool:
+    # Droits et limites sont vérifiés par le flux (membre : ses événements et ses quotas ; staff : tout).
+    @staticmethod
+    async def _defer(interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
-        if await ce.has_events_right(interaction.user):
-            return True
-        await interaction.followup.send("Réservé au staff (droit « Gérer les événements »).", ephemeral=True)
-        return False
 
     @staticmethod
     async def _answer(interaction: discord.Interaction, result: dict, done: str) -> None:
@@ -72,8 +70,7 @@ class CommunityEvents(commands.Cog):
                     heure: str, duree: app_commands.Range[int, 15, 240],
                     description: app_commands.Range[str, 0, 1000] = "",
                     places: app_commands.Range[int, 1, 99] | None = None, jeu: str | None = None):
-        if not await self._staff(interaction):
-            return
+        await self._defer(interaction)
         starts_at = ce.parse_when(date, heure, discord.utils.utcnow())
         if starts_at is None:
             await interaction.followup.send("Date ou heure illisible (ex. 12/12 et 21:00).", ephemeral=True)
@@ -92,8 +89,7 @@ class CommunityEvents(commands.Cog):
                        heure: str | None = None, duree: app_commands.Range[int, 15, 240] | None = None,
                        description: app_commands.Range[str, 0, 1000] | None = None,
                        places: app_commands.Range[int, 0, 99] | None = None):
-        if not await self._staff(interaction):
-            return
+        await self._defer(interaction)
         changes = {k: v for k, v in (("title", titre), ("minutes", duree), ("description", description))
                    if v is not None}
         if places is not None:
@@ -110,24 +106,25 @@ class CommunityEvents(commands.Cog):
                 await interaction.followup.send("Date ou heure illisible (ex. 12/12 et 21:00).", ephemeral=True)
                 return
             changes["starts_at"] = starts_at
-        result = await flow.modify(interaction.guild, evenement, changes)
+        result = await flow.modify(interaction.guild, evenement, changes, actor_id=interaction.user.id)
         await self._answer(interaction, result, "✅ Événement n° {id} modifié.")
 
     @evenement.command(name="annuler", description="Annuler un événement")
     @app_commands.describe(evenement="L'événement")
     @command_enabled()
     async def annuler(self, interaction: discord.Interaction, evenement: int):
-        if not await self._staff(interaction):
-            return
-        result = await flow.cancel(interaction.guild, evenement)
+        await self._defer(interaction)
+        result = await flow.cancel(interaction.guild, evenement, actor_id=interaction.user.id)
         await self._answer(interaction, result, "✅ Événement n° {id} annulé, les inscrits sont prévenus.")
 
     @modifier.autocomplete("evenement")
     @annuler.autocomplete("evenement")
     async def event_choices(self, interaction: discord.Interaction, current: str):
         needle = current.lower()
+        staff = await ce.has_events_right(interaction.user)  # un membre ne voit que ses événements
         return [app_commands.Choice(name=f"n° {e['id']} · {e['title']}"[:100], value=e["id"])
-                for e in await ce.choices() if needle in e["title"].lower()][:25]
+                for e in await ce.choices(None if staff else interaction.user.id)
+                if needle in e["title"].lower()][:25]
 
     @creer.autocomplete("jeu")
     async def game_choices(self, interaction: discord.Interaction, current: str):

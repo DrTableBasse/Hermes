@@ -1702,7 +1702,8 @@ async def shop_event_stake(event_id: int, req: EventStakeIn):
 
 
 # ── Événements communautaires (utils/community_events_flow.py) ────────────────
-# web-api a vérifié la session et le droit ``events.manage`` ; les règles sont dans le flux.
+# web-api a vérifié la session (et, pour les réglages, les droits) ; qui peut quoi (staff ou organisateur) et
+# les limites des membres sont décidés dans le flux, à partir de ``actor_id``.
 
 class CommunityEventIn(BaseModel):
     actor_id: int
@@ -1715,12 +1716,17 @@ class CommunityEventIn(BaseModel):
 
 
 class CommunityEventPatch(BaseModel):
+    actor_id: int | None = None  # qui demande : un membre ne change que ses événements
     title: str | None = Field(default=None, max_length=100)
     description: str | None = Field(default=None, max_length=1000)
     game_key: str | None = Field(default=None, max_length=32)
     starts_at: datetime | None = None
     minutes: int | None = None
     capacity: int | None = None
+
+
+class CommunityActorIn(BaseModel):
+    actor_id: int | None = None
 
 
 class CommunitySignupIn(BaseModel):
@@ -1746,15 +1752,16 @@ async def community_event_create(req: CommunityEventIn):
 async def community_event_update(event_id: int, req: CommunityEventPatch):
     from utils import community_events_flow as flow
     changes = req.model_dump(exclude_unset=True)
+    actor_id = changes.pop("actor_id", None)
     if changes.get("starts_at") is not None:
         _aware(changes["starts_at"])
-    return await flow.modify(_get_guild(), event_id, changes)
+    return await flow.modify(_get_guild(), event_id, changes, actor_id=actor_id)
 
 
 @app.post("/community-events/{event_id}/cancel", dependencies=[Depends(_require_token)])
-async def community_event_cancel(event_id: int):
+async def community_event_cancel(event_id: int, req: CommunityActorIn | None = None):
     from utils import community_events_flow as flow
-    return await flow.cancel(_get_guild(), event_id)
+    return await flow.cancel(_get_guild(), event_id, actor_id=req.actor_id if req else None)
 
 
 @app.post("/community-events/{event_id}/signup", dependencies=[Depends(_require_token)])

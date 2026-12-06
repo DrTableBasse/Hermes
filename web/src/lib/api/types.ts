@@ -950,6 +950,21 @@ export interface AccessUpdateResult {
   permissions: string[]
 }
 
+/** `PUT /admin/access/batch` : un rapport par rôle (un refus ne bloque pas les autres). */
+export interface AccessBatchItem {
+  id: Snowflake
+  name: string | null
+  status: "changed" | "unchanged" | "refused" | "not_found" | "failed"
+  permissions: string[]
+  added: string[]
+  removed: string[]
+  error: string | null
+}
+
+export interface AccessBatchResult {
+  results: AccessBatchItem[]
+}
+
 /** Rôle de `GET /admin/permissions/discord` (même forme dans la réponse du PUT). */
 export interface DiscordPermissionRole {
   id: Snowflake

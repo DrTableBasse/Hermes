@@ -18,7 +18,7 @@ type Props = {
 }
 
 /** Raison pour laquelle un rôle n'est pas modifiable ici ; `null` : modifiable. */
-function lockReason(role: AccessRole, actor: Actor, adminRoleId: string | null): string | null {
+export function lockReason(role: AccessRole, actor: Actor, adminRoleId: string | null): string | null {
   if (role.id === adminRoleId) return "Tous les droits (rôle administrateur)"
   if (role.managed) return "Rôle géré par une intégration (bot) : non modifiable"
   if (role.editable) return null

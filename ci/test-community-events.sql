@@ -51,6 +51,22 @@ BEGIN
         ASSERT FALSE, 'une seule presence ouverte';
     EXCEPTION WHEN unique_violation THEN NULL;
     END;
+    -- Limites des membres (migration 052) : valeurs par défaut, réglables, jamais négatives.
+    ASSERT (SELECT member_creation AND member_weekly_max = 3 AND member_day_max = 1 AND day_max = 3
+            FROM community_event_config), 'limites par defaut';
+    UPDATE community_event_config SET member_weekly_max = 0, day_max = 0, member_creation = FALSE;
+    ASSERT (SELECT NOT member_creation AND day_max = 0 AND member_weekly_max = 0 FROM community_event_config),
+        'limites reglables, zero permis';
+    BEGIN
+        UPDATE community_event_config SET day_max = -1;
+        ASSERT FALSE, 'limite negative refusee';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        UPDATE community_event_config SET member_weekly_max = -1;
+        ASSERT FALSE, 'limite hebdomadaire negative refusee';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
 END $$;
 ROLLBACK;
 SELECT 'evenements OK';

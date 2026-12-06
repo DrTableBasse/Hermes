@@ -1,4 +1,4 @@
-import { AccessGrid } from "@/components/admin/access-grid"
+import { AccessManager } from "@/components/admin/access-manager"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
@@ -44,7 +44,7 @@ export default async function AdminAccessPage() {
           <AdminNote>
             Un changement prend effet sous 10 minutes pour les membres concernés, ou dès leur prochaine connexion.
           </AdminNote>
-          <AccessGrid roles={data.roles} actor={data.actor} adminRoleId={adminRoleId} />
+          <AccessManager roles={data.roles} actor={data.actor} adminRoleId={adminRoleId} />
         </>
       )}
     </div>

@@ -1998,6 +1998,12 @@ CREATE TABLE IF NOT EXISTS community_event_config (
     max_minutes         INTEGER NOT NULL DEFAULT 240 CHECK (max_minutes BETWEEN 15 AND 240)
 );
 INSERT INTO community_event_config (id) VALUES (TRUE) ON CONFLICT (id) DO NOTHING;
+-- Événements ouverts aux membres (migration 052) : limites réglables, le staff n'y est pas soumis.
+ALTER TABLE community_event_config
+    ADD COLUMN IF NOT EXISTS member_creation   BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS member_weekly_max INTEGER NOT NULL DEFAULT 3 CHECK (member_weekly_max >= 0),
+    ADD COLUMN IF NOT EXISTS member_day_max    INTEGER NOT NULL DEFAULT 1 CHECK (member_day_max >= 0),
+    ADD COLUMN IF NOT EXISTS day_max           INTEGER NOT NULL DEFAULT 3 CHECK (day_max >= 0);
 
 CREATE TABLE IF NOT EXISTS community_events (
     id               SERIAL PRIMARY KEY,

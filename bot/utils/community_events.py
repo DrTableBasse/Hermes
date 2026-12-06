@@ -165,10 +165,38 @@ def _event(row):
     return row
 
 
+DEFAULT_LIMITS = {"member_creation": True, "member_weekly_max": 3, "member_day_max": 1, "day_max": 3}
+
+
 async def config() -> dict:
     row = await db_manager.fetchrow(
-        "SELECT announce_channel_id, category_id, max_minutes FROM community_event_config")
-    return row or {"announce_channel_id": None, "category_id": None, "max_minutes": MAX_MINUTES}
+        "SELECT announce_channel_id, category_id, max_minutes, member_creation, member_weekly_max, "
+        "member_day_max, day_max FROM community_event_config")
+    return row or {"announce_channel_id": None, "category_id": None, "max_minutes": MAX_MINUTES,
+                   **DEFAULT_LIMITS}
+
+
+def day_bounds(when: datetime) -> tuple[datetime, datetime]:
+    """Jour de Paris contenant ``when`` : [minuit, minuit suivant[, en UTC (un jour de 23 h ou 25 h compris)."""
+    local = when.astimezone(PARIS)
+    start = datetime(local.year, local.month, local.day, tzinfo=PARIS)
+    return start.astimezone(timezone.utc), (start + timedelta(days=1)).astimezone(timezone.utc)
+
+
+def week_bounds(when: datetime) -> tuple[datetime, datetime]:
+    """Semaine de Paris (lundi 00:00 au lundi suivant) contenant ``when``, en UTC."""
+    local = when.astimezone(PARIS)
+    monday = datetime(local.year, local.month, local.day, tzinfo=PARIS) - timedelta(days=local.weekday())
+    return monday.astimezone(timezone.utc), (monday + timedelta(days=7)).astimezone(timezone.utc)
+
+
+async def count_between(start: datetime, end: datetime, organizer_id: int | None = None,
+                        exclude_id: int | None = None) -> int:
+    """Événements non annulés commençant dans [start, end[ (d'un organisateur, sauf ``exclude_id``)."""
+    return await db_manager.fetchval(
+        "SELECT count(*) FROM community_events WHERE status <> 'cancelled' AND starts_at >= $1 "
+        "AND starts_at < $2 AND ($3::bigint IS NULL OR organizer_id = $3) AND ($4::int IS NULL OR id <> $4)",
+        start, end, organizer_id, exclude_id)
 
 
 async def game_name(key: str | None) -> str | None:
@@ -201,9 +229,10 @@ async def pending() -> list:
         "OR (status = 'done' AND NOT report_published) ORDER BY starts_at, id")]
 
 
-async def choices() -> list:
+async def choices(organizer_id: int | None = None) -> list:
     return await db_manager.fetch(
-        "SELECT id, title, starts_at FROM community_events WHERE status = 'scheduled' ORDER BY starts_at LIMIT 100")
+        "SELECT id, title, starts_at FROM community_events WHERE status = 'scheduled' "
+        "AND ($1::bigint IS NULL OR organizer_id = $1) ORDER BY starts_at LIMIT 100", organizer_id)
 
 
 async def set_message(event_id: int, channel_id: int, message_id: int) -> None:
