@@ -65,6 +65,7 @@ import type {
   PushConfig,
   PushPreferences,
   PushSubscriptionInput,
+  Birthday,
   GradeInput,
   ModerationAction,
   Notification,
@@ -148,6 +149,12 @@ export const api = {
       request<Ok>("/push/preferences", send("PUT", p)),
     subscribe: (s: PushSubscriptionInput) => request<Ok>("/push/subscriptions", send("POST", s)),
     unsubscribe: (endpoint: string) => request<Ok>("/push/subscriptions", send("DELETE", { endpoint })),
+  },
+  birthday: {
+    me: () => request<{ birthday: Birthday | null }>("/birthday/me"),
+    put: (day: number, month: number) =>
+      request<{ status: "ok" | "unchanged" }>("/birthday/me", send("PUT", { day, month })),
+    remove: () => request<Ok>("/birthday/me", send("DELETE")),
   },
   lfg: {
     board: () => request<LfgBoard>("/lfg"),

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { BirthdaySettings } from "@/components/account/birthday-settings"
 import { StreakBadge } from "@/components/account/streak-badge"
 import { AchievementsPanel } from "@/components/members/achievements-panel"
 import { StaffProfileForm } from "@/components/staff/staff-profile-form"
@@ -160,6 +161,11 @@ export default async function ProfilePage() {
               <AchievementsPanel achievements={achievements} rarities={raritiesById(catalog)} />
             </div>
           </section>
+        )}
+        {me && (
+          <div className="mt-10">
+            <BirthdaySettings />
+          </div>
         )}
         {/* Liste périmée : phrase et jeux peuvent y être vides (base illisible). Préremplir le formulaire
             avec ce vide ferait écraser le vrai profil au premier « Enregistrer » : pas de formulaire. */}

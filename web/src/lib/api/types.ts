@@ -265,6 +265,14 @@ export interface PushPreferences {
   can_alerts: boolean
 }
 
+/** Anniversaire du membre : jour et mois, jamais l'année. */
+export interface Birthday {
+  day: number
+  month: number
+  /** Date (ISO) à partir de laquelle la date peut être modifiée. */
+  next_change: string
+}
+
 export interface PushSubscriptionInput {
   endpoint: string
   keys: { p256dh: string; auth: string }

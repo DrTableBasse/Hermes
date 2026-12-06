@@ -19,6 +19,9 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/api/server", () => api)
 vi.mock("@/lib/api/client", () => ({ api: { staff: { updateMyProfile: vi.fn() } }, ApiError: class extends Error {} }))
 
+// La section Anniversaire a ses propres tests ; ici, seule sa présence compte.
+vi.mock("@/components/account/birthday-settings", () => ({ BirthdaySettings: () => <h2>Anniversaire</h2> }))
+
 import ProfilePage from "@/app/[locale]/profil/page"
 
 const STATS: UserStats = {
@@ -92,6 +95,7 @@ describe("page /profil", () => {
     expect((screen.getByRole("checkbox", { name: "League of Legends" }) as HTMLInputElement).checked).toBe(true)
     expect(api.getStaff).toHaveBeenCalledWith("tok")
     expect(api.getSessionUser).toHaveBeenCalledWith("tok")
+    expect(screen.getByRole("heading", { name: "Anniversaire" })).toBeTruthy()
   })
 
   it("membre hors staff : pas de formulaire, mais sa fiche reste affichée", async () => {
