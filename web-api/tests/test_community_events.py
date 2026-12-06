@@ -39,10 +39,16 @@ def test_anonymous_reads_without_names_and_cannot_sign_up(client, fake_db, bot):
     fake_db.on("FROM community_events", dict(ROW))
     body = client.get("/community-events/3").json()
     assert body["signups"] == [] and body["can_manage"] is False and body["my_answer"] is None
-    assert body["voice_url"] == "https://discord.com/channels/1/123456789012345678"
+    assert body["voice_url"] is None
     assert not any("community_event_signups s LEFT JOIN" in sql for _, sql, _ in fake_db.calls)
     assert client.put("/community-events/3/signup", json={"answer": "yes"}).status_code == 401
     assert bot[0] == []
+
+
+def test_member_gets_the_voice_link(member_session, fake_db):
+    fake_db.on("WHERE e.id", dict(ROW))
+    body = member_session.get("/community-events/3").json()
+    assert body["voice_url"] == "https://discord.com/channels/1/123456789012345678"
 
 
 def test_list(client, fake_db):

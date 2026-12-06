@@ -410,12 +410,13 @@ async def channel_deleted(guild, channel_id: int, now=None) -> None:
 async def voice_change(member, before, after, now=None) -> None:
     if member.bot or getattr(before, "id", None) == getattr(after, "id", None):
         return
-    now = now or _now()
-    if before is not None:
-        event = await ce.by_voice(before.id)
-        if event:
-            await ce.close_presence(event["id"], member.id, now)
-    if after is not None:
-        event = await ce.by_voice(after.id)
-        if event:
-            await ce.open_presence(event["id"], member.id, now)
+    now = now or _now()  # pris avant le verrou : l'attente ne décale pas l'heure notée
+    async with lock:
+        if before is not None:
+            event = await ce.by_voice(before.id)
+            if event:
+                await ce.close_presence(event["id"], member.id, now)
+        if after is not None:
+            event = await ce.by_voice(after.id)
+            if event:
+                await ce.open_presence(event["id"], member.id, now)

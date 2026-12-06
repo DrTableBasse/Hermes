@@ -47,8 +47,8 @@ def _user_id(user: Optional[dict]) -> Optional[int]:
     return int(user["sub"]) if user else None
 
 
-def _event(row) -> dict:
-    voice = row["voice_channel_id"]
+def _event(row, user: Optional[dict]) -> dict:
+    voice = row["voice_channel_id"] if user else None  # lien réservé aux personnes connectées
     return {
         "id": row["id"], "title": row["title"], "description": row["description"],
         "game_key": row["game_key"], "game_name": row["game_name"],
@@ -68,7 +68,7 @@ async def list_events(user: Optional[dict] = Depends(get_optional_user)):
     past = await db.fetch(
         _SELECT + "WHERE e.status <> 'scheduled' OR e.ends_at <= now() ORDER BY e.starts_at DESC LIMIT 30",
         _user_id(user))
-    return {"upcoming": [_event(r) for r in upcoming], "past": [_event(r) for r in past]}
+    return {"upcoming": [_event(r, user) for r in upcoming], "past": [_event(r, user) for r in past]}
 
 
 # ── Administration (déclarée avant « /{event_id} ») ──────────────────────────
@@ -124,7 +124,7 @@ async def get_event(event_id: int = EventId, user: Optional[dict] = Depends(get_
                 "WHERE user_id = ANY($1::bigint[])", report["attended"])
             names = {r["user_id"]: r["name"] for r in known}
             attendees = [names.get(u) or "Membre" for u in report["attended"]]
-    event = _event(row)
+    event = _event(row, user)
     event["signups"] = [dict(s) for s in signups]
     event["can_manage"] = has_permission(user, "events.manage")
     event["report"] = None if not report else {
