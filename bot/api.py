@@ -1748,6 +1748,12 @@ async def community_event_create(req: CommunityEventIn):
         starts_at=_aware(req.starts_at), minutes=req.minutes, capacity=req.capacity)
 
 
+@app.post("/suggestions/prepare-channel", dependencies=[Depends(_require_token)])
+async def suggestions_prepare_channel():
+    from utils import suggestions
+    return await suggestions.prepare_channel(_get_guild())
+
+
 class AnnounceChannelIn(BaseModel):
     category_id: int | None = None
 

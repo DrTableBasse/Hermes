@@ -28,6 +28,7 @@ STATUSES = {
     "done": ("🎉 Réalisée", Colors.GREEN),
 }
 TextChannelType = discord.TextChannel
+THREAD_ARCHIVE_MINUTES = 10080
 VOTING = ("open", "considered")
 
 
@@ -51,6 +52,10 @@ async def get(suggestion_id: int):
 async def set_message(suggestion_id: int, channel_id: int, message_id: int) -> None:
     await db_manager.execute("UPDATE suggestions SET channel_id = $2, message_id = $3 WHERE id = $1",
                              suggestion_id, channel_id, message_id)
+
+
+async def set_thread(suggestion_id: int, thread_id: int) -> None:
+    await db_manager.execute("UPDATE suggestions SET thread_id = $2 WHERE id = $1", suggestion_id, thread_id)
 
 
 async def delete(suggestion_id: int) -> None:
@@ -82,6 +87,45 @@ async def decide(suggestion_id: int, status: str, staff_id: int, note: str | Non
     return await db_manager.fetchval(
         "UPDATE suggestions SET status = $2, decided_by = $3, decided_at = now(), staff_note = $4 "
         "WHERE id = $1 RETURNING TRUE", suggestion_id, status, staff_id, note) is True
+
+
+def thread_name(suggestion_id: int, text: str) -> str:
+    title = " ".join(text.split())
+    return f"Suggestion {suggestion_id} · {title}"[:100]
+
+
+# ── Salon ────────────────────────────────────────────────────────────────────
+
+def channel_overwrites(guild, current: dict, mute_role) -> dict:
+    """Droits du salon des suggestions, à partir de ceux qui existent : tout le monde lit et répond dans les fils,
+    personne n'écrit dans le salon ni ne crée de fil (seul le bot publie) ; le rôle mute ne répond pas."""
+    result = {t: discord.PermissionOverwrite.from_pair(*ow.pair()) for t, ow in current.items()}
+
+    def put(target, **perms):
+        result.setdefault(target, discord.PermissionOverwrite()).update(**perms)
+
+    put(guild.default_role, view_channel=True, read_message_history=True, send_messages=False,
+        create_public_threads=False, create_private_threads=False, send_messages_in_threads=True)
+    put(guild.me, view_channel=True, read_message_history=True, send_messages=True, embed_links=True,
+        create_public_threads=True, send_messages_in_threads=True, manage_threads=True)
+    if mute_role is not None:
+        put(mute_role, send_messages_in_threads=False, add_reactions=False)
+    return result
+
+
+async def prepare_channel(guild) -> dict:
+    channel = guild.get_channel(settings.get_int("suggestion_channel") or 0)
+    if not isinstance(channel, TextChannelType):
+        return {"status": "not_configured", "error": "Le salon des suggestions n'est pas réglé."}
+    from utils.voice_rooms import mute_role_id
+    mute = guild.get_role(await mute_role_id(guild.id) or 0)
+    wanted = channel_overwrites(guild, dict(channel.overwrites), mute)
+    try:
+        await channel.edit(overwrites=wanted, reason="Salon des suggestions : discussion dans les fils (Hermes)")
+    except discord.HTTPException as e:
+        logger.warning("Droits du salon des suggestions non posés : %s", e)
+        return {"status": "failed", "error": "Discord a refusé de changer les droits du salon (droits du bot ?)."}
+    return {"status": "ok", "id": str(channel.id)}
 
 
 # ── Affichage ────────────────────────────────────────────────────────────────
@@ -151,6 +195,12 @@ async def propose(guild, member, text: str) -> dict:
         await delete(suggestion_id)
         return {"status": "failed", "error": "Discord a refusé la publication : réessaie plus tard."}
     await set_message(suggestion_id, channel.id, message.id)
+    try:  # la discussion se tient dans ce fil ; sans lui la suggestion reste valable
+        thread = await message.create_thread(name=thread_name(suggestion_id, text),
+                                             auto_archive_duration=THREAD_ARCHIVE_MINUTES)
+        await set_thread(suggestion_id, thread.id)
+    except discord.HTTPException as e:
+        logger.warning("Suggestion %s : fil non créé : %s", suggestion_id, e)
     return {"status": "ok", "id": suggestion_id}
 
 
@@ -167,6 +217,22 @@ async def vote(guild, user, suggestion_id: int, value: int) -> str:
     return {"added": "Vote enregistré.", "changed": "Vote modifié.", "removed": "Vote retiré."}[result]
 
 
+async def _close_thread(guild, row, status: str, note: str) -> None:
+    """Annonce la décision dans le fil ; un statut final verrouille et archive le fil (lecture seule)."""
+    if not row["thread_id"]:
+        return
+    thread = guild.get_channel_or_thread(row["thread_id"])
+    if thread is None:
+        return
+    try:
+        text = f"{STATUSES[status][0]}" + (f" : {note}" if note else "")
+        await thread.send(text[:1900], allowed_mentions=NONE)
+        if status not in VOTING:
+            await thread.edit(locked=True, archived=True, reason=f"Suggestion {row['id']} tranchée")
+    except discord.HTTPException as e:
+        logger.warning("Suggestion %s : fil non mis à jour : %s", row["id"], e)
+
+
 async def set_status(guild, staff, suggestion_id: int, status: str, note: str | None) -> str:
     if status not in STATUSES or status == "open":
         return "Statut inconnu."
@@ -176,6 +242,7 @@ async def set_status(guild, staff, suggestion_id: int, status: str, note: str | 
         return "Suggestion introuvable."
     await refresh(guild, suggestion_id)
     row = await get(suggestion_id)
+    await _close_thread(guild, row, status, (note or "").strip())
     author = guild.get_member(row["user_id"])
     if author is not None and not author.bot:
         try:

@@ -2117,6 +2117,7 @@ CREATE TABLE IF NOT EXISTS suggestions (
     status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'considered', 'approved', 'rejected', 'done')),
     channel_id  BIGINT,
     message_id  BIGINT,
+    thread_id   BIGINT,
     staff_note  TEXT,
     decided_by  BIGINT,
     decided_at  TIMESTAMPTZ,

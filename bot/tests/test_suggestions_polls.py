@@ -37,13 +37,31 @@ class Message:
     async def delete(self):
         self.channel.deleted.append(self.id)
 
+    async def create_thread(self, name, auto_archive_duration):
+        if self.channel.no_thread:
+            raise http_error()
+        thread = Thread(5000 + self.id, name)
+        self.channel.guild.channels[thread.id] = thread
+        return thread
+
+
+class Thread:
+    def __init__(self, i, name):
+        self.id, self.name, self.sent, self.edits = i, name, [], []
+
+    async def send(self, content=None, **kw):
+        self.sent.append(content)
+
+    async def edit(self, **kw):
+        self.edits.append(kw)
+
 
 class Channel:
     def __init__(self, i, public=True, nsfw=False):
         self.id, self.nsfw, self._public = i, nsfw, public
         self.mention, self.sent, self.deleted, self.store = f"<#{i}>", [], [], {}
-        self.broken = self.broken_edit = False
-        self.guild = N(default_role="everyone")
+        self.broken = self.broken_edit = self.no_thread = False
+        self.guild = None
 
     def permissions_for(self, role):
         return N(view_channel=self._public)
@@ -69,6 +87,8 @@ class Guild:
     def __init__(self, *channels):
         self.channels = {c.id: c for c in channels}
         self.members = {}
+        for c in channels:
+            c.guild = self
 
     def get_channel(self, i):
         return self.channels.get(i)
@@ -114,7 +134,7 @@ def world(monkeypatch):
     async def insert(guild_id, user_id, content):
         i = len(s.suggestions) + 1
         s.suggestions[i] = dict(id=i, user_id=user_id, content=content, status="open", staff_note=None,
-                                channel_id=None, message_id=None)
+                                channel_id=None, message_id=None, thread_id=None)
         return i
 
     async def get(i):
@@ -122,6 +142,9 @@ def world(monkeypatch):
 
     async def set_message(i, c, m):
         s.suggestions[i].update(channel_id=c, message_id=m)
+
+    async def set_thread(i, t):
+        s.suggestions[i]["thread_id"] = t
 
     async def delete(i):
         s.suggestions.pop(i, None)
@@ -144,7 +167,7 @@ def world(monkeypatch):
         s.suggestions[i].update(status=status, staff_note=note)
         return True
 
-    for name, fn in dict(recent_count=recent_count, insert=insert, get=get, set_message=set_message, delete=delete,
+    for name, fn in dict(recent_count=recent_count, insert=insert, get=get, set_message=set_message, set_thread=set_thread, delete=delete,
                          counts=counts, cast=cast, decide=decide).items():
         monkeypatch.setattr(suggestions, name, fn)
 
@@ -344,3 +367,48 @@ def test_poll_can_be_closed_by_its_creator_or_staff_only_once(world):
     assert run(polls.cancel_by(guild, member(7), 1)) == "Sondage n° 1 clos."
     assert run(polls.cancel_by(guild, member(9, staff=True), 1)) == "Ce sondage est déjà clos."
     assert run(polls.cancel_by(guild, member(7), 99)) == "Sondage introuvable."
+
+
+# ── Fils de discussion des suggestions ───────────────────────────────────────
+
+def test_each_suggestion_gets_a_thread_named_after_it(world):
+    s, guild = world
+    run(suggestions.propose(guild, member(7), "Un salon pour les screenshots"))
+    thread = guild.channels[s.suggestions[1]["thread_id"]]
+    assert thread.name == "Suggestion 1 · Un salon pour les screenshots"
+    run(suggestions.propose(guild, member(7), "x" * 300))
+    assert len(guild.channels[s.suggestions[2]["thread_id"]].name) == 100
+
+
+def test_suggestion_survives_a_refused_thread(world):
+    s, guild = world
+    guild.channels[10].no_thread = True
+    assert run(suggestions.propose(guild, member(7), "Un salon pour les screenshots"))["status"] == "ok"
+    assert s.suggestions[1]["thread_id"] is None and s.suggestions[1]["message_id"] == 1000
+
+
+def test_final_decision_is_announced_then_locks_the_thread_but_review_does_not(world):
+    s, guild = world
+    run(suggestions.propose(guild, member(7), "Un salon pour les screenshots"))
+    thread = guild.channels[s.suggestions[1]["thread_id"]]
+    staff = member(9, staff=True)
+    run(suggestions.set_status(guild, staff, 1, "considered", None))
+    assert thread.sent == ["🔎 À l'étude"] and thread.edits == []
+    run(suggestions.set_status(guild, staff, 1, "rejected", "Hors sujet"))
+    assert thread.sent[-1] == "❌ Refusée : Hors sujet"
+    assert thread.edits[-1]["locked"] is True and thread.edits[-1]["archived"] is True
+
+
+def test_channel_overwrites_let_everyone_read_and_answer_in_threads_only():
+    role = lambda: N(default_role="everyone", me="bot")  # noqa: E731
+    guild = role()
+    existing = {"everyone": discord.PermissionOverwrite(add_reactions=True), "other": discord.PermissionOverwrite(manage_messages=True)}
+    result = suggestions.channel_overwrites(guild, existing, "mute")
+    everyone = result["everyone"]
+    assert everyone.view_channel and everyone.send_messages is False and everyone.add_reactions is True
+    assert everyone.create_public_threads is False and everyone.create_private_threads is False
+    assert everyone.send_messages_in_threads is True
+    assert result["other"].manage_messages is True  # les autres droits sont gardés
+    assert result["bot"].manage_threads and result["bot"].create_public_threads and result["bot"].send_messages
+    assert result["mute"].send_messages_in_threads is False
+    assert "mute" not in suggestions.channel_overwrites(guild, existing, None)
