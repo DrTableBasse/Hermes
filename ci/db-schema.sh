@@ -31,4 +31,5 @@ MIGRATE_ALLOW_REPLAY=1 sh db/migrate.sh
 sh db/migrate.sh | grep -q 'Aucune migration en attente'   || { echo "migrate.sh : une seconde exécution doit être sans effet." >&2; exit 1; }
 psql -q -v ON_ERROR_STOP=1 -f ci/test-wafi.sql
 psql -q -v ON_ERROR_STOP=1 -f ci/test-voice-rooms.sql
+psql -q -v ON_ERROR_STOP=1 -f ci/test-birthdays.sql
 sh ci/test-migrate.sh
