@@ -10,7 +10,8 @@ const client = vi.hoisted(() => ({
   },
 }))
 const refresh = vi.hoisted(() => vi.fn())
-vi.mock("@/lib/api/client", () => ({ ...client, ApiError: class extends Error { status = 0 } }))
+const ApiError = vi.hoisted(() => class extends Error { status = 409 })
+vi.mock("@/lib/api/client", () => ({ ...client, ApiError }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 
 import { EventsAdmin } from "@/components/events/events-admin"
@@ -80,7 +81,7 @@ describe("inscription", () => {
   })
 
   it("refus : message annoncé", async () => {
-    events.signup.mockRejectedValue(new Error("L'événement est complet."))
+    events.signup.mockRejectedValue(new ApiError("L'événement est complet."))
     render(<SignupButtons id={3} title="Soirée" answer={null} signedIn />)
     expect(screen.queryByRole("button", { name: "Je ne viens plus" })).toBeNull()
     await click("Je viens")

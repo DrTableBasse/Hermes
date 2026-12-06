@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { botActionErrorText } from "@/components/admin/form"
 import { api } from "@/lib/api/client"
 import type { EventAnswer } from "@/lib/api/types"
 
@@ -23,7 +24,7 @@ export function SignupButtons({ id, title, answer, signedIn }: Props) {
       await api.communityEvents.signup(id, next)
       router.refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Inscription impossible.")
+      setError(botActionErrorText(e))
     } finally {
       setBusy(false)
     }

@@ -437,10 +437,13 @@ def test_extension_is_reserved_and_capped(world):
     store, guild = world
     store.add(ends_at=START + timedelta(hours=3, minutes=45))
     organizer, other = guild.member(9), guild.member(101)
-    assert "Réservé" in run(flow.extend(guild, 1, other, now=START))
-    assert "✅" in run(flow.extend(guild, 1, organizer, now=START))
+    warned = START + timedelta(hours=3, minutes=36)
+    assert "Réservé" in run(flow.extend(guild, 1, other, now=warned))
+    assert "✅" in run(flow.extend(guild, 1, organizer, now=warned))
     assert store.events[1]["ends_at"] == START + timedelta(hours=4)
-    assert "maximale" in run(flow.extend(guild, 1, organizer, now=START))
+    assert "déjà" in run(flow.extend(guild, 1, organizer, now=warned))  # second clic
+    assert store.events[1]["ends_at"] == START + timedelta(hours=4)
+    assert "maximale" in run(flow.extend(guild, 1, organizer, now=START + timedelta(hours=3, minutes=55)))
 
 
 def create(guild, **changes):

@@ -53,7 +53,7 @@ def _event(row, user: Optional[dict]) -> dict:
         "id": row["id"], "title": row["title"], "description": row["description"],
         "game_key": row["game_key"], "game_name": row["game_name"],
         "starts_at": row["starts_at"].isoformat(), "ends_at": row["ends_at"].isoformat(),
-        "capacity": row["capacity"], "organizer_name": row["organizer_name"], "status": row["status"],
+        "capacity": row["capacity"], "organizer_name": row["organizer_name"] if user else None, "status": row["status"],
         "yes_count": row["yes_count"], "maybe_count": row["maybe_count"], "my_answer": row["my_answer"],
         "voice_url": (f"https://discord.com/channels/{row['guild_id']}/{voice}"
                       if voice and row["status"] == "scheduled" else None),

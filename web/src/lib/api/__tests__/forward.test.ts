@@ -37,10 +37,11 @@ describe("proxyTimeoutFor", () => {
     expect(proxyTimeoutFor("application/json", "admin/channels/123", "DELETE")).toBe(PROXY_TIMEOUT_MS)
     expect(proxyTimeoutFor("application/json", "admin/channels/123/template/apply", "GET")).toBe(PROXY_TIMEOUT_MS)
   })
-  it("événements : report et annulation (MP aux inscrits) → délai long, inscription courte", () => {
+  it("événements : report et annulation (MP aux inscrits) → délai long, création et inscription aussi", () => {
     expect(proxyTimeoutFor("application/json", "community-events/3", "PATCH")).toBe(GAMES_TIMEOUT_MS)
     expect(proxyTimeoutFor(null, "community-events/3/cancel", "POST")).toBe(GAMES_TIMEOUT_MS)
-    expect(proxyTimeoutFor("application/json", "community-events/3/signup", "PUT")).toBe(PROXY_TIMEOUT_MS)
+    expect(proxyTimeoutFor("application/json", "community-events/3/signup", "PUT")).toBe(GAMES_TIMEOUT_MS)
+    expect(proxyTimeoutFor("application/json", "community-events", "POST")).toBe(GAMES_TIMEOUT_MS)
     expect(proxyTimeoutFor(null, "community-events/3", "GET")).toBe(PROXY_TIMEOUT_MS)
   })
 })

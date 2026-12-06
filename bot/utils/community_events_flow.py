@@ -91,7 +91,7 @@ async def create(guild, actor_id: int, *, title: str, description: str, game_key
         try:
             message = await announce.send(embed=views.render(event, []),
                                           view=views.signup_view(event, now), allowed_mentions=NONE)
-        except discord.HTTPException as e:
+        except Exception as e:  # réseau compris : jamais d'événement sans annonce
             logger.warning("Annonce impossible : %s", e)
             await ce.delete(event_id)
             return {"status": "failed", "error": "Je ne peux pas écrire dans le salon d'annonce : "
@@ -141,9 +141,16 @@ async def modify(guild, event_id: int, changes: dict, now=None) -> dict:
             return _invalid(f"Il y a déjà {taken} inscrits « Je viens » : pas moins de places.")
         rescheduled = moved or ends_at != event["ends_at"]
         await ce.update(event_id, title, description, game_key, starts_at, ends_at, capacity)
-        if rescheduled:
-            await _tick_event(guild, event_id, now)  # salon ouvert trop tôt : supprimé tout de suite
+        outbox: list = []
+        # Salon ouvert trop tôt : supprimé tout de suite. Liste des membres incomplète : la boucle s'en chargera.
+        if rescheduled and getattr(guild, "chunked", True):
+            try:
+                await _tick_event(guild, event_id, now, outbox)
+            except Exception as e:  # l'horaire est enregistré : l'annonce et les MP doivent suivre
+                logger.error("Événement %s modifié, passage en échec : %s", event_id, e, exc_info=True)
     await refresh(guild, event_id, now)
+    for user_id, text in outbox:
+        await _dm(guild, user_id, text)
     if rescheduled:
         for row in signups:
             await _dm(guild, row["user_id"],
@@ -190,6 +197,8 @@ async def extend(guild, event_id: int, member, now=None) -> str:
         event = await ce.get(event_id)
         if event["status"] != "scheduled":
             return "Cet événement est terminé."
+        if event["ends_at"] - now > ce.WARN_BEFORE:  # second clic sur le même avertissement
+            return "La fermeture est déjà repoussée."
         limit = event["starts_at"] + timedelta(minutes=(await ce.config())["max_minutes"])
         ends_at = min(event["ends_at"] + ce.EXTENSION, limit)
         if ends_at <= event["ends_at"]:
@@ -223,9 +232,12 @@ async def _open_voice(guild, event) -> None:
     else:
         mute_role = guild.get_role(await mute_role_id(guild.id) or 0)
         name = f"🎉 {event['title']}"[:90] + f" {_marker(event['id'])}"
+        overwrites = base_overwrites(guild, category, mute_role)
+        if mute_role is not None:  # un membre muté voit l'annonce mais n'entre pas
+            overwrites[mute_role].update(connect=False)
         try:
             channel = await guild.create_voice_channel(
-                name, category=category, overwrites=base_overwrites(guild, category, mute_role),
+                name, category=category, overwrites=overwrites,
                 reason="Événement")
         except discord.HTTPException as e:
             logger.warning("Salon de l'événement %s non créé : %s", event["id"], e)
@@ -307,7 +319,7 @@ async def _announce_start(guild, event, user_ids: list[int]) -> None:
         logger.warning("Début de l'événement %s non annoncé : %s", event["id"], e)
 
 
-async def _reminders(guild, event, now) -> None:
+async def _reminders(guild, event, now, outbox: list) -> None:
     signups = await ce.signups(event["id"])
     if now >= event["starts_at"] and not event["start_announced"] and await ce.claim_start(event["id"]):
         await _announce_start(guild, event, [s["user_id"] for s in signups if s["answer"] == "yes"])
@@ -325,7 +337,7 @@ async def _reminders(guild, event, now) -> None:
             text = (f"📅 Rappel : « {event['title']} » le {when} (heure de Paris)." if kind == "day" else
                     f"⏰ « {event['title']} » commence à {event['starts_at'].astimezone(ce.PARIS):%H:%M}. "
                     f"Le salon vocal ouvre à {opens:%H:%M}.")
-            await _dm(guild, user_id, text)
+            outbox.append((user_id, text))
 
 
 async def _close(guild, event, now) -> None:
@@ -358,7 +370,7 @@ async def _publish_report(guild, event_id: int, now) -> None:
         await ce.release_report(event_id)
 
 
-async def _tick_event(guild, event_id: int, now) -> None:
+async def _tick_event(guild, event_id: int, now, outbox: list) -> None:
     event = await ce.get(event_id)
     if event is None:
         return
@@ -385,16 +397,19 @@ async def _tick_event(guild, event_id: int, now) -> None:
             await _warn(event, channel, now)
     elif opening:
         await _open_voice(guild, event)
-    await _reminders(guild, event, now)
+    await _reminders(guild, event, now, outbox)
 
 
 async def tick(guild, now=None) -> None:
     for event_id in await ce.pending():
+        outbox: list = []
         async with lock:  # relâché entre deux événements : un clic n'attend pas tout le passage
             try:
-                await _tick_event(guild, event_id, now or _now())
+                await _tick_event(guild, event_id, now or _now(), outbox)
             except Exception as e:
                 logger.error("Événement %s : %s", event_id, e, exc_info=True)
+        for user_id, text in outbox:  # hors verrou : un envoi lent ne bloque aucune inscription
+            await _dm(guild, user_id, text)
 
 
 # ── Écouteurs ────────────────────────────────────────────────────────────────

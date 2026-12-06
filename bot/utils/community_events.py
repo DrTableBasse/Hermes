@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from utils import settings
 from utils.database import db_manager
@@ -39,7 +39,8 @@ def parse_when(date_text: str, time_text: str, now: datetime) -> datetime | None
             when = when.replace(year=when.year + 1)
     except ValueError:
         return None
-    return when
+    # En UTC : ajouter une durée en heure de Paris fausserait un changement d'heure.
+    return when.astimezone(timezone.utc)
 
 
 def paris_text(when: datetime) -> str:

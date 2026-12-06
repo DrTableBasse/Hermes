@@ -3,14 +3,14 @@
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
-import { FIELD, LABEL, adminErrorText, type Feedback } from "@/components/admin/form"
+import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { CommunityEvent, CommunityEventConfig, CommunityEventInput, CommunityEventList, DiscordChannel } from "@/lib/api/types"
 import { eventDate, eventMinutes, parisInput, placesText } from "@/lib/community-events"
 
-const text = (e: unknown) => (e instanceof Error && !("status" in e) ? e.message : adminErrorText(e))
+const text = (e: unknown) => botActionErrorText(e)
 
 type Form = { title: string; description: string; game: string; start: string; minutes: string; capacity: string }
 const EMPTY: Form = { title: "", description: "", game: "", start: "", minutes: "120", capacity: "" }
