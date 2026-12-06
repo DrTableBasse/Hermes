@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import timedelta
 
 import discord
@@ -19,6 +20,7 @@ from utils.voice_rooms import _channel as find_channel, mute_role_id
 logger = logging.getLogger(__name__)
 
 lock = asyncio.Lock()
+_stale: set[int] = set()  # annonces à remettre à jour après une panne passagère
 NONE = discord.AllowedMentions.none()
 CategoryType = discord.CategoryChannel
 NOT_CONFIGURED = ("Les événements ne sont pas réglés : choisis le salon d'annonce et la catégorie "
@@ -55,7 +57,12 @@ async def refresh(guild, event_id: int, now=None) -> None:
         await channel.get_partial_message(event["message_id"]).edit(
             embed=views.render(event, await ce.signups(event_id)),
             view=views.signup_view(event, now or _now()), allowed_mentions=NONE)
+        _stale.discard(event_id)
+    except (discord.NotFound, discord.Forbidden) as e:  # annonce supprimée : inutile d'insister
+        _stale.discard(event_id)
+        logger.warning("Annonce de l'événement %s introuvable ou interdite : %s", event_id, e)
     except discord.HTTPException as e:
+        _stale.add(event_id)
         logger.warning("Annonce de l'événement %s non mise à jour : %s", event_id, e)
 
 
@@ -70,6 +77,74 @@ async def _settings(guild):
 
 def _invalid(message: str) -> dict:
     return {"status": "invalid", "error": message}
+
+
+async def _open_thread(guild, event_id: int, message, title: str) -> None:
+    """Fil de l'annonce ; celui créé juste avant un arrêt est repris (même identifiant que le message)."""
+    try:
+        thread = await message.create_thread(name=title[:100], auto_archive_duration=10080)
+    except discord.HTTPException as e:
+        try:
+            thread = await _destination(guild, message.id)
+        except discord.HTTPException:
+            logger.warning("Fil de l'événement %s non créé : %s", event_id, e)
+            return
+    await ce.set_thread(event_id, thread.id)
+
+
+async def _find_announce(guild, channel, event_id: int):
+    """Annonce déjà envoyée mais jamais notée (arrêt entre l'envoi et l'écriture)."""
+    pattern = re.compile(rf"Événement n° {event_id}(?!\d)")
+    try:
+        async for message in channel.history(limit=100):
+            if message.author.id == guild.me.id and any(
+                    pattern.search(embed.footer.text or "") for embed in message.embeds):
+                return message
+    except Exception as e:
+        logger.warning("Historique du salon d'annonce illisible : %s", e)
+    return None
+
+
+async def _repair_announce(guild, event, now) -> None:
+    """Un arrêt pendant la création ne laisse pas un événement sans annonce ni sans fil."""
+    if now >= event["starts_at"] or (event["message_id"] and event["thread_id"]):
+        return
+    _, announce, _ = await _settings(guild)
+    channel = guild.get_channel(event["channel_id"] or 0) or announce
+    if channel is None:
+        return
+    try:
+        if event["message_id"]:
+            message = channel.get_partial_message(event["message_id"])
+        else:
+            message = await _find_announce(guild, channel, event["id"])
+            if message is None:
+                message = await channel.send(
+                    embed=views.render(event, await ce.signups(event["id"])),
+                    view=views.signup_view(event, now), allowed_mentions=NONE)
+            await ce.set_message(event["id"], channel.id, message.id)
+            event.update(channel_id=channel.id, message_id=message.id)
+        await _open_thread(guild, event["id"], message, event["title"])
+    except discord.HTTPException as e:
+        logger.warning("Annonce de l'événement %s non rétablie : %s", event["id"], e)
+
+
+async def _sweep_orphans(guild) -> None:
+    """Salons d'événements clos restés sur Discord (salon jamais noté et suppression ratée)."""
+    _, _, category = await _settings(guild)
+    if category is None:
+        return
+    for channel in list(guild.voice_channels):
+        match = re.search(r"· n°(\d+)$", channel.name)
+        if channel.category_id != category.id or not match:
+            continue
+        event = await ce.get(int(match[1]))
+        if event is None or event["status"] == "scheduled":
+            continue
+        try:
+            await channel.delete(reason="Salon d'un événement clos")
+        except discord.HTTPException as e:
+            logger.warning("Salon orphelin %s non supprimé : %s", channel.id, e)
 
 
 async def create(guild, actor_id: int, *, title: str, description: str, game_key: str | None,
@@ -97,11 +172,7 @@ async def create(guild, actor_id: int, *, title: str, description: str, game_key
             return {"status": "failed", "error": "Je ne peux pas écrire dans le salon d'annonce : "
                                                  "rien n'a été créé."}
         await ce.set_message(event_id, announce.id, message.id)
-        try:
-            thread = await message.create_thread(name=title.strip()[:100], auto_archive_duration=10080)
-            await ce.set_thread(event_id, thread.id)
-        except discord.HTTPException as e:
-            logger.warning("Fil de l'événement %s non créé : %s", event_id, e)
+        await _open_thread(guild, event_id, message, title.strip())
     return {"status": "ok", "id": event_id}
 
 
@@ -383,6 +454,7 @@ async def _tick_event(guild, event_id: int, now, outbox: list) -> None:
     if now >= event["ends_at"]:
         await _close(guild, event, now)
         return
+    await _repair_announce(guild, event, now)
     opening = now >= event["starts_at"] - ce.OPEN_BEFORE
     if event["voice_channel_id"]:
         if not opening:  # horaire repoussé
@@ -410,6 +482,13 @@ async def tick(guild, now=None) -> None:
                 logger.error("Événement %s : %s", event_id, e, exc_info=True)
         for user_id, text in outbox:  # hors verrou : un envoi lent ne bloque aucune inscription
             await _dm(guild, user_id, text)
+    for event_id in list(_stale):
+        await refresh(guild, event_id, now)
+    try:
+        async with lock:
+            await _sweep_orphans(guild)
+    except Exception as e:
+        logger.warning("Recherche des salons orphelins : %s", e)
 
 
 # ── Écouteurs ────────────────────────────────────────────────────────────────

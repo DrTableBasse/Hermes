@@ -12,6 +12,8 @@ const client = vi.hoisted(() => ({
 const refresh = vi.hoisted(() => vi.fn())
 const ApiError = vi.hoisted(() => class extends Error { status = 409 })
 vi.mock("@/lib/api/client", () => ({ ...client, ApiError }))
+const signIn = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: signIn } } }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 
 import { EventsAdmin } from "@/components/events/events-admin"
@@ -78,6 +80,14 @@ describe("inscription", () => {
     await click("Je viens")
     expect(events.signup).toHaveBeenCalledWith(3, "yes")
     expect(refresh).toHaveBeenCalled()
+  })
+
+  it("session expirée : lien de reconnexion", async () => {
+    events.signup.mockRejectedValue(Object.assign(new ApiError("Not authenticated"), { status: 401 }))
+    render(<SignupButtons id={3} title="Soirée" answer={null} signedIn />)
+    await click("Je viens")
+    await click("Se reconnecter")
+    expect(signIn).toHaveBeenCalledWith({ provider: "discord", callbackURL: "/evenements/3" })
   })
 
   it("refus : message annoncé", async () => {

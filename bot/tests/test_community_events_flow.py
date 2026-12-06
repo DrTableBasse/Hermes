@@ -495,3 +495,33 @@ def test_failed_report_is_retried(world):
     guild.channels[THREAD].broken = False
     tick(guild, END + MIN)
     assert store.events[1]["report_published"] and len(guild.channels[THREAD].sent) == 1
+
+
+def test_missing_announcement_is_published_once_after_a_crash(world):
+    store, guild = world
+    store.add(message_id=None, thread_id=None, channel_id=None)
+    tick(guild, START - timedelta(days=1))
+    tick(guild, START - timedelta(days=1))
+    assert len(guild.channels[ANNOUNCE].sent) == 1
+    assert store.events[1]["message_id"] and store.events[1]["thread_id"] == THREAD
+
+
+def test_failed_refresh_is_retried(world):
+    store, guild = world
+    store.add()
+    channel = guild.channels[ANNOUNCE]
+    real, channel.get_partial_message = channel.get_partial_message, lambda i: (_ for _ in ()).throw(http_error())
+    run(flow.refresh(guild, 1, START - timedelta(days=1)))
+    assert 1 in flow._stale
+    channel.get_partial_message = real
+    tick(guild, START - timedelta(days=1))
+    assert channel.edits and 1 not in flow._stale
+
+
+def test_orphan_voice_channel_of_a_closed_event_is_removed(world):
+    store, guild = world
+    store.add(status="cancelled")
+    guild.channels[6000] = Channel(6000, "🎉 Soirée · n°1", CATEGORY, guild)
+    guild.channels[6001] = Channel(6001, "Autre salon", CATEGORY, guild)
+    tick(guild, START)
+    assert 6000 in guild.deleted and 6001 not in guild.deleted

@@ -174,6 +174,19 @@ async def run_day(guild, now: datetime) -> None:
     await _announce(guild, today)
 
 
+async def _already_announced(guild, channel, member, today: date) -> bool:
+    """Annonce envoyée mais jamais marquée (arrêt entre les deux) : on la cherche dans le salon."""
+    start = datetime.combine(today, time(0, 0), tzinfo=PARIS)
+    text = f"🎂 Joyeux anniversaire {member.mention} !"
+    try:
+        async for message in channel.history(limit=200, after=start):
+            if message.author.id == guild.me.id and message.content.startswith(text):
+                return True
+    except Exception as e:  # historique interdit : l'annonce reste due
+        logger.debug("Historique du salon d'anniversaire illisible : %s", e)
+    return False
+
+
 async def _announce(guild, today: date) -> None:
     channel_id = settings.get("birthday_channel")
     channel = guild.get_channel(int(channel_id)) if channel_id and channel_id.isdigit() else None
@@ -185,10 +198,11 @@ async def _announce(guild, today: date) -> None:
             continue
         gift = f" Cadeau : **{row['amount']}** WafiPièces 🎁" if row["amount"] else ""
         try:
-            await channel.send(
-                f"🎂 Joyeux anniversaire {member.mention} !{gift}",
-                allowed_mentions=discord.AllowedMentions(
-                    everyone=False, roles=False, users=[member], replied_user=False))
+            if not await _already_announced(guild, channel, member, today):
+                await channel.send(
+                    f"🎂 Joyeux anniversaire {member.mention} !{gift}",
+                    allowed_mentions=discord.AllowedMentions(
+                        everyone=False, roles=False, users=[member], replied_user=False))
             await db_manager.execute(
                 "UPDATE birthday_payouts SET announced = TRUE WHERE user_id = $1 AND year = $2",
                 member.id, today.year)

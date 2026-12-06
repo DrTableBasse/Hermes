@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { botActionErrorText } from "@/components/admin/form"
-import { api } from "@/lib/api/client"
+import { ApiError, api } from "@/lib/api/client"
+import { authClient } from "@/lib/auth-client"
 import type { EventAnswer } from "@/lib/api/types"
 
 type Props = { id: number; title: string; answer: "yes" | "maybe" | null; signedIn: boolean }
@@ -14,17 +15,20 @@ export function SignupButtons({ id, title, answer, signedIn }: Props) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [expired, setExpired] = useState(false)
 
   if (!signedIn) return <p className="m-0 text-sm text-muted">Connecte-toi avec Discord pour t’inscrire.</p>
 
   async function send(next: EventAnswer) {
     setBusy(true)
     setError(null)
+    setExpired(false)
     try {
       await api.communityEvents.signup(id, next)
       router.refresh()
     } catch (e) {
       setError(botActionErrorText(e))
+      setExpired(e instanceof ApiError && e.status === 401)
     } finally {
       setBusy(false)
     }
@@ -46,6 +50,13 @@ export function SignupButtons({ id, title, answer, signedIn }: Props) {
         )}
       </div>
       {error && <p role="alert" className="m-0 text-sm text-orange">{error}</p>}
+      {expired && (
+        <div>
+          <Button size="sm" onClick={() => void authClient.signIn.social({ provider: "discord", callbackURL: `/evenements/${id}` })}>
+            Se reconnecter
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

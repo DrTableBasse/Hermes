@@ -431,3 +431,16 @@ def test_concurrent_passes_pay_and_announce_once(env, monkeypatch):
 
     run(both)
     assert len(env.guild.channel.sent) == 1 and len(env.db.payouts) == 1
+
+
+def test_announcement_sent_before_a_crash_is_not_sent_again(env, monkeypatch):
+    born(env)
+    member = env.guild.get_member(1)
+
+    async def history(**kwargs):
+        yield N(author=N(id=env.guild.me.id), content=f"🎂 Joyeux anniversaire {member.mention} !")
+
+    monkeypatch.setattr(env.guild.channel, "history", history, raising=False)
+    monkeypatch.setattr(env.guild.me, "id", 999, raising=False)
+    day(env)
+    assert env.guild.channel.sent == [] and env.db.payouts[(1, 2026)]["announced"]
