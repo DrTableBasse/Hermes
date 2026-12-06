@@ -226,3 +226,95 @@ def test_owner_can_edit_any_role_with_any_right(client, fake_db, bot, session_wi
     r = client.put("/admin/access/500", json={"permissions": ["settings.manage"]})
     assert r.status_code == 200
     assert _writes(fake_db)[0][2] == (500, ["settings.manage"], 1)
+
+
+# ── Lot : PUT /admin/access/batch ───────────────────────────────────────────
+
+def _batch(client, role_ids, permissions, mode="add"):
+    return client.put("/admin/access/batch", json={"role_ids": role_ids, "permissions": permissions, "mode": mode})
+
+
+def test_batch_requires_permissions_manage(client, fake_db, bot, session_with):
+    session_with(set(PERMISSIONS) - {"permissions.manage"})
+    assert _batch(client, ["200"], ["admin.view"]).status_code == 403
+    assert _writes(fake_db) == []
+
+
+def test_batch_is_not_shadowed_by_role_route(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    session_with((), is_admin=True)
+    assert _batch(client, ["200"], ["admin.view"]).status_code == 200
+
+
+def test_batch_rejects_unknown_right_bad_mode_and_empty(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    session_with((), is_admin=True)
+    assert _batch(client, ["200"], ["pirate.all"]).status_code == 422
+    assert _batch(client, ["200"], ["admin.view"], mode="x").status_code == 422
+    assert _batch(client, [], ["admin.view"]).status_code == 422
+    assert _batch(client, ["abc"], ["admin.view"]).status_code == 422
+    assert _writes(fake_db) == []
+
+
+def test_batch_add_keeps_existing_and_reports_per_role(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    _grants(fake_db, {"200": ["tickets.manage"], "400": ["admin.view"]})
+    session_with((), is_admin=True)
+    r = _batch(client, ["200", "400"], ["admin.view", "moderation.view"])
+    assert r.status_code == 200, r.text
+    by_id = {x["id"]: x for x in r.json()["results"]}
+    assert by_id["200"]["status"] == "changed"
+    assert by_id["200"]["permissions"] == ["admin.view", "moderation.view", "tickets.manage"]
+    assert by_id["200"]["added"] == ["admin.view", "moderation.view"] and by_id["200"]["removed"] == []
+    assert by_id["400"]["added"] == ["moderation.view"]
+    assert len(_writes(fake_db)) == 2 and len(_audit(fake_db)) == 2
+
+
+def test_batch_replace_removes_the_others(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    _grants(fake_db, {"200": ["tickets.manage", "admin.view"]})
+    session_with((), is_admin=True)
+    item = _batch(client, ["200"], ["admin.view"], mode="replace").json()["results"][0]
+    assert item["status"] == "changed" and item["permissions"] == ["admin.view"]
+    assert item["removed"] == ["tickets.manage"] and item["added"] == []
+    assert _writes(fake_db)[0][2] == (200, ["admin.view"], 1)
+
+
+def test_batch_unchanged_writes_nothing(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    _grants(fake_db, {"200": ["admin.view", "tickets.manage"]})
+    session_with((), is_admin=True)
+    item = _batch(client, ["200"], ["admin.view"]).json()["results"][0]
+    assert item["status"] == "unchanged"
+    assert _writes(fake_db) == [] and _audit(fake_db) == []
+
+
+def test_batch_refused_role_does_not_block_the_others(client, fake_db, bot, session_with):
+    # Acteur position 5 : « Modo » (5) et « Chef » (10) refusés, « Membre » (1) accepté, 999 inconnu.
+    bot["ranks"]["1"] = _rank(5)
+    _grants(fake_db, {})
+    session_with({"permissions.manage", "moderation.view"})
+    r = _batch(client, ["500", "400", "200", "999"], ["moderation.view"])
+    assert r.status_code == 200, r.text
+    st = {x["id"]: x["status"] for x in r.json()["results"]}
+    assert st == {"500": "refused", "400": "refused", "200": "changed", "999": "not_found"}
+    refused = next(x for x in r.json()["results"] if x["id"] == "400")
+    assert "niveau du vôtre" in refused["error"]
+    assert [w[2][0] for w in _writes(fake_db)] == [200]
+
+
+def test_batch_right_actor_lacks_is_refused_per_role(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(5)
+    _grants(fake_db, {})
+    session_with({"permissions.manage", "moderation.view"})
+    r = _batch(client, ["200"], ["moderation.view", "settings.manage"])
+    item = r.json()["results"][0]
+    assert item["status"] == "refused" and "settings.manage" in item["error"]
+    assert _writes(fake_db) == []
+
+
+def test_batch_dedupes_role_ids(client, fake_db, bot, session_with):
+    bot["ranks"]["1"] = _rank(0, owner=True)
+    _grants(fake_db, {})
+    session_with((), is_admin=True)
+    assert len(_batch(client, ["200", "200"], ["admin.view"]).json()["results"]) == 1
