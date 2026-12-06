@@ -1,4 +1,4 @@
-"""Suggestions et sondages : règles, quotas, votes, clôture."""
+"""Suggestions : règles, quotas, votes, décisions, fils de discussion."""
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,7 @@ from types import SimpleNamespace as N
 import discord
 import pytest
 
-from utils import polls, settings, suggestions
+from utils import settings, suggestions
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
 
@@ -111,7 +111,7 @@ def member(i, staff=False, name="Membre"):
 
 @pytest.fixture
 def world(monkeypatch):
-    s = N(suggestions={}, votes={}, polls={}, poll_votes=[], stars={}, muted=set(), blocked=False, recent=0)
+    s = N(suggestions={}, votes={}, muted=set(), blocked=False, recent=0)
     monkeypatch.setattr(settings, "_cache", {"suggestion_channel": "10"})
 
     async def is_muted(m):
@@ -123,9 +123,7 @@ def world(monkeypatch):
     monkeypatch.setattr("utils.voice_rooms.is_muted", is_muted)
     monkeypatch.setattr(suggestions, "TextChannelType", Channel)
     monkeypatch.setattr(suggestions.ads, "has_blocked_word", blocked)
-    monkeypatch.setattr(polls.ads, "has_blocked_word", blocked)
     monkeypatch.setattr(suggestions, "is_staff", lambda m: m.guild_permissions.administrator)
-    monkeypatch.setattr(polls, "is_staff", lambda m: m.guild_permissions.administrator)
 
     # suggestions
     async def recent_count(user):
@@ -170,52 +168,6 @@ def world(monkeypatch):
     for name, fn in dict(recent_count=recent_count, insert=insert, get=get, set_message=set_message, set_thread=set_thread, delete=delete,
                          counts=counts, cast=cast, decide=decide).items():
         monkeypatch.setattr(suggestions, name, fn)
-
-    # sondages
-    async def p_open_count(user):
-        return len([p for p in s.polls.values() if p["creator_id"] == user and not p["closed"]])
-
-    async def p_insert(guild_id, creator, question, options, multiple, ends_at):
-        i = len(s.polls) + 1
-        s.polls[i] = dict(id=i, creator_id=creator, question=question, options=options, multiple=multiple,
-                          ends_at=ends_at, closed=False, channel_id=None, message_id=None)
-        return i
-
-    async def p_get(i):
-        return s.polls.get(i)
-
-    async def p_set_message(i, c, m):
-        s.polls[i].update(channel_id=c, message_id=m)
-
-    async def p_delete(i):
-        s.polls.pop(i, None)
-
-    async def p_votes(i):
-        return [dict(user_id=u, option_idx=o) for (pi, u, o) in s.poll_votes if pi == i]
-
-    async def p_own(i, user):
-        return {o for (pi, u, o) in s.poll_votes if pi == i and u == user}
-
-    async def p_add(i, user, idx):
-        if (i, user, idx) not in s.poll_votes:
-            s.poll_votes.append((i, user, idx))
-
-    async def p_remove(i, user, idx=None):
-        s.poll_votes[:] = [v for v in s.poll_votes if not (v[0] == i and v[1] == user and idx in (None, v[2]))]
-
-    async def p_claim(i):
-        if s.polls[i]["closed"]:
-            return False
-        s.polls[i]["closed"] = True
-        return True
-
-    async def p_due(now):
-        return [i for i, p in s.polls.items() if not p["closed"] and p["ends_at"] <= now]
-
-    for name, fn in dict(open_count=p_open_count, insert=p_insert, get=p_get, set_message=p_set_message,
-                         delete=p_delete, votes=p_votes, own_votes=p_own, add_vote=p_add, remove_votes=p_remove,
-                         claim_close=p_claim, due=p_due).items():
-        monkeypatch.setattr(polls, name, fn)
 
     suggestion_channel, board, public = Channel(10), Channel(30), Channel(40)
     guild = Guild(suggestion_channel, board, public, Channel(41, public=False), Channel(42, nsfw=True))
@@ -287,86 +239,6 @@ def test_staff_decision_closes_votes_and_tells_the_author(world):
     assert "Approuvée" in author.sent[0]
     assert "Les votes sont clos" in run(suggestions.vote(guild, member(8), 1, 1))
     assert run(suggestions.set_status(guild, member(9, staff=True), 1, "open", None)) == "Statut inconnu."
-
-
-# ── Sondages ─────────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("raw, expected", [
-    ("Oui | Non", ["Oui", "Non"]), (" a |  b  | c ", ["a", "b", "c"]), ("seul", None), ("a|b|c|d|e|f", None),
-    ("Oui | oui", None), ("a | " + "x" * 81, None), ("a || b", ["a", "b"]),
-])
-def test_option_parsing(raw, expected):
-    assert polls.parse_options(raw) == expected
-
-
-def create(world, user, raw="Pizza | Burger", minutes=60, multiple=False, question="On mange quoi ce soir ?"):
-    s, guild = world
-    return run(polls.create(guild, guild.channels[40], user, question, raw, minutes, multiple, now=NOW))
-
-
-def test_poll_is_created_with_one_button_per_option(world):
-    s, guild = world
-    assert create(world, member(7)) == {"status": "ok", "id": 1}
-    _, kwargs = guild.channels[40].sent[0]
-    assert [b.item.label for b in kwargs["view"].children] == ["1. Pizza", "2. Burger"]
-    assert s.polls[1]["ends_at"] == NOW + timedelta(hours=1)
-
-
-def test_poll_refusals_and_member_quota(world):
-    s, guild = world
-    assert create(world, member(7), raw="seul")["status"] == "invalid"
-    assert create(world, member(7), minutes=7)["status"] == "invalid"
-    assert create(world, member(7), question="ok?")["status"] == "invalid"
-    assert create(world, member(7), raw="https://a.fr | Non")["status"] == "invalid"
-    s.muted.add(8)
-    assert create(world, member(8))["status"] == "forbidden"
-    assert create(world, member(7))["status"] == "ok" and create(world, member(7))["status"] == "ok"
-    assert create(world, member(7))["status"] == "quota"
-    assert create(world, member(9, staff=True))["status"] == "ok"  # le staff n'est pas limité
-    guild.channels[40].broken = True
-    assert create(world, member(10))["status"] == "failed" and 6 not in s.polls
-
-
-def test_single_choice_moves_the_vote_and_multiple_choice_toggles(world):
-    s, guild = world
-    create(world, member(7))
-    voter = member(8)
-    assert run(polls.vote(guild, voter, 1, 0, now=NOW)).startswith("Vote enregistré")
-    assert run(polls.vote(guild, voter, 1, 1, now=NOW)).startswith("Vote enregistré")
-    assert s.poll_votes == [(1, 8, 1)]
-    assert run(polls.vote(guild, voter, 1, 1, now=NOW)) == "Vote retiré." and s.poll_votes == []
-    create(world, member(9, staff=True), multiple=True)
-    run(polls.vote(guild, voter, 2, 0, now=NOW))
-    run(polls.vote(guild, voter, 2, 1, now=NOW))
-    assert sorted(v[2] for v in s.poll_votes) == [0, 1]
-    assert run(polls.vote(guild, voter, 2, 7, now=NOW)) == "Option inconnue."
-
-
-def test_poll_results_and_automatic_close(world):
-    s, guild = world
-    create(world, member(7))
-    for user, option in ((8, 0), (9, 0), (10, 1)):
-        run(polls.vote(guild, member(user), 1, option, now=NOW))
-    run(polls.close_due(guild, NOW + timedelta(minutes=59)))
-    assert not s.polls[1]["closed"]
-    run(polls.close_due(guild, NOW + timedelta(hours=1)))
-    last = guild.channels[40].store[1000].edits[-1]
-    assert s.polls[1]["closed"] and last["view"] is None
-    assert "· 2" in last["embed"].description and "· 1" in last["embed"].description
-    assert last["embed"].fields[0].value == "🔒 Clos" and last["embed"].fields[1].value == "3"
-    edits = len(guild.channels[40].store[1000].edits)
-    run(polls.close_due(guild, NOW + timedelta(hours=2)))
-    assert len(guild.channels[40].store[1000].edits) == edits  # clos une seule fois
-    assert "clos" in run(polls.vote(guild, member(11), 1, 0, now=NOW + timedelta(hours=2)))
-
-
-def test_poll_can_be_closed_by_its_creator_or_staff_only_once(world):
-    s, guild = world
-    create(world, member(7))
-    assert "Seul le créateur" in run(polls.cancel_by(guild, member(8), 1))
-    assert run(polls.cancel_by(guild, member(7), 1)) == "Sondage n° 1 clos."
-    assert run(polls.cancel_by(guild, member(9, staff=True), 1)) == "Ce sondage est déjà clos."
-    assert run(polls.cancel_by(guild, member(7), 99)) == "Sondage introuvable."
 
 
 # ── Fils de discussion des suggestions ───────────────────────────────────────

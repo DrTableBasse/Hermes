@@ -2108,7 +2108,7 @@ BEGIN
     RETURN 'ok';
 END $$;
 
--- Chantier 5 : suggestions avec votes, sondages, starboard. Idempotente.
+-- Chantier 5 : suggestions avec votes. Idempotente.
 CREATE TABLE IF NOT EXISTS suggestions (
     id          SERIAL PRIMARY KEY,
     guild_id    BIGINT NOT NULL,
@@ -2132,24 +2132,3 @@ CREATE TABLE IF NOT EXISTS suggestion_votes (
     PRIMARY KEY (suggestion_id, user_id)
 );
 
-CREATE TABLE IF NOT EXISTS polls (
-    id          SERIAL PRIMARY KEY,
-    guild_id    BIGINT NOT NULL,
-    creator_id  BIGINT NOT NULL,
-    question    TEXT NOT NULL,
-    options     JSONB NOT NULL,
-    multiple    BOOLEAN NOT NULL DEFAULT FALSE,
-    ends_at     TIMESTAMPTZ NOT NULL,
-    closed      BOOLEAN NOT NULL DEFAULT FALSE,
-    channel_id  BIGINT,
-    message_id  BIGINT,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_polls_open ON polls (closed, ends_at);
-
-CREATE TABLE IF NOT EXISTS poll_votes (
-    poll_id    INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
-    user_id    BIGINT NOT NULL,
-    option_idx SMALLINT NOT NULL,
-    PRIMARY KEY (poll_id, user_id, option_idx)
-);
