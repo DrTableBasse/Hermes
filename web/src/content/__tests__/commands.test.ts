@@ -134,8 +134,8 @@ describe("commandes affichées sur /hermes", () => {
     // Un .command( non reconnu (guillemets, ordre des décorateurs, propriétaire inattendu) ne doit pas passer inaperçu.
     expect(cogs.size).toBe(rawCount)
     expect(new Set(BOT_COMMANDS.map(c => c.name))).toEqual(new Set(cogs.keys()))
-    // Réservées au staff par un contrôle dans le code (`is_staff`), sans le décorateur `administration_only`.
-    const staffAtRuntime = new Set(["moderation rapport"])
+    // Réservées au staff par un contrôle dans le code (`is_staff`, droit `events.manage`), sans le décorateur `administration_only`.
+    const staffAtRuntime = new Set(["moderation rapport", "evenement creer", "evenement modifier", "evenement annuler"])
     for (const c of BOT_COMMANDS)
       expect([c.name, c.staff === true]).toEqual([c.name, cogs.get(c.name) || staffAtRuntime.has(c.name)])
   })

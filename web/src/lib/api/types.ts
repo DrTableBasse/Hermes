@@ -1524,3 +1524,58 @@ export interface ShopEvent {
   mine: { choice: number; qty: number } | null
   creator: boolean
 }
+
+export type EventAnswer = "yes" | "maybe" | "no"
+
+/** `GET /community-events` : un événement (les dates sont en ISO, affichées en heure de Paris). */
+export interface CommunityEvent {
+  id: number
+  title: string
+  description: string
+  game_key: string | null
+  game_name: string | null
+  starts_at: string
+  ends_at: string
+  capacity: number | null
+  organizer_name: string | null
+  status: "scheduled" | "done" | "cancelled"
+  yes_count: number
+  maybe_count: number
+  my_answer: "yes" | "maybe" | null
+  voice_url: string | null
+}
+
+export interface CommunityEventDetail extends CommunityEvent {
+  /** Vide sans connexion. */
+  signups: Array<{ answer: "yes" | "maybe"; name: string }>
+  can_manage: boolean
+  report: {
+    attended_count: number
+    attendees: string[]
+    yes_total: number
+    yes_attended: number
+    peak: number
+    duration_seconds: number
+  } | null
+}
+
+export interface CommunityEventList {
+  upcoming: CommunityEvent[]
+  past: CommunityEvent[]
+}
+
+export interface CommunityEventConfig {
+  announce_channel_id: string | null
+  category_id: string | null
+  max_minutes: number
+}
+
+/** `starts_at` : « AAAA-MM-JJTHH:MM » en heure de Paris. */
+export interface CommunityEventInput {
+  title: string
+  description: string
+  game_key: string | null
+  starts_at: string
+  minutes: number
+  capacity: number | null
+}

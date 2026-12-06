@@ -13,6 +13,7 @@ const SHOWN = 20
 /** Page où agir sur une notification ; `null` : simple information. */
 function linkOf(n: { type?: string; related_id?: number | null }): string | null {
   if (n.type === "voice_room") return "/boutique"
+  if (n.type === "community_event" && n.related_id) return `/evenements/${n.related_id}`
   return n.type === "ticket_reply" && n.related_id ? `/tickets/${n.related_id}` : null
 }
 
