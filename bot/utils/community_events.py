@@ -330,3 +330,8 @@ async def close_presence(event_id: int, user_id: int | None, at) -> None:
         "UPDATE community_event_presence p SET left_at = GREATEST(p.joined_at, LEAST($3, e.ends_at)) "
         "FROM community_events e WHERE e.id = p.event_id AND p.event_id = $1 AND p.left_at IS NULL "
         "AND ($2::bigint IS NULL OR p.user_id = $2)", event_id, user_id, at)
+
+
+async def games() -> list:
+    return await db_manager.fetch(
+        "SELECT key, name FROM site_games WHERE active AND NOT archived ORDER BY position")
