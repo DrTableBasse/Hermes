@@ -24,7 +24,8 @@ class Birthday(BaseModel):
 @router.get("/me")
 async def get_birthday(user: dict = Depends(get_current_user)):
     row = await db.fetchrow(
-        "SELECT day, month, updated_at + INTERVAL '30 days' AS next_change FROM birthdays WHERE user_id = $1",
+        "SELECT b.day, b.month, COALESCE(c.changed_at, b.updated_at) + INTERVAL '30 days' AS next_change "
+        "FROM birthdays b LEFT JOIN birthday_changes c ON c.user_id = b.user_id WHERE b.user_id = $1",
         int(user["sub"]))
     if not row:
         return {"birthday": None}
@@ -41,7 +42,7 @@ async def put_birthday(request: Request, body: Birthday, user: dict = Depends(ge
         raise HTTPException(
             status_code=409,
             detail="La date ne se modifie qu'une fois tous les 30 jours. Prochain changement possible "
-                   f"le {row['next_change'].astimezone(PARIS):%d/%m/%Y}.")
+                   f"le {row['next_change'].astimezone(PARIS):%d/%m/%Y à %H:%M}.")
     return {"status": row["status"]}
 
 

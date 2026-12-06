@@ -12,7 +12,10 @@ BEGIN
     SELECT * INTO r FROM birthday_set(9601, 1, 3); ASSERT r.status = 'too_soon', 'trop tot';
     ASSERT r.next_change = now() + INTERVAL '30 days', 'prochain changement';
     ASSERT (SELECT day = 29 AND month = 2 FROM birthdays WHERE user_id = 9601), 'inchangee';
-    UPDATE birthdays SET updated_at = updated_at - INTERVAL '31 days' WHERE user_id = 9601;
+    DELETE FROM birthdays WHERE user_id = 9601;
+    SELECT * INTO r FROM birthday_set(9601, 2, 3); ASSERT r.status = 'too_soon', 'retirer puis definir';
+    ASSERT NOT EXISTS (SELECT 1 FROM birthdays WHERE user_id = 9601), 'rien de reinsere';
+    UPDATE birthday_changes SET changed_at = changed_at - INTERVAL '31 days' WHERE user_id = 9601;
     SELECT * INTO r FROM birthday_set(9601, 1, 3); ASSERT r.status = 'ok', 'apres 31 jours';
     ASSERT (SELECT day = 1 AND month = 3 AND updated_at = now() FROM birthdays WHERE user_id = 9601), 'modifiee';
 

@@ -41,6 +41,11 @@ NOTIFY_SQL = """
 """
 
 
+STATE_SQL = """
+    SELECT amount, role_given, notified FROM birthday_payouts WHERE user_id = $1 AND year = $2
+"""
+
+
 def celebrated_on(day: int, month: int, today: date) -> bool:
     """Vrai si l'anniversaire ``day``/``month`` se fête ``today`` (29/02 → 28/02 hors bissextile)."""
     if (month, day) == (2, 29) and not calendar.isleap(today.year):
@@ -56,7 +61,7 @@ def parse_status_message(status: str, next_change: datetime | None) -> str:
         return "C'est déjà la date enregistrée."
     if status == "too_soon" and next_change is not None:
         return ("❌ La date ne se modifie qu'une fois tous les 30 jours. Prochain changement possible "
-                f"le {next_change.astimezone(PARIS):%d/%m/%Y}.")
+                f"le {next_change.astimezone(PARIS):%d/%m/%Y à %H:%M}.")
     if status == "invalid":
         return "❌ Date impossible : ce jour n'existe pas dans ce mois."
     return "❌ Enregistrement impossible."
@@ -96,9 +101,13 @@ async def _birthday_role(guild) -> discord.Role | None:
 async def _give_role(member, role, year: int, now: datetime) -> None:
     # L'échéance est écrite avant l'attribution : le retrait survit à un redémarrage.
     await db_manager.execute(
-        "UPDATE birthday_payouts SET role_id = $3, role_until = $4 WHERE user_id = $1 AND year = $2",
+        "UPDATE birthday_payouts SET role_id = $3, role_until = COALESCE(role_until, $4) "
+        "WHERE user_id = $1 AND year = $2",
         member.id, year, role.id, now + ROLE_DURATION)
     await member.add_roles(role, reason="Anniversaire")
+    await db_manager.execute(
+        "UPDATE birthday_payouts SET role_given = TRUE WHERE user_id = $1 AND year = $2",
+        member.id, year)
 
 
 async def remove_expired_roles(guild) -> None:
@@ -138,25 +147,30 @@ async def run_day(guild, now: datetime) -> None:
             continue
         try:
             await shop.mark_infinite(member)  # un portefeuille infini ne reçoit aucune pièce
-            gift = await db_manager.fetchrow("SELECT * FROM birthday_gift($1, $2)", member.id, today.year)
+            await db_manager.fetchrow("SELECT * FROM birthday_gift($1, $2)", member.id, today.year)
+            # Rôle et notification suivent leur propre état : un échec est repris au passage suivant.
+            state = await db_manager.fetchrow(STATE_SQL, member.id, today.year)
         except Exception as e:
             logger.error("Cadeau d'anniversaire de %s : %s", member.id, e, exc_info=True)
             continue
-        if gift["status"] != "paid":
-            continue
-        try:
-            if not resolved:  # une fois par passage : un rôle tout juste créé n'est pas encore en cache
-                role, resolved = await _birthday_role(guild), True
-            if role is not None:
-                await _give_role(member, role, today.year, now)
-        except Exception as e:
-            logger.warning("Rôle d'anniversaire non attribué à %s : %s", member.id, e)
-        try:
-            detail = (f"{gift['amount']} WafiPièces ont été ajoutées à ton portefeuille."
-                      if gift["amount"] else "Toute la communauté te le souhaite.")
-            await db_manager.execute(NOTIFY_SQL, member.id, "Joyeux anniversaire !", detail)
-        except Exception as e:
-            logger.warning("Notification d'anniversaire de %s : %s", member.id, e)
+        if not state["role_given"]:
+            try:
+                if not resolved:  # une fois par passage : un rôle tout juste créé n'est pas encore en cache
+                    role, resolved = await _birthday_role(guild), True
+                if role is not None:
+                    await _give_role(member, role, today.year, now)
+            except Exception as e:
+                logger.warning("Rôle d'anniversaire non attribué à %s : %s", member.id, e)
+        if not state["notified"]:
+            try:
+                detail = (f"{state['amount']} WafiPièces ont été ajoutées à ton portefeuille."
+                          if state["amount"] else "Toute la communauté te le souhaite.")
+                await db_manager.execute(NOTIFY_SQL, member.id, "Joyeux anniversaire !", detail)
+                await db_manager.execute(
+                    "UPDATE birthday_payouts SET notified = TRUE WHERE user_id = $1 AND year = $2",
+                    member.id, today.year)
+            except Exception as e:
+                logger.warning("Notification d'anniversaire de %s : %s", member.id, e)
     await _announce(guild, today)
 
 

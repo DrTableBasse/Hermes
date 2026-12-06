@@ -55,6 +55,10 @@ class FakeDB:
         raise AssertionError(sql)
 
     async def fetchrow(self, sql, user_id, year):
+        if "role_given" in sql:
+            p = self.payouts[(user_id, year)]
+            return {"amount": p["amount"], "role_given": p.get("role_given", False),
+                    "notified": p.get("notified", False)}
         assert "birthday_gift" in sql
         self.gifts.append((user_id, year))
         if (user_id, year) in self.payouts:
@@ -70,7 +74,12 @@ class FakeDB:
             self.notified.append(args[0])
         elif "SET role_id" in sql:
             user_id, year, role_id, until = args
-            self.payouts[(user_id, year)].update(role_id=role_id, role_until=until)
+            p = self.payouts[(user_id, year)]
+            p.update(role_id=role_id, role_until=p["role_until"] or until)
+        elif "SET role_given" in sql:
+            self.payouts[args]["role_given"] = True
+        elif "SET notified" in sql:
+            self.payouts[args]["notified"] = True
         elif "SET role_removed" in sql:
             self.payouts[args]["role_removed"] = True
         elif "SET announced" in sql:
@@ -214,10 +223,10 @@ def test_full_celebration_once(env):
     assert (mentions.everyone, mentions.roles, mentions.users) == (False, False, [member])
 
 
-def test_already_paid_gives_neither_role_nor_announcement(env):
+def test_completed_celebration_is_not_replayed(env):
     member = born(env)
     env.db.payouts[(1, 2026)] = {"amount": 100, "announced": True, "day": NOW.date(),
-                                 "role_id": None, "role_until": None, "role_removed": False}
+                                 "role_id": None, "role_until": None, "role_removed": False, "role_given": True, "notified": True}
     day(env)
     assert member.roles == [] and env.guild.channel.sent == [] and env.db.notified == []
 
@@ -318,6 +327,33 @@ def test_notification_failure_does_not_block(env, monkeypatch):
     born(env)
     day(env)
     assert len(env.guild.channel.sent) == 1
+
+
+def test_role_and_notification_are_retried_after_payment(env, monkeypatch):
+    born(env)
+    member = env.guild.get_member(1)
+    real_add, real_execute, broken = member.add_roles, env.db.execute, {"on": True}
+
+    async def add_roles(*args, **kwargs):
+        if broken["on"]:
+            raise http_error()
+        await real_add(*args, **kwargs)
+
+    async def execute(sql, *args):
+        if broken["on"] and "user_notifications" in sql:
+            raise RuntimeError("base")
+        await real_execute(sql, *args)
+
+    monkeypatch.setattr(member, "add_roles", add_roles)
+    monkeypatch.setattr(env.db, "execute", execute)
+    day(env)
+    until = env.db.payouts[(1, 2026)]["role_until"]
+    assert env.db.notified == [] and not env.db.payouts[(1, 2026)].get("role_given")
+    broken["on"] = False
+    day(env)
+    day(env)
+    row = env.db.payouts[(1, 2026)]
+    assert row["role_given"] and row["role_until"] == until and env.db.notified == [1]
 
 
 # ── Retrait du rôle ──────────────────────────────────────────────────────────

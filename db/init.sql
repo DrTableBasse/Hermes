@@ -1909,6 +1909,13 @@ CREATE TABLE IF NOT EXISTS birthdays (
         CASE WHEN month = 2 THEN 29 WHEN month IN (4, 6, 9, 11) THEN 30 ELSE 31 END)
 );
 
+-- Dernier changement de date (sans la date) : gardé après un retrait, sinon retirer puis
+-- redéfinir contournerait la limite des 30 jours.
+CREATE TABLE IF NOT EXISTS birthday_changes (
+    user_id    BIGINT PRIMARY KEY,
+    changed_at TIMESTAMPTZ NOT NULL
+);
+
 -- Une ligne par membre et par année civile : un seul cadeau. Porte aussi le rôle à retirer et l'annonce.
 CREATE TABLE IF NOT EXISTS birthday_payouts (
     user_id      BIGINT NOT NULL,
@@ -1919,35 +1926,38 @@ CREATE TABLE IF NOT EXISTS birthday_payouts (
     role_until   TIMESTAMPTZ,
     role_removed BOOLEAN NOT NULL DEFAULT FALSE,
     announced    BOOLEAN NOT NULL DEFAULT FALSE,
+    role_given   BOOLEAN NOT NULL DEFAULT FALSE,
+    notified     BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (user_id, year)
 );
 
 -- Statut 'invalid', 'unchanged', 'too_soon' ou 'ok' ; une date modifiable tous les 30 jours.
 CREATE OR REPLACE FUNCTION birthday_set(p_user BIGINT, p_day INT, p_month INT)
 RETURNS TABLE (status TEXT, next_change TIMESTAMPTZ) LANGUAGE plpgsql AS $$
-DECLARE v_row birthdays%ROWTYPE;
+DECLARE
+    v_row     birthdays%ROWTYPE;
+    v_found   BOOLEAN;
+    v_changed TIMESTAMPTZ;
 BEGIN
     IF p_day IS NULL OR p_month IS NULL OR p_month NOT BETWEEN 1 AND 12 OR p_day < 1
        OR p_day > (CASE WHEN p_month = 2 THEN 29 WHEN p_month IN (4, 6, 9, 11) THEN 30 ELSE 31 END) THEN
         RETURN QUERY SELECT 'invalid'::TEXT, NULL::TIMESTAMPTZ;
         RETURN;
     END IF;
-    LOOP
-        INSERT INTO birthdays (user_id, day, month) VALUES (p_user, p_day, p_month)
-        ON CONFLICT (user_id) DO NOTHING;
-        IF FOUND THEN
-            RETURN QUERY SELECT 'ok'::TEXT, now() + INTERVAL '30 days';
-            RETURN;
-        END IF;
-        SELECT * INTO v_row FROM birthdays b WHERE b.user_id = p_user FOR UPDATE;
-        EXIT WHEN FOUND;  -- sinon : retirée entre-temps, on réessaie l'insertion
-    END LOOP;
-    IF v_row.day = p_day AND v_row.month = p_month THEN
-        RETURN QUERY SELECT 'unchanged'::TEXT, v_row.updated_at + INTERVAL '30 days';
-    ELSIF v_row.updated_at > now() - INTERVAL '30 days' THEN
-        RETURN QUERY SELECT 'too_soon'::TEXT, v_row.updated_at + INTERVAL '30 days';
+    -- Le verrou de cette ligne sérialise les demandes d'un même membre.
+    INSERT INTO birthday_changes (user_id, changed_at) VALUES (p_user, 'epoch')
+    ON CONFLICT (user_id) DO NOTHING;
+    SELECT c.changed_at INTO v_changed FROM birthday_changes c WHERE c.user_id = p_user FOR UPDATE;
+    SELECT * INTO v_row FROM birthdays b WHERE b.user_id = p_user;
+    v_found := FOUND;
+    IF v_found AND v_row.day = p_day AND v_row.month = p_month THEN
+        RETURN QUERY SELECT 'unchanged'::TEXT, v_changed + INTERVAL '30 days';
+    ELSIF v_changed > now() - INTERVAL '30 days' THEN
+        RETURN QUERY SELECT 'too_soon'::TEXT, v_changed + INTERVAL '30 days';
     ELSE
-        UPDATE birthdays b SET day = p_day, month = p_month, updated_at = now() WHERE b.user_id = p_user;
+        INSERT INTO birthdays (user_id, day, month) VALUES (p_user, p_day, p_month)
+        ON CONFLICT (user_id) DO UPDATE SET day = p_day, month = p_month, updated_at = now();
+        UPDATE birthday_changes c SET changed_at = now() WHERE c.user_id = p_user;
         RETURN QUERY SELECT 'ok'::TEXT, now() + INTERVAL '30 days';
     END IF;
 END $$;

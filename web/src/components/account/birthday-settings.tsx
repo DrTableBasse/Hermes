@@ -157,11 +157,10 @@ export function BirthdaySettings() {
           </div>
         </form>
       )}
-      {done && (
-        <p role="status" className="m-0 text-sm text-cyan">
-          {done}
-        </p>
-      )}
+      {/* Toujours monté : un lecteur d’écran n’annonce que le changement de texte. */}
+      <p role="status" className="m-0 text-sm text-cyan empty:sr-only">
+        {done}
+      </p>
       {error && (
         <p role="alert" className="m-0 text-sm text-orange">
           {error}
