@@ -29,7 +29,7 @@ _SIGNUP_REFUSALS = {
     "not_found": (404, "Événement introuvable."),
     "not_member": (403, "Rejoins d'abord le serveur Discord."),
 }
-_WRITE_REFUSALS = {"invalid": 422, "not_configured": 409, "failed": 502}
+_WRITE_REFUSALS = {"invalid": 422, "not_configured": 409, "failed": 502, "quota": 409, "forbidden": 403}
 
 _SELECT = (
     "SELECT e.id, e.guild_id, e.title, e.description, e.game_key, g.name AS game_name, e.starts_at, e.ends_at, "
@@ -54,6 +54,7 @@ def _event(row, user: Optional[dict]) -> dict:
         "game_key": row["game_key"], "game_name": row["game_name"],
         "starts_at": row["starts_at"].isoformat(), "ends_at": row["ends_at"].isoformat(),
         "capacity": row["capacity"], "organizer_name": row["organizer_name"] if user else None, "status": row["status"],
+        "is_mine": bool(user) and row["organizer_id"] == int(user["sub"]),
         "yes_count": row["yes_count"], "maybe_count": row["maybe_count"], "my_answer": row["my_answer"],
         "voice_url": (f"https://discord.com/channels/{row['guild_id']}/{voice}"
                       if voice and row["status"] == "scheduled" else None),
@@ -77,12 +78,31 @@ async def list_events(user: Optional[dict] = Depends(get_optional_user)):
 async def admin_overview(user: dict = Depends(get_current_user)):
     require_any_permission(user, "events.manage", "settings.manage")
     config = await db.fetchrow(
-        "SELECT announce_channel_id, category_id, max_minutes FROM community_event_config") or {}
+        "SELECT announce_channel_id, category_id, max_minutes, member_creation, member_weekly_max, "
+        "member_day_max, day_max FROM community_event_config") or {}
     games = await db.fetch("SELECT key, name FROM site_games WHERE active AND NOT archived ORDER BY position")
     announce, category = config.get("announce_channel_id"), config.get("category_id")
     return {"config": {"announce_channel_id": str(announce) if announce else None,
                        "category_id": str(category) if category else None,
-                       "max_minutes": config.get("max_minutes", 240)},
+                       "max_minutes": config.get("max_minutes", 240),
+                       "member_creation": config.get("member_creation", True),
+                       "member_weekly_max": config.get("member_weekly_max", 3),
+                       "member_day_max": config.get("member_day_max", 1),
+                       "day_max": config.get("day_max", 3)},
+            "games": [dict(g) for g in games]}
+
+
+@router.get("/options")
+async def options(user: dict = Depends(get_current_user)):
+    """Ce que voit un membre qui propose un événement : jeux, durée maximale, création ouverte ou non."""
+    config = await db.fetchrow(
+        "SELECT max_minutes, member_creation, member_weekly_max, member_day_max, day_max "
+        "FROM community_event_config") or {}
+    games = await db.fetch("SELECT key, name FROM site_games WHERE active AND NOT archived ORDER BY position")
+    staff = has_permission(user, "events.manage")
+    open_to_members = bool(config.get("member_creation", True) and config.get("member_weekly_max", 3)
+                           and config.get("member_day_max", 1) and config.get("day_max", 3))
+    return {"max_minutes": config.get("max_minutes", 240), "can_create": staff or open_to_members,
             "games": [dict(g) for g in games]}
 
 
@@ -90,6 +110,10 @@ class ConfigIn(BaseModel):
     announce_channel_id: Optional[str] = Field(default=None, pattern=SNOWFLAKE)
     category_id: Optional[str] = Field(default=None, pattern=SNOWFLAKE)
     max_minutes: int = Field(ge=15, le=240)
+    member_creation: bool = True
+    member_weekly_max: int = Field(default=3, ge=0, le=50)
+    member_day_max: int = Field(default=1, ge=0, le=50)
+    day_max: int = Field(default=3, ge=0, le=50)
 
 
 @router.put("/admin/config")
@@ -97,9 +121,11 @@ class ConfigIn(BaseModel):
 async def set_config(request: Request, body: ConfigIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
     await db.execute(
-        "UPDATE community_event_config SET announce_channel_id = $1, category_id = $2, max_minutes = $3",
+        "UPDATE community_event_config SET announce_channel_id = $1, category_id = $2, max_minutes = $3, "
+        "member_creation = $4, member_weekly_max = $5, member_day_max = $6, day_max = $7",
         int(body.announce_channel_id) if body.announce_channel_id else None,
-        int(body.category_id) if body.category_id else None, body.max_minutes)
+        int(body.category_id) if body.category_id else None, body.max_minutes,
+        body.member_creation, body.member_weekly_max, body.member_day_max, body.day_max)
     return {"ok": True}
 
 
@@ -127,6 +153,7 @@ async def get_event(event_id: int = EventId, user: Optional[dict] = Depends(get_
     event = _event(row, user)
     event["signups"] = [dict(s) for s in signups]
     event["can_manage"] = has_permission(user, "events.manage")
+    event["can_edit"] = event["can_manage"] or event["is_mine"]
     event["report"] = None if not report else {
         "attended_count": len(report["attended"]), "attendees": attendees,
         "yes_total": report["yes_total"], "yes_attended": report["yes_attended"],
@@ -190,10 +217,22 @@ class EventPatch(BaseModel):
     capacity: Optional[int] = Field(default=None, ge=1, le=99)
 
 
+async def _own_or_staff(user: dict, event_id: int) -> None:
+    """Staff (``events.manage``) : tout événement ; sinon seulement le sien. Le bot revérifie."""
+    if has_permission(user, "events.manage"):
+        return
+    organizer = await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
+    if organizer is None:
+        raise HTTPException(status_code=404, detail="Événement introuvable.")
+    if organizer != int(user["sub"]):
+        raise HTTPException(status_code=403, detail="Seuls l'organisateur et le staff peuvent changer cet événement.")
+
+
+# Tout membre connecté propose un événement : l'identité vient de la session, les limites et le filtre
+# des membres sont appliqués par le bot (le staff, droit ``events.manage``, n'y est pas soumis).
 @router.post("")
 @limiter.limit("5/minute")
 async def create_event(request: Request, body: EventIn, user: dict = Depends(get_current_user)):
-    require_permission(user, "events.manage")
     return await _write("/community-events", {
         **body.model_dump(exclude={"starts_at"}), "starts_at": _paris_iso(body.starts_at),
         "actor_id": int(user["sub"])})
@@ -203,7 +242,7 @@ async def create_event(request: Request, body: EventIn, user: dict = Depends(get
 @limiter.limit("10/minute")
 async def update_event(request: Request, body: EventPatch, event_id: int = EventId,
                        user: dict = Depends(get_current_user)):
-    require_permission(user, "events.manage")
+    await _own_or_staff(user, event_id)
     # Seuls les champs envoyés changent ; ``null`` efface le jeu ou la limite de places.
     changes = body.model_dump(exclude_unset=True)
     for key in ("title", "description", "starts_at", "minutes"):
@@ -211,11 +250,11 @@ async def update_event(request: Request, body: EventPatch, event_id: int = Event
             changes.pop(key, None)
     if "starts_at" in changes:
         changes["starts_at"] = _paris_iso(changes["starts_at"])
-    return await _write(f"/community-events/{event_id}/update", changes)
+    return await _write(f"/community-events/{event_id}/update", {**changes, "actor_id": int(user["sub"])})
 
 
 @router.post("/{event_id}/cancel")
 @limiter.limit("5/minute")
 async def cancel_event(request: Request, event_id: int = EventId, user: dict = Depends(get_current_user)):
-    require_permission(user, "events.manage")
-    return await _write(f"/community-events/{event_id}/cancel", {})
+    await _own_or_staff(user, event_id)
+    return await _write(f"/community-events/{event_id}/cancel", {"actor_id": int(user["sub"])})
