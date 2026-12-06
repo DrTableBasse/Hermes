@@ -1293,7 +1293,7 @@ async def moderation_appeal_decide(appeal_id: int, action: str, req: ActorReques
         ok = await appeal_actions.decide_appeal(_get_bot(), _get_guild(), appeal,
                                                 accept=action == "accept", by=req.actor_name)
     except Exception:
-        logger.exception("Décision de la contestation %s non exécutée", appeal_id)
+        logging.getLogger(__name__).exception("Décision de la contestation %s non exécutée", appeal_id)
         raise HTTPException(status_code=502, detail="Le mute n'a pas pu être levé ; la contestation reste ouverte")
     return {"ok": ok}
 
