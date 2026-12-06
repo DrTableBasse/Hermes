@@ -188,3 +188,14 @@ Migration `052_event_member_limits.sql` (colonnes de `community_event_config`). 
 - **Contenu des membres** : titre et description sans URL, adresse masquée ni invitation Discord (`ads.has_link`) et sans mot bloqué de l'automod (`ads.has_blocked_word`, même mécanisme que les publicités). Aucune mention ne passe (comme avant).
 - **web-api** : `POST /community-events` pour tout membre connecté (identité = session, 5/min) ; `PATCH` et `POST …/cancel` pour le staff ou l'organisateur (`actor_id` transmis au bot, qui revérifie) ; `GET /community-events/options` (jeux, durée maximale, création ouverte) pour le formulaire des membres.
 
+
+---
+
+## Suggestions, sondages, starboard
+
+Chantier 5. Migration `054_suggestions_polls_starboard.sql` (`suggestions`, `suggestion_votes`, `polls`, `poll_votes`, `starboard_posts`). Cog `cogs/system/suggestions.py` ; logique dans `utils/suggestions.py`, `polls.py`, `starboard.py` (boutons persistants `sugg:` et `poll:` dans `*_views.py`). Réglages (`/admin/reglages`) : `suggestion_channel`, `starboard_channel`, `starboard_threshold` (4 par défaut) ; aucun salon n'est créé tout seul. Test : `bot/tests/test_suggestions_polls_starboard.py`.
+
+- **Suggestions** : `/suggerer` (tout membre, 10 à 1000 caractères, 3 par 24 h, ni lien ni mot bloqué de l'automod, ni membre muté) publie un embed avec 👍/👎 ; un vote par membre (le même clic le retire, pas de vote pour la sienne). `/suggestion statut` (administration, ou droits réglés sur le site) : à l'étude, approuvée, refusée, réalisée + note ; un statut final retire les boutons et prévient l'auteur en MP.
+- **Sondages** : `/sondage creer` dans le salon courant (2 à 5 options séparées par `|`, durée 1 h à 7 j, choix multiple facultatif), votes anonymes par boutons, résultat à jour dans l'embed ; clôture automatique (boucle d'une minute) ou `/sondage cloturer` (créateur ou staff). Un membre a 2 sondages ouverts au plus, le staff aucune limite.
+- **Starboard** : un message qui atteint le seuil de ⭐ (membres distincts, hors auteur et bots) est repris une seule fois dans le salon du starboard (`starboard_posts`) ; le compteur suit ensuite les ⭐ mais la reprise n'est jamais retirée. Seuls les salons visibles par `@everyone`, hors NSFW et hors starboard, sont éligibles ; les messages de bots ne sont jamais repris.
+- **RGPD** : suggestions et sondages gardent l'identifiant de leur auteur ; pour effacer un membre, `DELETE FROM suggestions` / `polls` / `poll_votes` / `suggestion_votes` / `starboard_posts WHERE author_id` pour son `user_id` (le message du salon reste à supprimer à la main).
