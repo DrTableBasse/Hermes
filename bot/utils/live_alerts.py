@@ -2,7 +2,7 @@
 publie une vidéo (ou un live).
 
 Twitch : API officielle (``TWITCH_CLIENT_ID`` / ``TWITCH_CLIENT_SECRET`` du .env, jeton d'application). YouTube : flux
-RSS public de la chaîne, sans clé ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
+RSS public de la chaîne, sans clé (un @pseudo demande ``YOUTUBE_API_KEY``, facultative) ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
 annoncée qu'une fois (``live_announced``, réservée avant l'envoi et rendue si l'envoi échoue). Seul le rôle choisi pour
 la source peut être mentionné.
 """
@@ -119,14 +119,18 @@ async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
             return None
         title = re.search(r"<title>(.*?)</title>", body)
         return value, (title.group(1) if title else value)
-    status, body = await _request("GET", f"https://www.youtube.com/@{value}",
-                                  headers={"Accept-Language": "fr", "User-Agent": "Mozilla/5.0"})
-    if status != 200:
+    key = os.getenv("YOUTUBE_API_KEY")
+    if not key:  # YouTube ne sert pas la page d'une chaîne à un serveur : un @pseudo ne se résout qu'avec une clé
         return None
-    channel = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"', body) \
-        or re.search(r'"channelId":"(UC[\w-]{22})"', body)
-    name = re.search(r'<meta property="og:title" content="([^"]+)"', body)
-    return (channel.group(1), name.group(1)) if channel else None
+    import json
+    status, body = await _request("GET", "https://www.googleapis.com/youtube/v3/channels",
+                                  params={"part": "snippet", "forHandle": f"@{value}", "key": key})
+    items = json.loads(body).get("items") if status == 200 else None
+    return (items[0]["id"], items[0]["snippet"]["title"]) if items else None
+
+
+def youtube_handle_supported() -> bool:
+    return bool(os.getenv("YOUTUBE_API_KEY"))
 
 
 # ── Lecture des flux ─────────────────────────────────────────────────────────

@@ -59,7 +59,7 @@ class LiveAlerts(commands.Cog):
         await self.bot.wait_until_ready()
 
     @alerte_live.command(name="ajouter", description="Prévenir un salon quand une chaîne est en live ou publie")
-    @app_commands.describe(plateforme="Twitch ou YouTube", chaine="Pseudo Twitch, @pseudo YouTube ou adresse de la chaîne",
+    @app_commands.describe(plateforme="Twitch ou YouTube", chaine="Pseudo Twitch, ou adresse / identifiant UC… de la chaîne YouTube",
                            salon="Salon où poster l'alerte", role="Rôle à mentionner (facultatif)")
     @app_commands.choices(plateforme=PLATFORM_CHOICES)
     @command_enabled()
@@ -80,9 +80,14 @@ class LiveAlerts(commands.Cog):
             external_id, name = user["login"].lower(), user["display_name"]
         else:
             parsed = live.parse_youtube(chaine)
+            if parsed and parsed[0] == "handle" and not live.youtube_handle_supported():
+                await interaction.followup.send(
+                    "Colle l'adresse de la chaîne au format youtube.com/channel/UC… (sur YouTube : À propos > Partager "
+                    "la chaîne > Copier l'ID de la chaîne) : un @pseudo ne se résout pas sans clé YouTube.", ephemeral=True)
+                return
             found = await live.youtube_resolve(*parsed) if parsed else None
             if found is None:
-                await interaction.followup.send("Chaîne YouTube introuvable (donne son @pseudo ou son adresse).", ephemeral=True)
+                await interaction.followup.send("Chaîne YouTube introuvable (adresse youtube.com/channel/UC… ou identifiant UC…).", ephemeral=True)
                 return
             external_id, name = found
         if role is not None and (role.is_default() or role.permissions.administrator):

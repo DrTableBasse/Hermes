@@ -249,3 +249,17 @@ def test_twitch_refused_credentials_give_nothing(monkeypatch):
 
     monkeypatch.setattr(live, "_request", request)
     assert run(live.twitch_get("streams", [])) is None
+
+
+def test_youtube_handle_needs_an_api_key_but_ids_do_not(monkeypatch):
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    assert live.youtube_handle_supported() is False and run(live.youtube_resolve("handle", "Squeezie")) is None
+    monkeypatch.setenv("YOUTUBE_API_KEY", "k")
+    seen = []
+
+    async def request(method, url, **kw):
+        seen.append(kw["params"])
+        return 200, json.dumps({"items": [{"id": UC, "snippet": {"title": "Squeezie"}}]})
+
+    monkeypatch.setattr(live, "_request", request)
+    assert run(live.youtube_resolve("handle", "Squeezie")) == (UC, "Squeezie") and seen[0]["forHandle"] == "@Squeezie"
