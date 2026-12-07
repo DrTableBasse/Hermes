@@ -303,7 +303,8 @@ export const api = {
     auditFacets: () => request<AuditFacets>("/admin/audit/facets"),
     journalActions: (filters: SiteActionFilters, page = 1) =>
       request<SiteActionsPage>(`/admin/journal/actions?${actionsQuery(filters, page)}`),
-    journalFacets: () => request<SiteActionFacets>("/admin/journal/actions/facets"),
+    journalFacets: (origin?: "discord") =>
+      request<SiteActionFacets>(`/admin/journal/actions/facets${origin ? `?origine=${origin}` : ""}`),
     journalRequests: (filters: SiteRequestFilters, page = 1) =>
       request<SiteRequestsPage>(`/admin/journal/requests?${requestsQuery(filters, page)}`),
     putAccess: (roleId: Snowflake, permissions: string[]) =>

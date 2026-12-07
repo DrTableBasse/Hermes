@@ -18,20 +18,26 @@ import { SECTIONS, actionLabel, beforeAfterLines, eventActionLabel, formatAuditD
 import { cn } from "@/lib/cn"
 import { FIELD, adminErrorText } from "./form"
 
-type Tab = "actions" | "requests"
+type Tab = "actions" | "discord" | "requests"
 
 const SMALL_LABEL = "text-xs font-semibold text-muted"
 const SMALL_FIELD = cn(FIELD, "px-3 py-2 text-sm")
 const CELL = "border-b border-line/60 px-3 py-2 align-top"
 const orUndefined = (v: string) => v.trim() || undefined
 
-/** Journal du site : actions faites depuis le site (droit `journal.view`) et requêtes HTTP (administrateurs). */
+/**
+ * Journal : actions faites depuis le site et sur Discord avec le bot (droit `journal.view`),
+ * requêtes HTTP (administrateurs).
+ */
 export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
   const ids = useId()
   const [tab, setTab] = useState<Tab>("actions")
   const [requestId, setRequestId] = useState<string | undefined>(undefined)
 
-  const tabs: { id: Tab; label: string }[] = [{ id: "actions", label: "Actions" }]
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "actions", label: "Actions du site" },
+    { id: "discord", label: "Discord" },
+  ]
   if (isAdmin) tabs.push({ id: "requests", label: "Requêtes" })
 
   function openRequest(id: string) {
@@ -80,8 +86,10 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
         ))}
       </div>
       <div role="tabpanel" id={`${ids}-panel-${tab}`} aria-labelledby={`${ids}-tab-${tab}`}>
-        {tab === "actions" || !isAdmin ? (
-          <ActionsTab isAdmin={isAdmin} onOpenRequest={openRequest} />
+        {tab === "discord" ? (
+          <ActionsTab key="discord" origin="discord" isAdmin={isAdmin} onOpenRequest={openRequest} />
+        ) : tab === "actions" || !isAdmin ? (
+          <ActionsTab key="site" isAdmin={isAdmin} onOpenRequest={openRequest} />
         ) : (
           <RequestsTab key={requestId ?? "all"} initialRequestId={requestId} />
         )}
@@ -137,9 +145,18 @@ function Header({ id, title, csv }: { id: string; title: string; csv?: string })
 
 type ActionDrafts = { q: string; actor: string }
 
-function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenRequest: (id: string) => void }) {
+function ActionsTab({
+  origin,
+  isAdmin,
+  onOpenRequest,
+}: {
+  origin?: "discord"
+  isAdmin: boolean
+  onOpenRequest: (id: string) => void
+}) {
   const ids = useId()
-  const [filters, setFilters] = useState<SiteActionFilters>({})
+  const discord = origin === "discord"
+  const [filters, setFilters] = useState<SiteActionFilters>(discord ? { origin } : {})
   const [section, setSection] = useState("")
   const [page, setPage] = useState(1)
   const [drafts, setDrafts] = useState<ActionDrafts>({ q: "", actor: "" })
@@ -150,13 +167,13 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
   useEffect(() => {
     let alive = true
     api.admin
-      .journalFacets()
+      .journalFacets(origin)
       .then(f => alive && setFacets(f))
       .catch(() => alive && setFacetsFailed(true)) // Le journal reste utilisable sans menus.
     return () => {
       alive = false
     }
-  }, [])
+  }, [origin])
 
   const knownActions = facets?.actions ?? []
   /** Section choisie sans aucune action connue : rien à interroger. */
@@ -184,6 +201,7 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
   }
 
   const actionValue = filters.action?.length === 1 ? filters.action[0] : ""
+  const title = discord ? "Actions sur Discord" : "Actions"
   const actionOptions = section ? knownActions.filter(a => sectionOf(a) === section) : [...knownActions]
   if (actionValue && !actionOptions.includes(actionValue)) actionOptions.push(actionValue)
 
@@ -208,26 +226,28 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
 
   return (
     <Panel as="section" aria-labelledby={titleId} className="grid gap-4">
-      <Header id={titleId} title={`Actions${data ? ` (${data.total})` : ""}`} csv={emptySection ? undefined : journalActionsCsvUrl(filters)} />
+      <Header id={titleId} title={`${title}${data ? ` (${data.total})` : ""}`} csv={emptySection ? undefined : journalActionsCsvUrl(filters)} />
 
       <form onSubmit={submit} aria-label="Filtres des actions" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Field id={`${ids}-section`} label="Section">
-          <select
-            id={`${ids}-section`}
-            className={SMALL_FIELD}
-            value={section}
-            disabled={!facets}
-            onChange={e => pickSection(e.target.value)}
-          >
-            <option value="">Toutes</option>
-            {SECTIONS.map(s => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field id={`${ids}-action`} label="Action">
+        {!discord && (
+          <Field id={`${ids}-section`} label="Section">
+            <select
+              id={`${ids}-section`}
+              className={SMALL_FIELD}
+              value={section}
+              disabled={!facets}
+              onChange={e => pickSection(e.target.value)}
+            >
+              <option value="">Toutes</option>
+              {SECTIONS.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field id={`${ids}-action`} label={discord ? "Commande ou composant" : "Action"}>
           <select
             id={`${ids}-action`}
             className={SMALL_FIELD}
@@ -290,11 +310,11 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
         <div role="region" aria-labelledby={titleId} tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">
-              Actions du site, page {data.page} sur {data.pages}
+              {discord ? "Actions sur Discord" : "Actions du site"}, page {data.page} sur {data.pages}
             </caption>
             <thead className="text-xs text-muted">
               <tr>
-                {["Date (Europe/Paris)", "Section", "Action", "Auteur", "Cible", "Détail"].map(h => (
+                {["Date (Europe/Paris)", discord ? "Salon" : "Section", "Action", "Auteur", "Cible", "Détail"].map(h => (
                   <th key={h} scope="col" className="border-b border-line px-3 py-2 font-semibold whitespace-nowrap">
                     {h}
                   </th>
@@ -303,7 +323,7 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
             </thead>
             <tbody>
               {data.events.map(ev => (
-                <ActionRow key={ev.id} event={ev} showRequest={isAdmin} onOpenRequest={onOpenRequest} />
+                <ActionRow key={ev.id} event={ev} discord={discord} showRequest={isAdmin} onOpenRequest={onOpenRequest} />
               ))}
             </tbody>
           </table>
@@ -314,7 +334,17 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
   )
 }
 
-function ActionRow({ event, showRequest, onOpenRequest }: { event: SiteAction; showRequest: boolean; onOpenRequest: (id: string) => void }) {
+function ActionRow({
+  event,
+  discord,
+  showRequest,
+  onOpenRequest,
+}: {
+  event: SiteAction
+  discord: boolean
+  showRequest: boolean
+  onOpenRequest: (id: string) => void
+}) {
   const lines = beforeAfterLines(event.details)
   const entries = otherDetailEntries(event)
   const count = lines.length + entries.length
@@ -323,11 +353,11 @@ function ActionRow({ event, showRequest, onOpenRequest }: { event: SiteAction; s
       <td className={cn(CELL, "whitespace-nowrap tabular-nums")}>
         <time dateTime={event.occurred_at}>{formatAuditDate(event.occurred_at)}</time>
       </td>
-      <td className={CELL}>{sectionOf(event.action)}</td>
+      <td className={CELL}>{discord ? (event.channel_name ? `#${event.channel_name}` : "—") : sectionOf(event.action)}</td>
       <td className={CELL}>
         <span className="flex flex-wrap items-center gap-1.5">
           <span>{eventActionLabel(event)}</span>
-          {!event.success && <Chip color="#FF5A5A">échec</Chip>}
+          {!event.success && <Chip color="#FF5A5A">{event.details.refus ? "refusée" : "échec"}</Chip>}
         </span>
       </td>
       <td className={CELL}>{event.actor_name ?? event.actor_id ?? "—"}</td>

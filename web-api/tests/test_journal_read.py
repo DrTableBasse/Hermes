@@ -106,7 +106,7 @@ def test_csv_formula_escaped(client, fake_db, admin_session):
 
 def test_facets_shape(client, fake_db, admin_session):
     import routes.journal as jr
-    jr._facets_cache.update(at=0.0, value=None)
+    jr._facets_cache.clear()
     fake_db.on("select distinct action", [{"action": "ban"}])
     fake_db.on("distinct on (actor_id)", [{"id": 42, "name": "Kéfir"}])
     assert client.get("/admin/journal/actions/facets").json() == {
@@ -123,3 +123,37 @@ def test_requests_count_joins_names_only_for_name_filter(client, fake_db, admin_
     client.get("/admin/journal/requests?user=Kefir")
     counts = [c[1] for c in fake_db.calls if "COUNT(*)" in c[1] and "site_requests" in c[1]]
     assert "user_voice_data" not in counts[0] and "user_voice_data" in counts[1]
+
+
+def test_discord_origin_forces_hermes_and_kinds(client, fake_db, session_with):
+    session_with({"journal.view"})
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_action(source="hermes", kind="command", action="/pieces ajouter")])
+    r = client.get("/admin/journal/actions?origine=discord&source=site&kind=sanction&q=bob")
+    assert r.status_code == 200 and r.json()["events"][0]["action"] == "/pieces ajouter"
+    sql, args = [(c[1], c[2]) for c in fake_db.calls if c[0] == "fetch"][0]
+    assert ["hermes"] in args and ["command", "interaction"] in args
+    assert ["site"] not in args and ["sanction"] not in args
+    assert "details::text ILIKE" in sql
+
+
+def test_unknown_origin_rejected(client, fake_db, admin_session):
+    assert client.get("/admin/journal/actions?origine=bot").status_code == 422
+    assert client.get("/admin/journal/actions/facets?origine=bot").status_code == 422
+    assert client.get("/admin/journal/actions.csv?origine=bot").status_code == 422
+
+
+def test_facets_cached_per_origin(client, fake_db, admin_session):
+    import routes.journal as jr
+    jr._facets_cache.clear()
+    fake_db.on("select distinct action", [{"action": "bouton"}])
+    client.get("/admin/journal/actions/facets?origine=discord")
+    client.get("/admin/journal/actions/facets")
+    calls = [c for c in fake_db.calls if "DISTINCT action" in c[1]]
+    assert len(calls) == 2
+    assert calls[0][2] == ("hermes", ["command", "interaction"]) and calls[1][2] == ("site", None)
+
+
+def test_discord_csv_name(client, fake_db, admin_session):
+    r = client.get("/admin/journal/actions.csv?origine=discord")
+    assert "journal-discord-" in r.headers["content-disposition"]

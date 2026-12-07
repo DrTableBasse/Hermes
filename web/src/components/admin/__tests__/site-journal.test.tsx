@@ -76,7 +76,8 @@ describe("SiteJournal", () => {
     admin.journalActions.mockResolvedValue(actionsPage([action({ request_id: "abc" })]))
     await mount(false)
     expect(screen.getByRole("tablist")).toBeTruthy()
-    expect(screen.getByRole("tab", { name: "Actions" }).getAttribute("aria-selected")).toBe("true")
+    expect(screen.getByRole("tab", { name: "Actions du site" }).getAttribute("aria-selected")).toBe("true")
+    expect(screen.getByRole("tab", { name: "Discord" })).toBeTruthy()
     expect(screen.queryByRole("tab", { name: "Requêtes" })).toBeNull()
     expect(screen.queryByRole("button", { name: "requête" })).toBeNull()
     expect(admin.journalRequests).not.toHaveBeenCalled()
@@ -213,13 +214,17 @@ describe("SiteJournal", () => {
 
   it("onglets au clavier : flèches, Début, Fin ; tabIndex itinérant ; aria-controls vers un panneau existant", async () => {
     await mount(true)
-    const [actions, requests] = screen.getAllByRole("tab")
+    const [actions, discord, requests] = screen.getAllByRole("tab")
     expect(actions.getAttribute("tabindex")).toBe("0")
     expect(requests.getAttribute("tabindex")).toBe("-1")
     expect(document.getElementById(actions.getAttribute("aria-controls") as string)).toBeTruthy()
     expect(requests.getAttribute("aria-controls")).toBeNull()
     await act(async () => {
       fireEvent.keyDown(actions, { key: "ArrowRight" })
+    })
+    expect(discord.getAttribute("aria-selected")).toBe("true")
+    await act(async () => {
+      fireEvent.keyDown(discord, { key: "ArrowRight" })
     })
     expect(requests.getAttribute("aria-selected")).toBe("true")
     expect(document.activeElement).toBe(requests)
@@ -252,5 +257,34 @@ describe("SiteJournal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Suivant" }))
     await act(async () => {})
     expect(admin.journalActions.mock.calls.map(c => c[1])).toEqual([1, 2, 1])
+  })
+
+  it("onglet Discord : origine envoyée, salon à la place de la section, libellé du bouton, refus", async () => {
+    admin.journalActions.mockImplementation(async (f: { origin?: string }) =>
+      f.origin === "discord"
+        ? actionsPage([
+            action({ id: 2, kind: "interaction", action: "bouton", source: "hermes", target_name: null, channel_name: "tickets", details: { libellé: "Lever le mute", custom_id: "automod:lift:5" } }),
+            action({ id: 3, kind: "command", action: "/pieces ajouter", source: "hermes", target_name: null, channel_name: null, success: false, details: { options: { montant: "50" }, refus: "droits insuffisants" } }),
+            action({ id: 4, kind: "interaction", action: "formulaire", source: "hermes", target_name: null, details: { champs: { Sujet: "Aide" } } }),
+          ])
+        : actionsPage([]),
+    )
+    await mount(false)
+    await act(async () => {
+      fireEvent.click(screen.getByRole("tab", { name: "Discord" }))
+    })
+    expect(admin.journalActions.mock.calls.at(-1)).toEqual([{ origin: "discord" }, 1])
+    expect(admin.journalFacets).toHaveBeenLastCalledWith("discord")
+    expect(screen.queryByLabelText("Section")).toBeNull()
+    const rows = within(screen.getByRole("table")).getAllByRole("row")
+    expect(within(rows[0]).getByText("Salon")).toBeTruthy()
+    expect(within(rows[1]).getByText("bouton « Lever le mute »")).toBeTruthy()
+    expect(within(rows[1]).getByText("#tickets")).toBeTruthy()
+    expect(within(rows[2]).getByText("/pieces ajouter")).toBeTruthy()
+    expect(within(rows[2]).getByText("refusée")).toBeTruthy()
+    expect(within(rows[3]).getByText("Champ « Sujet »")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Exporter CSV" }).getAttribute("href")).toBe(
+      "/api/proxy/admin/journal/actions.csv?origine=discord",
+    )
   })
 })

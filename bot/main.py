@@ -25,7 +25,7 @@ from utils import runtime  # noqa: F401 — fixe STARTED_AT au démarrage du pro
 from utils.database import init_database, voice_manager, message_stats_manager, db_manager, achievement_manager, command_stats_manager
 from utils.command_manager import init_command_status_table
 from utils import command_permissions
-from utils.audit_events import record_command
+from utils.audit_events import record_command, record_interaction
 from utils.embed_style import hermes_embed, Colors
 
 console = Console()
@@ -281,6 +281,12 @@ async def on_app_command_error(interaction: discord.Interaction, error: discord.
     if not interaction.user.bot:
         await record_command(interaction, interaction.command, success=False)
     await _default_app_command_error(interaction, error)
+
+
+@bot.listen("on_interaction")
+async def journal_interaction(interaction: discord.Interaction):
+    # Boutons, menus et formulaires (les commandes slash ont leur propre ligne).
+    await record_interaction(interaction)
 
 
 @bot.event

@@ -70,6 +70,12 @@ def state(monkeypatch):
     monkeypatch.setattr(cp, "_last_attempt", float("-inf"))
     monkeypatch.setattr(cp, "_lock", asyncio.Lock())
     monkeypatch.setattr(cp, "db_manager", db)
+    db.journal = []
+
+    async def record_command(interaction, command, success, refusal=None):
+        db.journal.append((command.qualified_name, success, refusal))
+
+    monkeypatch.setattr(cp, "record_command", record_command)
     monkeypatch.setattr(cp.settings, "get_role",
                         lambda guild, key: FakeRole(ADMIN_ROLE) if key == "admin_role" else None)
     return db
@@ -210,11 +216,25 @@ def test_refus_ephemere_en_francais_sans_role(state):
     assert "VIP" not in embed.description and str(VIP) not in embed.description
 
 
+def test_refus_journalise(state):
+    state.rows = rows(("blague", VIP))
+    ok, _ = check(make_command("blague"), member(1, MEMBRE))
+    assert not ok
+    assert state.journal == [("blague", False, "droits insuffisants")]
+
+
+def test_autorisation_non_journalisee_ici(state):
+    state.rows = rows(("blague", VIP))
+    ok, _ = check(make_command("blague"), member(1, VIP))
+    assert ok and state.journal == []
+
+
 def test_autocompletion_refusee_sans_message(state):
     state.rows = rows(("blague", VIP))
     ok, inter = check(make_command("blague"), member(1, MEMBRE),
                       kind=discord.InteractionType.autocomplete)
     assert not ok and inter.response.sent == []
+    assert state.journal == []
 
 
 def test_arbre_du_bot_delegue_au_controle(state):

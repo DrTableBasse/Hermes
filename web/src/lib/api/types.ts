@@ -830,6 +830,8 @@ export interface SiteActionFacets {
 
 /** Filtres de l'onglet Actions ; champs absents ou vides = pas de filtre. */
 export interface SiteActionFilters {
+  /** Absent : actions faites depuis le site ; `discord` : commandes, boutons, menus et formulaires du bot. */
+  origin?: "discord"
   q?: string
   actor?: string
   action?: string[]

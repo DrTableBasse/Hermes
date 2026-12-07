@@ -19,6 +19,7 @@ export const KIND_LABELS: Record<string, string> = {
   game: "Jeu",
   site_access: "Accès au site",
   content: "Contenu",
+  interaction: "Bouton, menu ou formulaire",
 }
 
 export const SOURCE_LABELS: Record<string, string> = {
@@ -158,7 +159,15 @@ export function sectionOf(action: string): string {
   return SECTION_RULES.find(([re]) => re.test(action))?.[1] ?? "Autre"
 }
 
+/** Clic, choix ou formulaire Discord (kind `interaction`) : « bouton « Lever le mute » ». */
+const INTERACTIONS: Record<string, [string, string]> = {
+  bouton: ["bouton", "bouton cliqué"],
+  menu: ["menu", "choix dans un menu"],
+  formulaire: ["formulaire", "formulaire envoyé"],
+}
+
 export function actionLabel(action: string): string {
+  if (action in INTERACTIONS) return INTERACTIONS[action][1]
   return ACTION_LABELS[action] ?? action
 }
 
@@ -180,6 +189,8 @@ export function eventActionLabel(event: AuditEvent): string {
   if (event.action === "command_toggle" && typeof d.command_name === "string" && typeof d.enabled === "boolean") {
     return `/${d.command_name} ${d.enabled ? "activée" : "coupée"}`
   }
+  const interaction = event.kind === "interaction" ? INTERACTIONS[event.action] : undefined
+  if (interaction && typeof d["libellé"] === "string" && d["libellé"]) return `${interaction[0]} « ${d["libellé"]} »`
   return actionLabel(event.action)
 }
 
@@ -199,10 +210,15 @@ const KEY_LABELS: Record<string, string> = {
   command_name: "Commande",
   enabled: "Activée",
   messages: "Messages en cache",
+  texte: "Texte",
+  article: "Article",
+  refus: "Refusée",
+  choix: "Choix",
+  custom_id: "Identifiant du composant",
 }
 
 /** Identifiants techniques et valeurs déjà rendues par le libellé d'action. */
-const HIDDEN = new Set(["discord_audit_id", "message_id", "role_id", "from_channel_id", "active"])
+const HIDDEN = new Set(["discord_audit_id", "message_id", "role_id", "from_channel_id", "active", "libellé"])
 
 export type DetailEntry = { label: string; value: string }
 
@@ -248,6 +264,8 @@ export function detailEntries(event: AuditEvent): DetailEntry[] {
       out.push(...changes(value))
     } else if (key === "options" && isRecord(value)) {
       for (const [name, opt] of Object.entries(value)) out.push({ label: `Option « ${name} »`, value: text(opt) })
+    } else if (key === "champs" && isRecord(value)) {
+      for (const [name, field] of Object.entries(value)) out.push({ label: `Champ « ${name} »`, value: text(field) })
     } else if (key === "messages" && Array.isArray(value)) {
       const lines = value.map(m => (isRecord(m) ? `${text(m.author_name)} : ${snapshot(m)}` : text(m)))
       out.push({ label: KEY_LABELS.messages, value: lines.join(" / ") })
@@ -393,6 +411,7 @@ const putParam = (qs: URLSearchParams, key: string, value: string | undefined) =
 /** Requête de `GET /admin/journal/actions` (avec `page`) ou de son CSV (sans). */
 export function actionsQuery(filters: SiteActionFilters, page?: number): string {
   const qs = new URLSearchParams()
+  putParam(qs, "origine", filters.origin)
   putParam(qs, "q", filters.q)
   putParam(qs, "actor", filters.actor)
   putParam(qs, "action", filters.action?.join(","))

@@ -121,8 +121,8 @@ def test_comment_delete(client, fake_db, monkeypatch, actor, admin, logged):
     if logged:
         r = rows[0]
         assert (r["action"], r["kind"], r["actor_id"], r["target_id"]) == ("comment_delete", "content", 5, 7)
-        assert r["details"] == {"article": 12, "longueur": len(SECRET)}
-        assert SECRET not in repr(r["args"])
+        # Choix du propriétaire : le texte supprimé reste lisible dans le journal.
+        assert r["details"] == {"article": 12, "texte": SECRET}
 
 
 def test_ticket_reply_bot_failure_logs_failure_without_text(client, fake_db, monkeypatch):

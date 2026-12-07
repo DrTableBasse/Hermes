@@ -1,4 +1,5 @@
-"""Journal du site : actions du staff (``audit_events`` source ``site``) et requêtes (``site_requests``).
+"""Journal du site : actions faites depuis le site (``audit_events`` source ``site``), actions faites sur
+Discord avec le bot (source ``hermes``, commandes et boutons/menus/formulaires) et requêtes (``site_requests``).
 
 Actions : droit ``journal.view``. Requêtes (IP, user-agent, corps) et lien ``request_id`` des
 actions : administrateurs seulement. Valeurs utilisateur toujours en paramètres SQL ; listes
@@ -26,7 +27,13 @@ router = APIRouter(prefix="/admin/journal", tags=["journal"])
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 STATUS_CLASSES = {"2xx": (200, 300), "3xx": (300, 400), "4xx": (400, 500), "5xx": (500, 600)}
 FACETS_TTL_S = 60
-_facets_cache: dict = {"at": 0.0, "value": None}
+_facets_cache: dict = {}  # origine -> {"at": float, "value": dict}
+
+# origine (paramètre ``origine``) -> (source forcée, types forcés ou None)
+ORIGINS: dict[str, tuple[str, list[str] | None]] = {
+    "site": ("site", None),
+    "discord": ("hermes", ["command", "interaction"]),
+}
 
 REQUEST_CSV_HEADER = ["Date", "Méthode", "Chemin", "Route", "Requête", "Statut", "Durée (ms)",
                       "Utilisateur", "IP", "User-agent", "Corps"]
@@ -52,10 +59,21 @@ def _require_admin(user: dict) -> dict:
     return user
 
 
+def _origin(value: str | None) -> str:
+    origin = (value or "site").strip().lower()
+    if origin not in ORIGINS:
+        raise _unprocessable("« origine » doit valoir site ou discord")
+    return origin
+
+
 def _action_filters(request: Request) -> tuple[str, list]:
     params = dict(request.query_params)
-    params["source"] = "site"  # jamais surchargé par l'appelant
-    return build_audit_filters(params, search_details=False)
+    source, kinds = ORIGINS[_origin(params.get("origine"))]
+    params["source"] = source  # jamais surchargé par l'appelant
+    if kinds is not None:
+        params["kind"] = ",".join(kinds)
+    # La recherche couvre aussi les détails (options, champs, texte supprimé).
+    return build_audit_filters(params, search_details=True)
 
 
 def _action_row(r: Any, is_admin: bool) -> dict:
@@ -85,25 +103,28 @@ async def list_actions(request: Request, page: int = Query(1, ge=1), user: dict 
 
 
 @router.get("/actions/facets")
-async def action_facets(user: dict = Depends(get_current_user)):
+async def action_facets(origine: str = Query("site"), user: dict = Depends(get_current_user)):
     require_permission(user, "journal.view")
+    origin = _origin(origine)
+    source, kinds = ORIGINS[origin]
     now = time.monotonic()
-    cached = _facets_cache["value"]
-    if cached is not None and now - _facets_cache["at"] < FACETS_TTL_S:
-        return cached
-    actions = await db.fetch("SELECT DISTINCT action FROM audit_events WHERE source = 'site' ORDER BY action")
+    entry = _facets_cache.get(origin)
+    if entry is not None and now - entry["at"] < FACETS_TTL_S:
+        return entry["value"]
+    scope = "source = $1 AND ($2::varchar[] IS NULL OR kind = ANY($2::varchar[]))"
+    actions = await db.fetch(f"SELECT DISTINCT action FROM audit_events WHERE {scope} ORDER BY action", source, kinds)
     actors = await db.fetch(
-        """SELECT DISTINCT ON (actor_id) actor_id AS id, actor_name AS name
+        f"""SELECT DISTINCT ON (actor_id) actor_id AS id, actor_name AS name
            FROM audit_events
-           WHERE source = 'site' AND actor_id IS NOT NULL AND actor_name IS NOT NULL
-           ORDER BY actor_id, occurred_at DESC"""
+           WHERE {scope} AND actor_id IS NOT NULL AND actor_name IS NOT NULL
+           ORDER BY actor_id, occurred_at DESC""", source, kinds,
     )
     value = {
         "actions": [r["action"] for r in actions],
         "actors": sorted(({"id": str(a["id"]), "name": a["name"]} for a in actors),
                          key=lambda a: a["name"].lower()),
     }
-    _facets_cache.update(at=now, value=value)
+    _facets_cache[origin] = {"at": now, "value": value}
     return value
 
 
@@ -137,7 +158,8 @@ async def export_actions_csv(request: Request, user: dict = Depends(get_current_
             "Oui" if e["success"] else "Non",
             csv_cell(json.dumps(e["details"], ensure_ascii=False, separators=(",", ":"))),
         ])
-    return _csv_response(buffer, "journal-site-actions")
+    prefix = "journal-discord" if _origin(request.query_params.get("origine")) == "discord" else "journal-site-actions"
+    return _csv_response(buffer, prefix)
 
 
 def build_request_filters(params: Any) -> tuple[str, list]:

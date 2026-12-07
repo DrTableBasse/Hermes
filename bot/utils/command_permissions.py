@@ -22,6 +22,7 @@ import discord
 from discord import app_commands
 
 from utils import settings
+from utils.audit_events import record_command
 from utils.command_access import can_use
 from utils.database import db_manager
 from utils.embed_style import Colors, hermes_embed
@@ -120,6 +121,8 @@ async def check_interaction(interaction: discord.Interaction) -> bool:
         return True
     if interaction.type is not discord.InteractionType.autocomplete:
         await send_denied(interaction)
+        if not getattr(interaction.user, "bot", False):
+            await record_command(interaction, command, success=False, refusal="droits insuffisants")
     return False
 
 

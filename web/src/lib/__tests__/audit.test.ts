@@ -73,7 +73,7 @@ describe("libellés", () => {
   it("couvrent tous les kinds, sources et actions de la liste fermée", () => {
     const kinds = [
       "command", "sanction", "message", "voice", "member", "member_role", "role", "channel", "thread",
-      "invite", "emoji", "server", "permission", "setting", "game", "site_access", "content",
+      "invite", "emoji", "server", "permission", "setting", "game", "site_access", "content", "interaction",
     ]
     for (const k of kinds) expect(KIND_LABELS[k], k).toBeTruthy()
     expect(KIND_LABELS.command).toBe("Commande")

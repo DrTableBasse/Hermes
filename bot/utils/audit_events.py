@@ -11,8 +11,12 @@ from utils.database import db_manager
 logger = logging.getLogger(__name__)
 
 MASKED_COMMANDS: frozenset = frozenset({"confess"})
-MAX_VALUE_LEN = 500
+# Tout est gardé (choix du propriétaire) : 4000 = taille d'un champ de formulaire Discord.
+MAX_VALUE_LEN = 4000
 MASK = "[masqué]"
+SENSITIVE_WORDS = ("secret", "password", "token", "key")
+# Types de composants Discord : 2 = bouton, 3 et 5 à 8 = menus de choix.
+COMPONENT_BUTTON = 2
 
 _AUDIT_ACTIONS = {
     discord.AuditLogAction.kick: ("sanction", "kick"),
@@ -194,8 +198,11 @@ async def purge_older_than(days: int = 365) -> int:
     return int(count or 0)
 
 
-async def record_command(interaction, command, success: bool) -> None:
-    """Journalise une commande slash (sous-commandes incluses). Ne lève jamais."""
+async def record_command(interaction, command, success: bool, refusal: Optional[str] = None) -> None:
+    """Journalise une commande slash (sous-commandes incluses). Ne lève jamais.
+
+    ``refusal`` : raison d'un refus avant exécution (droits), ajoutée aux détails.
+    """
     if command is None:
         return
     name = command.qualified_name
@@ -206,9 +213,151 @@ async def record_command(interaction, command, success: bool) -> None:
     except Exception as e:
         logger.warning("Options de /%s illisibles : %s", name, e)
         options = {}
+    details: dict = {"options": options}
+    if refusal:
+        details["refus"] = refusal
     await record(
         kind="command", action=f"/{name}", source="hermes",
         actor_id=interaction.user.id, actor_name=interaction.user.display_name,
         channel_id=getattr(channel, "id", None), channel_name=getattr(channel, "name", None),
-        success=success, details={"options": options},
+        success=success, details=details,
     )
+
+
+# ── Boutons, menus et formulaires ────────────────────────────────────────────
+
+def _clip(value: object) -> str:
+    text = "" if value is None else str(value)
+    return text if len(text) <= MAX_VALUE_LEN else text[:MAX_VALUE_LEN] + "…"
+
+
+def _sensitive(name: str) -> bool:
+    low = name.lower()
+    return any(w in low for w in SENSITIVE_WORDS)
+
+
+def _walk(node):
+    """Parcourt un arbre de composants (objets discord.py ou dicts bruts) en profondeur."""
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if item is None:
+            continue
+        if isinstance(item, (list, tuple)):
+            stack.extend(reversed(item))
+            continue
+        yield item
+        get = item.get if isinstance(item, dict) else (lambda k, _i=item: getattr(_i, k, None))
+        for key in ("children", "components", "component", "accessory"):
+            child = get(key)
+            if child is not None:
+                stack.append(child)
+
+
+def component_label(message, custom_id: str) -> Optional[str]:
+    """Libellé (ou texte d'invite d'un menu) du composant ``custom_id`` dans le message."""
+    for comp in _walk(getattr(message, "components", None)):
+        if getattr(comp, "custom_id", None) == custom_id:
+            label = getattr(comp, "label", None) or getattr(comp, "placeholder", None)
+            emoji = getattr(comp, "emoji", None)
+            if not label and emoji is not None:
+                label = str(emoji)
+            return label or None
+    return None
+
+
+def _resolved_names(data: dict) -> dict:
+    """{id: nom} des membres, rôles et salons choisis dans un menu de sélection."""
+    out: dict = {}
+    resolved = data.get("resolved") or {}
+    for kind in ("users", "members", "roles", "channels"):
+        for key, value in (resolved.get(kind) or {}).items():
+            if isinstance(value, dict):
+                name = value.get("global_name") or value.get("username") or value.get("name") or value.get("nick")
+                if name and key not in out:
+                    out[key] = str(name)
+    return out
+
+
+def _modal(interaction, custom_id: str):
+    """Formulaire discord.py encore en mémoire (libellés des champs), ou None. Accès défensif."""
+    try:
+        return interaction.client._connection._view_store._modals.get(custom_id)
+    except Exception:
+        return None
+
+
+def modal_fields(interaction, data: dict) -> tuple[Optional[str], dict]:
+    """(titre, {libellé: valeur}) d'un formulaire envoyé ; libellé = custom_id à défaut."""
+    modal = _modal(interaction, data.get("custom_id", ""))
+    labels: dict = {}
+    if modal is not None:
+        for child in _walk(getattr(modal, "children", None)):
+            cid, label = getattr(child, "custom_id", None), getattr(child, "label", None)
+            if cid and label:
+                labels[cid] = str(label)
+    fields: dict = {}
+    for comp in _walk(data.get("components")):
+        if not isinstance(comp, dict) or not comp.get("custom_id"):
+            continue
+        if "value" in comp:
+            value = comp.get("value")
+        elif "values" in comp:
+            value = ", ".join(str(v) for v in comp.get("values") or [])
+        else:
+            continue
+        name = labels.get(comp["custom_id"], comp["custom_id"])
+        fields[name] = MASK if _sensitive(name) or _sensitive(comp["custom_id"]) else _clip(value)
+    title = getattr(modal, "title", None) if modal is not None else None
+    return (str(title) if title else None), fields
+
+
+def describe_interaction(interaction) -> Optional[tuple[str, dict]]:
+    """(action, details) d'un bouton, menu ou formulaire ; None pour tout autre type."""
+    data = interaction.data or {}
+    custom_id = str(data.get("custom_id") or "")
+    if interaction.type is discord.InteractionType.component:
+        details: dict = {"custom_id": _clip(custom_id)}
+        label = component_label(getattr(interaction, "message", None), custom_id)
+        if label:
+            details["libellé"] = _clip(label)
+        message = getattr(interaction, "message", None)
+        if message is not None:
+            details["message_id"] = message.id
+        if data.get("component_type") == COMPONENT_BUTTON:
+            return "bouton", details
+        names = _resolved_names(data)
+        details["choix"] = [_clip(names.get(str(v), v)) for v in data.get("values") or []]
+        return "menu", details
+    if interaction.type is discord.InteractionType.modal_submit:
+        title, fields = modal_fields(interaction, data)
+        details = {"custom_id": _clip(custom_id)}
+        if title:
+            details["libellé"] = _clip(title)
+        details["champs"] = fields
+        return "formulaire", details
+    return None
+
+
+async def record_interaction(interaction) -> None:
+    """Journalise un clic de bouton, un choix de menu ou un formulaire envoyé. Ne lève jamais.
+
+    Enregistré à la réception : ``success`` dit que l'interaction est arrivée, pas que
+    l'action qu'elle déclenche a réussi (celle-ci a sa propre ligne quand elle en écrit une).
+    """
+    try:
+        if getattr(interaction.user, "bot", False):
+            return
+        described = describe_interaction(interaction)
+        if described is None:
+            return
+        action, details = described
+        channel = interaction.channel if interaction.guild is not None else None
+        await record(
+            kind="interaction", action=action, source="hermes",
+            actor_id=interaction.user.id, actor_name=interaction.user.display_name,
+            channel_id=getattr(channel, "id", None), channel_name=getattr(channel, "name", None),
+            success=True, details=details,
+        )
+    except Exception as e:
+        logger.warning("Journal de l'interaction impossible : %s", e)

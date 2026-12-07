@@ -64,9 +64,9 @@ async def delete_comment(comment_id: int, user: dict = Depends(get_current_user)
         raise HTTPException(403, "Accès interdit")
     await db.execute("DELETE FROM article_comments WHERE id=$1", comment_id)
     if str(comment['user_id']) != user['sub']:
-        # Jamais le texte du commentaire : seulement l'article et la longueur.
+        # Le texte est gardé (choix du propriétaire) : on doit voir ce que le staff a supprimé.
         await _log("comment_delete", int(user['sub']), int(comment['user_id']),
-                   {"article": comment['article_id'], "longueur": len(comment['content'] or "")})
+                   {"article": comment['article_id'], "texte": comment['content'] or ""})
 
 
 @router.post("/{comment_id}/vote")

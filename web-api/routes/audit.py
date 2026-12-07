@@ -29,6 +29,7 @@ MAX_BIGINT = 2**63 - 1
 KINDS = frozenset({
     "command", "sanction", "message", "voice", "member", "member_role", "role", "channel",
     "thread", "invite", "emoji", "server", "permission", "setting", "game", "site_access", "content",
+    "interaction",
 })
 SOURCES = frozenset({"site", "hermes", "discord"})
 
