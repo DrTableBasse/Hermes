@@ -164,6 +164,11 @@ def build_request_filters(params: Any) -> tuple[str, list]:
             raise _unprocessable("« status » doit valoir 2xx, 3xx, 4xx ou 5xx")
         args.extend(bounds)
         clauses.append(f"(r.status >= ${len(args) - 1} AND r.status < ${len(args)})")
+    failed = get("failed").lower()
+    if failed not in ("", "true", "false"):
+        raise _unprocessable("« failed » doit valoir true ou false")
+    if failed == "true":
+        add("r.status >= ${n}", 400)
     if get("request_id"):
         try:
             rid = uuid.UUID(get("request_id"))

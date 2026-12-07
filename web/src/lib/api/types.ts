@@ -869,6 +869,8 @@ export interface SiteRequestFilters {
   method?: string
   route?: string
   status?: string
+  /** Échecs seulement : statut 400 et plus (`failed=true`). */
+  failed?: boolean
   from?: string
   to?: string
   requestId?: string

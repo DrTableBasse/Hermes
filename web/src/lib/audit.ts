@@ -410,6 +410,7 @@ export function requestsQuery(filters: SiteRequestFilters, page?: number): strin
   putParam(qs, "method", filters.method)
   putParam(qs, "route", filters.route)
   putParam(qs, "status", filters.status)
+  if (filters.failed) qs.set("failed", "true")
   putParam(qs, "from", filters.from)
   putParam(qs, "to", filters.to)
   putParam(qs, "request_id", filters.requestId)

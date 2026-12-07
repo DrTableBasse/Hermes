@@ -128,19 +128,25 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
   const [drafts, setDrafts] = useState<ActionDrafts>({ q: "", actor: "" })
   const [loaded, setLoaded] = useState<{ status: "ok"; page: SiteActionsPage } | { status: "error"; text: string } | null>(null)
   const [facets, setFacets] = useState<SiteActionFacets | null>(null)
+  const [facetsFailed, setFacetsFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
     api.admin
       .journalFacets()
       .then(f => alive && setFacets(f))
-      .catch(() => {}) // Menus vides : le journal reste utilisable.
+      .catch(() => alive && setFacetsFailed(true)) // Le journal reste utilisable sans menus.
     return () => {
       alive = false
     }
   }, [])
 
+  const knownActions = facets?.actions ?? []
+  /** Section choisie sans aucune action connue : rien à interroger. */
+  const emptySection = section !== "" && !knownActions.some(a => sectionOf(a) === section)
+
   useEffect(() => {
+    if (emptySection) return
     let alive = true
     api.admin
       .journalActions(filters, page)
@@ -149,23 +155,21 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
     return () => {
       alive = false
     }
-  }, [filters, page])
+  }, [filters, page, emptySection])
 
   const set = (patch: Partial<SiteActionFilters>) => {
     setFilters(f => ({ ...f, ...patch }))
     setPage(1)
   }
 
-  const knownActions = facets?.actions ?? []
   const actionValue = filters.action?.length === 1 ? filters.action[0] : ""
-  const actionOptions = section ? knownActions.filter(a => sectionOf(a) === section) : knownActions
+  const actionOptions = section ? knownActions.filter(a => sectionOf(a) === section) : [...knownActions]
   if (actionValue && !actionOptions.includes(actionValue)) actionOptions.push(actionValue)
 
-  /** Une section sans action connue ne doit rien montrer : on filtre sur une action inexistante. */
   function sectionActions(value: string): string[] | undefined {
     if (!value) return undefined
     const inSection = knownActions.filter(a => sectionOf(a) === value)
-    return inSection.length ? inSection : ["aucune-action"]
+    return inSection.length ? inSection : undefined
   }
 
   function pickSection(value: string) {
@@ -187,7 +191,13 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
 
       <form onSubmit={submit} aria-label="Filtres des actions" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Field id={`${ids}-section`} label="Section">
-          <select id={`${ids}-section`} className={SMALL_FIELD} value={section} onChange={e => pickSection(e.target.value)}>
+          <select
+            id={`${ids}-section`}
+            className={SMALL_FIELD}
+            value={section}
+            disabled={!facets}
+            onChange={e => pickSection(e.target.value)}
+          >
             <option value="">Toutes</option>
             {SECTIONS.map(s => (
               <option key={s} value={s}>
@@ -246,14 +256,16 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
         </Button>
       </form>
 
-      {!loaded && <p className="m-0 text-sm text-muted">Chargement…</p>}
-      {loaded?.status === "error" && (
+      {facetsFailed && <p className="m-0 text-sm text-muted">Filtres indisponibles</p>}
+      {emptySection && <p className="m-0 text-sm text-muted">Aucune action de cette section dans le journal.</p>}
+      {!emptySection && !loaded && <p className="m-0 text-sm text-muted">Chargement…</p>}
+      {!emptySection && loaded?.status === "error" && (
         <p role="alert" className="m-0 text-sm text-orange">
           {loaded.text}
         </p>
       )}
-      {data && data.events.length === 0 && <p className="m-0 text-sm text-muted">Aucune action pour ces filtres.</p>}
-      {data && data.events.length > 0 && (
+      {!emptySection && data && data.events.length === 0 && <p className="m-0 text-sm text-muted">Aucune action pour ces filtres.</p>}
+      {!emptySection && data && data.events.length > 0 && (
         <div role="region" aria-labelledby={titleId} tabIndex={0} className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">
@@ -276,7 +288,7 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
           </table>
         </div>
       )}
-      {data && <Pager page={page} pages={data.pages} onPage={setPage} />}
+      {!emptySection && data && <Pager page={page} pages={data.pages} onPage={setPage} />}
     </Panel>
   )
 }
@@ -433,8 +445,8 @@ function RequestsTab({ initialRequestId }: { initialRequestId?: string }) {
           <input
             type="checkbox"
             className="size-4 accent-violet"
-            checked={filters.status === "5xx"}
-            onChange={e => set({ status: e.target.checked ? "5xx" : undefined })}
+            checked={filters.failed ?? false}
+            onChange={e => set({ failed: e.target.checked || undefined })}
           />
           Échecs seulement
         </label>

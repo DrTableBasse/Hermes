@@ -154,6 +154,41 @@ describe("SiteJournal", () => {
     expect(screen.getAllByText("203.0.113.4").length).toBe(3)
   })
 
+  it("échecs seulement (requêtes) : failed=true, indépendant du statut", async () => {
+    await mount(true)
+    await act(async () => {
+      fireEvent.click(screen.getByRole("tab", { name: "Requêtes" }))
+    })
+    fireEvent.change(screen.getByLabelText("Statut"), { target: { value: "5xx" } })
+    fireEvent.click(screen.getByLabelText("Échecs seulement"))
+    await act(async () => {})
+    expect(admin.journalRequests.mock.calls.at(-1)).toEqual([{ status: "5xx", failed: true }, 1])
+    fireEvent.change(screen.getByLabelText("Statut"), { target: { value: "" } })
+    await act(async () => {})
+    expect(admin.journalRequests.mock.calls.at(-1)).toEqual([{ failed: true }, 1])
+    expect((screen.getByLabelText("Échecs seulement") as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole("link", { name: "Exporter CSV" }).getAttribute("href")).toBe(
+      "/api/proxy/admin/journal/requests.csv?failed=true",
+    )
+  })
+
+  it("section sans action connue : message, aucune requête ; facets en échec : « Filtres indisponibles »", async () => {
+    await mount(false)
+    const calls = admin.journalActions.mock.calls.length
+    fireEvent.change(screen.getByLabelText("Section"), { target: { value: "Jeux" } })
+    await act(async () => {})
+    expect(screen.queryByText("Aucune action de cette section dans le journal.")).toBeNull()
+    fireEvent.change(screen.getByLabelText("Section"), { target: { value: "Tickets" } })
+    await act(async () => {})
+    expect(screen.getByText("Aucune action de cette section dans le journal.")).toBeTruthy()
+    expect(admin.journalActions.mock.calls.length).toBe(calls + 1)
+    cleanup()
+    admin.journalFacets.mockRejectedValue(new Error("x"))
+    await mount(false)
+    expect(screen.getByText("Filtres indisponibles")).toBeTruthy()
+    expect((screen.getByLabelText("Section") as HTMLSelectElement).disabled).toBe(true)
+  })
+
   it("filtres de requêtes : méthode et statut", async () => {
     await mount(true)
     await act(async () => {

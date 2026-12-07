@@ -86,6 +86,17 @@ def test_requests_status_class_validated(client, fake_db, admin_session):
     assert client.get("/admin/journal/requests?request_id=nope").status_code == 422
 
 
+def test_requests_failed_param(client, fake_db, admin_session):
+    r = client.get("/admin/journal/requests?failed=true&status=5xx")
+    assert r.status_code == 200
+    sql, args = [(c[1], c[2]) for c in fake_db.calls if c[0] == "fetch"][0]
+    assert 400 in args and 500 in args and "failed" not in sql
+    assert client.get("/admin/journal/requests.csv?failed=true").status_code == 200
+    assert client.get("/admin/journal/requests?failed=false").status_code == 200
+    assert client.get("/admin/journal/requests?failed=maybe").status_code == 422
+    assert client.get("/admin/journal/requests.csv?failed=maybe").status_code == 422
+
+
 def test_csv_formula_escaped(client, fake_db, admin_session):
     fake_db.on("from audit_events", [_action(actor_name="=cmd()")])
     fake_db.on("from site_requests", [_req(path="=HYPERLINK(1)")])
