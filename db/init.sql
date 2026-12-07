@@ -607,6 +607,29 @@ CREATE INDEX IF NOT EXISTS idx_audit_events_actor    ON audit_events(actor_id);
 CREATE INDEX IF NOT EXISTS idx_audit_events_target   ON audit_events(target_id);
 CREATE INDEX IF NOT EXISTS idx_audit_events_action   ON audit_events(action);
 
+-- ─── Journal du site (migration 060) ──────────────────────────
+-- Une ligne par requête API du site ; request_id relie une action du journal à sa requête.
+CREATE TABLE IF NOT EXISTS site_requests (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    occurred_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    method       VARCHAR(8)   NOT NULL,
+    path         TEXT         NOT NULL,
+    route        TEXT,
+    query        TEXT,
+    status       SMALLINT     NOT NULL,
+    duration_ms  INTEGER      NOT NULL,
+    user_id      BIGINT,
+    ip           VARCHAR(64),
+    user_agent   VARCHAR(255),
+    body         JSONB
+);
+CREATE INDEX IF NOT EXISTS idx_site_requests_occurred ON site_requests(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_requests_user     ON site_requests(user_id);
+CREATE INDEX IF NOT EXISTS idx_site_requests_route    ON site_requests(route);
+CREATE INDEX IF NOT EXISTS idx_site_requests_status   ON site_requests(status);
+ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS request_id UUID;
+CREATE INDEX IF NOT EXISTS idx_audit_events_request ON audit_events(request_id);
+
 -- ─── Réglages du serveur (migration 013) ──────────────────────
 CREATE TABLE IF NOT EXISTS bot_settings (
     key         TEXT PRIMARY KEY,
