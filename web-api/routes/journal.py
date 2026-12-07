@@ -105,12 +105,13 @@ async def list_actions(request: Request, page: int = Query(1, ge=1), user: dict 
 @router.get("/actions/facets")
 async def action_facets(origine: str = Query("site"), user: dict = Depends(get_current_user)):
     require_permission(user, "journal.view")
+    is_admin = bool(user.get("is_admin"))
     origin = _origin(origine)
     source, kinds = ORIGINS[origin]
     now = time.monotonic()
     entry = _facets_cache.get(origin)
     if entry is not None and now - entry["at"] < FACETS_TTL_S:
-        return entry["value"]
+        return _visible_actions(entry["value"], is_admin)
     scope = "source = $1 AND ($2::varchar[] IS NULL OR kind = ANY($2::varchar[]))"
     actions = await db.fetch(f"SELECT DISTINCT action FROM audit_events WHERE {scope} ORDER BY action", source, kinds)
     actors = await db.fetch(
@@ -125,7 +126,14 @@ async def action_facets(origine: str = Query("site"), user: dict = Depends(get_c
                          key=lambda a: a["name"].lower()),
     }
     _facets_cache[origin] = {"at": now, "value": value}
-    return value
+    return _visible_actions(value, is_admin)
+
+
+def _visible_actions(value: dict, is_admin: bool) -> dict:
+    """Le cache est commun : « /confess » est retiré à la sortie pour les non-administrateurs."""
+    if is_admin:
+        return value
+    return {**value, "actions": [a for a in value["actions"] if a != "/confess"]}
 
 
 def _csv_response(buffer: io.StringIO, prefix: str) -> Response:

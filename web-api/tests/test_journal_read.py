@@ -206,3 +206,16 @@ def test_audit_facets_exclude_confession_channels(client, fake_db, session_with)
     assert client.get("/admin/audit/facets").status_code == 200
     channel_sql = [c[1] for c in fake_db.calls if c[0] == "fetch" and "distinct on (channel_id)" in c[1].lower()][0]
     assert NOT_CONFESSION in channel_sql
+
+
+@pytest.mark.parametrize("url", ["/admin/audit/facets", "/admin/journal/actions/facets?origine=discord"])
+def test_confess_is_not_offered_as_a_filter_to_non_admin(client, fake_db, session_with, url):
+    import routes.audit as ar
+    import routes.journal as jr
+    ar._facets_cache.update(at=0.0, value=None)
+    jr._facets_cache.clear()
+    session_with({"moderation.view", "journal.view"})
+    fake_db.on("distinct kind, action", [{"kind": "command", "action": "/confess"}, {"kind": "command", "action": "/aide"}])
+    fake_db.on("distinct action", [{"action": "/aide"}, {"action": "/confess"}])
+    body = client.get(url).text
+    assert "/aide" in body and "/confess" not in body

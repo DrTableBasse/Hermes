@@ -131,7 +131,9 @@ async def log_confession(bot, author_id: int, content: str):
         color=Colors.PURPLE,
     )
     embed.add_field(name="Auteur (ID)", value=f"`{author_id}`", inline=True)
-    await _send_embed(await _log_channel(bot, env_var='CONFESSION_LOG_CHANNEL_ID'), embed)
+    # Jamais de repli sur le journal général : l'auteur n'est connu que des administrateurs.
+    channel_id = _env_channel_id('CONFESSION_LOG_CHANNEL_ID')
+    await _send_embed(bot.get_channel(channel_id) if channel_id else None, embed)
 
 
 async def log_role_event(bot, user: discord.Member, role: discord.Role, action: str = "ajouté"):

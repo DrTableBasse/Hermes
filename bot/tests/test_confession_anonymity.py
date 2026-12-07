@@ -1,7 +1,13 @@
 """/confess ne laisse aucune trace publique de son auteur : ni compteur, ni succès."""
+import asyncio
 import os
+import sys
+from types import SimpleNamespace as NS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from utils import logging as hermes_logging  # noqa: E402
 
 
 def _read(*parts):
@@ -22,3 +28,21 @@ def test_the_achievement_is_gone_from_the_schema():
     migration = _read("..", "db", "migrations", "061_confess_anonyme.sql")
     assert "DELETE FROM achievements WHERE condition_type = 'confess_count'" in migration
     assert "DELETE FROM user_command_stats WHERE command_name = 'confess'" in migration
+    assert migration.index("DELETE FROM role_rules") < migration.index("DELETE FROM achievements")
+    assert "DELETE FROM user_notifications" in migration
+
+
+def test_the_author_never_falls_back_to_the_general_log_channel(monkeypatch):
+    sent = []
+
+    async def fake_send(channel, embed):
+        sent.append(channel)
+
+    async def general(guild, key):
+        raise AssertionError("repli sur le journal général")
+
+    monkeypatch.delenv("CONFESSION_LOG_CHANNEL_ID", raising=False)
+    monkeypatch.setattr(hermes_logging, "_send_embed", fake_send)
+    monkeypatch.setattr(hermes_logging.settings, "configured_channel", general)
+    asyncio.run(hermes_logging.log_confession(NS(get_guild=lambda _: None, get_channel=lambda _: None), 42, "aveu"))
+    assert sent in ([], [None])

@@ -269,10 +269,11 @@ async def export_audit_csv(request: Request, user: dict = Depends(get_current_us
 @router.get("/audit/facets")
 async def audit_facets(user: dict = Depends(get_current_user)):
     require_permission(user, "moderation.view")
+    is_admin = bool(user.get("is_admin"))
     now = time.monotonic()
     cached = _facets_cache["value"]
     if cached is not None and now - _facets_cache["at"] < FACETS_TTL_S:
-        return cached
+        return _visible_facets(cached, is_admin)
 
     pairs = await db.fetch("SELECT DISTINCT kind, action FROM audit_events ORDER BY kind, action")
     kinds: dict[str, list[str]] = {}
@@ -292,4 +293,11 @@ async def audit_facets(user: dict = Depends(get_current_user)):
         ),
     }
     _facets_cache.update(at=now, value=value)
-    return value
+    return _visible_facets(value, is_admin)
+
+
+def _visible_facets(value: dict, is_admin: bool) -> dict:
+    """Le cache est commun : « /confess » est retiré à la sortie pour les non-administrateurs."""
+    if is_admin:
+        return value
+    return {**value, "kinds": {k: [a for a in v if a != "/confess"] for k, v in value["kinds"].items()}}
