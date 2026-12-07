@@ -20,3 +20,4 @@ def test_stored_email_addresses_are_erased():
     migration = _read("..", "db", "migrations", "062_efface_emails.sql")
     assert """SET "email" = COALESCE("discordId", "id") || '@discord.invalid'""" in migration
     assert """NOT LIKE '%@discord.invalid'""" in migration
+    assert '"accessToken" = NULL, "refreshToken" = NULL' in migration
