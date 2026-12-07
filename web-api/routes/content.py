@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 import bot_client
 import database as db
+import journal
 from actor_rank import actor_rank
 from bot_client import bot_get, cached
 from game_rules import NOTIFICATION_EMOJIS, validate_command_name, validate_emoji
@@ -574,7 +575,7 @@ async def update_page(body: dict, slug: str = Path(pattern=SLUG_PATTERN),
             "UPDATE site_pages SET title = $2, body_md = $3, updated_by = $4, updated_at = NOW() "
             "WHERE slug = $1 RETURNING 1", slug, title.strip(), body_md, int(user["sub"])):
         raise HTTPException(404, "Page inconnue")
-    details = admin.journal.changes({"titre": before["title"] if before else None}, {"titre": title.strip()})
+    details = journal.changes({"titre": before["title"] if before else None}, {"titre": title.strip()})
     if before and (before["body_md"] or "") != body_md:
         details = {**(details or {}), "contenu modifié": True}
     if details:

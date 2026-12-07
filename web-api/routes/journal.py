@@ -220,8 +220,12 @@ def _request(r: Any) -> dict:
 async def list_requests(request: Request, page: int = Query(1, ge=1), user: dict = Depends(get_current_user)):
     _require_admin(user)
     where, args = build_request_filters(request.query_params)
+    join = ""
+    name = (request.query_params.get("user") or "").strip()
+    if name and not _is_id(name):
+        join = " LEFT JOIN user_voice_data v ON v.user_id = r.user_id"
     total = int(await db.fetchval(
-        f"SELECT COUNT(*) FROM site_requests r LEFT JOIN user_voice_data v ON v.user_id = r.user_id {where}",
+        f"SELECT COUNT(*) FROM site_requests r{join} {where}",
         *args,
     ) or 0)
     n = len(args)

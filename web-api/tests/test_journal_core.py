@@ -178,7 +178,14 @@ def test_log_failure_reports(fake_db, monkeypatch):
         raise RuntimeError("db down")
 
     fake_db.on("INSERT INTO audit_events", boom)
-    asyncio.run(_log("ban", 1, 2))
+
+    async def run():
+        await _log("ban", 1, 2)
+        assert seen == []  # pas attendue dans la requête
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
     assert seen == ["actions"]
 
 

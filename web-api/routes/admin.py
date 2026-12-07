@@ -128,7 +128,11 @@ KIND_OF_ACTION: dict[str, str] = {
     "staff_update": "content",
     "gallery_update": "content",
     "gallery_delete": "content",
+    "lfg_cancel": "content",
 }
+
+
+_bg_tasks: set = set()  # références aux alertes en cours (évite le ramasse-miettes)
 
 
 async def _log(action_type: str, actor_id: int,
@@ -162,7 +166,9 @@ async def _log(action_type: str, actor_id: int,
         )
     except Exception as e:
         logger.warning(f"audit_events insert failed: {e}")
-        await journal.report_failure("actions")
+        task = asyncio.create_task(journal.report_failure("actions"))
+        _bg_tasks.add(task)
+        task.add_done_callback(_bg_tasks.discard)
 
 
 async def _log_failure(action_type: str, actor_id: int, exc: Exception,

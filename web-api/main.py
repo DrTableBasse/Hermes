@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI):
     for task in tasks:
         task.cancel()
     try:  # dernier vidage du journal : ne doit jamais empêcher l'arrêt
-        await journal.flush_once()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        while await journal.flush_once() >= journal.BATCH_MAX:
+            pass
     except Exception:
         pass
     await db.close_pool()

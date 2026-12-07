@@ -182,6 +182,7 @@ describe("SiteJournal", () => {
     await act(async () => {})
     expect(screen.getByText("Aucune action de cette section dans le journal.")).toBeTruthy()
     expect(admin.journalActions.mock.calls.length).toBe(calls + 1)
+    expect(screen.queryByRole("link", { name: "Exporter CSV" })).toBeNull()
     cleanup()
     admin.journalFacets.mockRejectedValue(new Error("x"))
     await mount(false)
@@ -208,5 +209,48 @@ describe("SiteJournal", () => {
     expect(sectionOf("role_rule_create")).toBe("Rôles")
     expect(sectionOf("twitch_keys_set")).toBe("Streamers")
     expect(sectionOf("zzz")).toBe("Autre")
+  })
+
+  it("onglets au clavier : flèches, Début, Fin ; tabIndex itinérant ; aria-controls vers un panneau existant", async () => {
+    await mount(true)
+    const [actions, requests] = screen.getAllByRole("tab")
+    expect(actions.getAttribute("tabindex")).toBe("0")
+    expect(requests.getAttribute("tabindex")).toBe("-1")
+    expect(document.getElementById(actions.getAttribute("aria-controls") as string)).toBeTruthy()
+    expect(requests.getAttribute("aria-controls")).toBeNull()
+    await act(async () => {
+      fireEvent.keyDown(actions, { key: "ArrowRight" })
+    })
+    expect(requests.getAttribute("aria-selected")).toBe("true")
+    expect(document.activeElement).toBe(requests)
+    expect(requests.getAttribute("tabindex")).toBe("0")
+    expect(document.getElementById(requests.getAttribute("aria-controls") as string)).toBeTruthy()
+    await act(async () => {
+      fireEvent.keyDown(requests, { key: "ArrowRight" })
+    })
+    expect(actions.getAttribute("aria-selected")).toBe("true")
+    expect(document.activeElement).toBe(actions)
+    await act(async () => {
+      fireEvent.keyDown(actions, { key: "ArrowLeft" })
+    })
+    expect(requests.getAttribute("aria-selected")).toBe("true")
+    await act(async () => {
+      fireEvent.keyDown(requests, { key: "Home" })
+    })
+    expect(actions.getAttribute("aria-selected")).toBe("true")
+    await act(async () => {
+      fireEvent.keyDown(actions, { key: "End" })
+    })
+    expect(requests.getAttribute("aria-selected")).toBe("true")
+  })
+
+  it("page au-delà de la dernière : retour à la dernière page", async () => {
+    admin.journalActions.mockImplementation(async (_f: unknown, page: number) =>
+      actionsPage([action({})], { page, pages: page > 1 ? 1 : 3 }),
+    )
+    await mount(false)
+    fireEvent.click(screen.getByRole("button", { name: "Suivant" }))
+    await act(async () => {})
+    expect(admin.journalActions.mock.calls.map(c => c[1])).toEqual([1, 2, 1])
   })
 })

@@ -626,9 +626,8 @@ CREATE TABLE IF NOT EXISTS site_requests (
 CREATE INDEX IF NOT EXISTS idx_site_requests_occurred ON site_requests(occurred_at DESC);
 CREATE INDEX IF NOT EXISTS idx_site_requests_user     ON site_requests(user_id);
 CREATE INDEX IF NOT EXISTS idx_site_requests_route    ON site_requests(route);
-CREATE INDEX IF NOT EXISTS idx_site_requests_status   ON site_requests(status);
 ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS request_id UUID;
-CREATE INDEX IF NOT EXISTS idx_audit_events_request ON audit_events(request_id);
+CREATE INDEX IF NOT EXISTS idx_audit_events_request ON audit_events(request_id) WHERE request_id IS NOT NULL;
 
 -- ─── Réglages du serveur (migration 013) ──────────────────────
 CREATE TABLE IF NOT EXISTS bot_settings (

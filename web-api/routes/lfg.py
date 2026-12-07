@@ -15,6 +15,7 @@ import database as db
 import push_jobs
 from bot_client import bot_get, cached
 from limiter import limiter
+from routes import admin
 from middleware.auth_middleware import get_current_user, get_optional_user, has_permission
 
 router = APIRouter(prefix="/lfg", tags=["lfg"])
@@ -175,6 +176,8 @@ async def cancel_post(request: Request, post_id: int, user: dict = Depends(get_c
     if row["user_id"] != int(user["sub"]) and not has_permission(user, "games.manage"):
         raise HTTPException(status_code=403, detail="Seul l'auteur peut annuler cette annonce")
     await db.execute("UPDATE lfg_posts SET cancelled_at = now() WHERE id = $1", post_id)
+    if row["user_id"] != int(user["sub"]):
+        await admin._log("lfg_cancel", int(user["sub"]), row["user_id"], {"annonce": post_id})
     return {"ok": True}
 
 

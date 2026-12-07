@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Chip } from "@/components/ui/chip"
 import { Panel } from "@/components/ui/panel"
@@ -39,9 +39,27 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
     setTab("requests")
   }
 
+  function selectTab(id: Tab) {
+    if (id === "requests") setRequestId(undefined)
+    setTab(id)
+  }
+
+  function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const current = tabs.findIndex(t => t.id === tab)
+    let next = -1
+    if (e.key === "ArrowRight") next = (current + 1) % tabs.length
+    else if (e.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length
+    else if (e.key === "Home") next = 0
+    else if (e.key === "End") next = tabs.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    selectTab(tabs[next].id)
+    document.getElementById(`${ids}-tab-${tabs[next].id}`)?.focus()
+  }
+
   return (
     <div className="grid gap-4">
-      <div role="tablist" aria-label="Journal du site" className="flex gap-2">
+      <div role="tablist" aria-label="Journal du site" className="flex gap-2" onKeyDown={onTabKeyDown}>
         {tabs.map(t => (
           <button
             key={t.id}
@@ -49,12 +67,9 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            aria-controls={`${ids}-panel-${t.id}`}
+            aria-controls={tab === t.id ? `${ids}-panel-${t.id}` : undefined}
             tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => {
-              if (t.id === "requests") setRequestId(undefined)
-              setTab(t.id)
-            }}
+            onClick={() => selectTab(t.id)}
             className={cn(
               "rounded-full border px-4 py-1.5 text-sm font-semibold",
               tab === t.id ? "border-violet bg-violet/10 text-violet" : "border-line text-muted hover:text-fg",
@@ -103,15 +118,17 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
   )
 }
 
-function Header({ id, title, csv }: { id: string; title: string; csv: string }) {
+function Header({ id, title, csv }: { id: string; title: string; csv?: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 id={id} className="m-0 font-display text-xl font-semibold">
         {title}
       </h2>
-      <a href={csv} download className={buttonVariants({ variant: "ghost", size: "sm" })}>
-        Exporter CSV
-      </a>
+      {csv && (
+        <a href={csv} download className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          Exporter CSV
+        </a>
+      )}
     </div>
   )
 }
@@ -150,7 +167,11 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
     let alive = true
     api.admin
       .journalActions(filters, page)
-      .then(p => alive && setLoaded({ status: "ok", page: p }))
+      .then(p => {
+        if (!alive) return
+        if (page > p.pages) setPage(Math.max(1, p.pages)) // page au-delà de la dernière : on revient à la dernière
+        else setLoaded({ status: "ok", page: p })
+      })
       .catch(e => alive && setLoaded({ status: "error", text: adminErrorText(e) }))
     return () => {
       alive = false
@@ -187,7 +208,7 @@ function ActionsTab({ isAdmin, onOpenRequest }: { isAdmin: boolean; onOpenReques
 
   return (
     <Panel as="section" aria-labelledby={titleId} className="grid gap-4">
-      <Header id={titleId} title={`Actions${data ? ` (${data.total})` : ""}`} csv={journalActionsCsvUrl(filters)} />
+      <Header id={titleId} title={`Actions${data ? ` (${data.total})` : ""}`} csv={emptySection ? undefined : journalActionsCsvUrl(filters)} />
 
       <form onSubmit={submit} aria-label="Filtres des actions" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Field id={`${ids}-section`} label="Section">
@@ -372,7 +393,11 @@ function RequestsTab({ initialRequestId }: { initialRequestId?: string }) {
     let alive = true
     api.admin
       .journalRequests(filters, page)
-      .then(p => alive && setLoaded({ status: "ok", page: p }))
+      .then(p => {
+        if (!alive) return
+        if (page > p.pages) setPage(Math.max(1, p.pages))
+        else setLoaded({ status: "ok", page: p })
+      })
       .catch(e => alive && setLoaded({ status: "error", text: adminErrorText(e) }))
     return () => {
       alive = false

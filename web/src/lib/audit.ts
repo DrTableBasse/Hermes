@@ -132,6 +132,7 @@ export const ACTION_LABELS: Record<string, string> = {
   staff_update: "état-major modifié",
   gallery_update: "galerie modifiée",
   gallery_delete: "image de galerie supprimée",
+  lfg_cancel: "annonce LFG annulée par le staff",
 }
 
 const SECTION_RULES: [RegExp, string][] = [
@@ -146,7 +147,7 @@ const SECTION_RULES: [RegExp, string][] = [
   [/^(role_rule_|role_|member_role_)/, "Rôles"],
   [/^game_/, "Jeux"],
   [/^channel_/, "Salons"],
-  [/^(article_|tag_|media_|page_|grade_|staff_|gallery_|comment_)/, "Contenu"],
+  [/^(article_|tag_|media_|page_|grade_|staff_|gallery_|comment_|lfg_)/, "Contenu"],
   [/^(setting_|command_toggle|automod_config_|ads_)/, "Réglages"],
 ]
 

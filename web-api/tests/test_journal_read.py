@@ -116,3 +116,10 @@ def test_facets_shape(client, fake_db, admin_session):
 def test_catalog_has_journal_view_last():
     from permissions import PERMISSIONS
     assert list(PERMISSIONS)[-1] == "journal.view"
+
+
+def test_requests_count_joins_names_only_for_name_filter(client, fake_db, admin_session):
+    client.get("/admin/journal/requests?user=42")
+    client.get("/admin/journal/requests?user=Kefir")
+    counts = [c[1] for c in fake_db.calls if "COUNT(*)" in c[1] and "site_requests" in c[1]]
+    assert "user_voice_data" not in counts[0] and "user_voice_data" in counts[1]

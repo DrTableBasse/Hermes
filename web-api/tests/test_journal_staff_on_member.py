@@ -153,3 +153,17 @@ def test_event_organizer_lookup_failure_never_blocks_staff(client, fake_db, monk
     fake_db.on("select organizer_id from community_events", boom)
     assert client.post("/community-events/3/cancel").status_code == 200
     assert audit(fake_db) == []
+
+
+@pytest.mark.parametrize("actor,logged", [(5, True), (100, False)])
+def test_lfg_cancel(client, fake_db, monkeypatch, actor, logged):
+    login(client, monkeypatch, actor, ("games.manage",))
+    fake_db.on("select user_id from lfg_posts", {"user_id": 100})
+    assert client.delete("/lfg/7").status_code == 200
+    rows = audit(fake_db)
+    if not logged:
+        assert rows == []
+        return
+    assert len(rows) == 1
+    assert rows[0]["action"] == "lfg_cancel" and rows[0]["kind"] == "content"
+    assert rows[0]["target_id"] == 100 and rows[0]["details"] == {"annonce": 7}
