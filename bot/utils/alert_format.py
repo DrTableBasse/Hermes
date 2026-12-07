@@ -34,6 +34,7 @@ KIND_STYLE = {
     "web_api_recovered": (0x2ECC71, False),
     "errors": (0xE67E22, True),
     "api_errors": (0xE67E22, True),
+    "journal": (0xE67E22, True),
     "backup_failed": (0xE74C3C, True),
     "backup_stale": (0xE67E22, True),
     "backup_ok": (0x2ECC71, False),

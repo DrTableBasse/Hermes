@@ -180,3 +180,43 @@ def test_log_failure_reports(fake_db, monkeypatch):
     fake_db.on("INSERT INTO audit_events", boom)
     asyncio.run(_log("ban", 1, 2))
     assert seen == ["actions"]
+
+
+def test_overflow_alerts_once_per_pass(monkeypatch):
+    import health_watch
+    sent = []
+
+    async def emit(text, kind=None, **kw):
+        sent.append((text, kind))
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    monkeypatch.setattr(journal, "db", type("D", (), {"executemany": staticmethod(lambda *a: _ok())}))
+    for i in range(10_003):
+        journal.enqueue(_row(i))
+    asyncio.run(journal.flush_once())
+    assert len(sent) == 1 and sent[0][1] == "journal" and "3 requête" in sent[0][0]
+    asyncio.run(journal.flush_once())
+    assert len(sent) == 1
+
+
+async def _ok():
+    return None
+
+
+def test_alert_uses_dedicated_kind(monkeypatch):
+    import health_watch
+    from alert_format import KIND_STYLE
+    sent = []
+
+    async def emit(text, kind=None, **kw):
+        sent.append((kind, kw.get("fields")))
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    asyncio.run(journal.report_failure("x"))
+    assert sent[0][0] == "journal" and "journal" in KIND_STYLE and KIND_STYLE["journal"][1] is True
+    assert "journal" in health_watch._TITLES and sent[0][1]
+
+
+def test_body_deeply_nested_json():
+    raw = b"[" * 100_000 + b"]" * 100_000
+    assert journal.body_for_log("application/json", raw, None) == {"_brut": "<illisible>"}

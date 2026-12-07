@@ -7,8 +7,10 @@ ni lever dans le chemin d'une requête.
 import asyncio
 import json
 import logging
+import os
 import time
 import uuid
+from datetime import datetime, timezone
 from collections import deque
 from contextvars import ContextVar
 from typing import Any
@@ -35,6 +37,7 @@ _queue: deque = deque()
 _dropped = 0
 _failures = 0
 _last_alert: float | None = None
+_dropped_seen = 0
 _wake: asyncio.Event | None = None
 
 
@@ -44,9 +47,9 @@ def _now() -> float:
 
 def reset() -> None:
     """Remet l'état à zéro (tests)."""
-    global _dropped, _failures, _last_alert, _wake
+    global _dropped, _failures, _last_alert, _wake, _dropped_seen
     _queue.clear()
-    _dropped = _failures = 0
+    _dropped = _failures = _dropped_seen = 0
     _last_alert = None
     _wake = None
 
@@ -84,6 +87,13 @@ def mask_query(query: str) -> str:
 
 
 def body_for_log(content_type: str | None, raw: bytes, declared_length: int | None) -> dict:
+    try:
+        return _body_for_log(content_type, raw, declared_length)
+    except (RecursionError, MemoryError):
+        return {"_brut": "<illisible>"}
+
+
+def _body_for_log(content_type: str | None, raw: bytes, declared_length: int | None) -> dict:
     base = (content_type or "").split(";")[0].strip().lower()
     if base.startswith("multipart/"):
         return {"_fichier": True, "content_type": base, "taille": declared_length}
@@ -152,8 +162,19 @@ def _params(row: dict) -> tuple:
     )
 
 
+async def _check_overflow() -> None:
+    """Alerte (limitée) si des lignes ont été perdues par débordement depuis le dernier contrôle."""
+    global _dropped_seen
+    lost = _dropped - _dropped_seen
+    if lost > 0:
+        _dropped_seen = _dropped
+        logger.warning("journal: %d ligne(s) perdue(s) (file pleine)", lost)
+        await report_failure(f"débordement de la file, {lost} requête(s) perdue(s)")
+
+
 async def flush_once() -> int:
     """Écrit jusqu'à 200 lignes en un seul lot. Sur échec, le lot est perdu et l'échec compté."""
+    await _check_overflow()
     batch = []
     while _queue and len(batch) < BATCH_MAX:
         batch.append(_queue.popleft())
@@ -189,9 +210,15 @@ async def report_failure(source: str) -> None:
             return
         count, _failures, _last_alert = _failures, 0, now
         import health_watch  # tardif : évite tout cycle d'import
+        when = datetime.now(timezone.utc)
         await health_watch._emit(
-            f"Journal du site : écriture impossible ({source}), {count} échec(s) depuis la dernière alerte.",
-            "api_errors",
+            f"🟠 Le journal du site n'est plus écrit ({source}) : {count} échec(s) ou perte(s) "
+            "depuis la dernière alerte.",
+            "journal",
+            fields=[("Service", "web-api"),
+                    ("Détecté à", when.astimezone(health_watch.PARIS).strftime("%H:%M")),
+                    ("Version", os.getenv("GIT_SHA") or "inconnue")],
+            log_files=health_watch.log_paths("web-api.log"), service="web-api",
         )
     except Exception:
         logger.warning("journal: alerte impossible", exc_info=True)

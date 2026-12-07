@@ -161,7 +161,7 @@ def test_aucune_mention_dans_les_logs_ni_la_description():
 
 def test_styles_complets():
     assert set(af.KIND_STYLE) == {"bot_down", "bot_still_down", "bot_recovered", "web_api_down",
-                                  "web_api_still_down", "web_api_recovered", "errors", "api_errors",
+                                  "web_api_still_down", "web_api_recovered", "errors", "api_errors", "journal",
                                   "backup_failed", "backup_stale", "backup_ok"}
 
 

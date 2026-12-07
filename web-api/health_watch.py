@@ -29,6 +29,7 @@ _MESSAGES = {
     "bot_still_down": "🔴 Hermes : le bot ne répond toujours pas ({t}).",
     "bot_recovered": "🟢 Hermes : le bot est rétabli ({t}).",
     "api_errors": "🟠 Le site renvoie beaucoup d'erreurs serveur ({t}) : consulter les journaux de web-api.",
+    "journal": "🟠 Le journal du site n'est plus écrit ({t}).",
 }
 
 
@@ -37,6 +38,7 @@ _TITLES = {
     "bot_still_down": "🔴 Hermes : le bot ne répond toujours pas",
     "bot_recovered": "🟢 Hermes : le bot est rétabli",
     "api_errors": "🟠 Le site renvoie beaucoup d'erreurs serveur",
+    "journal": "🟠 Le journal du site n'est plus écrit",
 }
 
 # Dernier contrôle du bot (champs de l'embed) : mis à jour par ``bot_alive``.
