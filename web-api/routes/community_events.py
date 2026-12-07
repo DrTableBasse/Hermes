@@ -229,6 +229,20 @@ async def _write(path: str, payload: dict) -> dict:
     return {"id": result["id"]}
 
 
+async def _write_logged(action: str, organizer: int | None, actor: int, path: str, payload: dict, details: dict) -> dict:
+    """``_write`` ; une ligne de journal seulement quand l'acteur n'est pas l'organisateur (staff)."""
+    staff_on_other = organizer is not None and organizer != actor
+    try:
+        result = await _write(path, payload)
+    except HTTPException as exc:
+        if staff_on_other:
+            await _log_failure(action, actor, exc, organizer, details)
+        raise
+    if staff_on_other:
+        await _log(action, actor, organizer, details)
+    return result
+
+
 class SignupIn(BaseModel):
     answer: Literal["yes", "maybe", "no"]
 
@@ -268,15 +282,19 @@ class EventPatch(BaseModel):
     capacity: Optional[int] = Field(default=None, ge=1, le=99)
 
 
-async def _own_or_staff(user: dict, event_id: int) -> None:
-    """Staff (``events.manage``) : tout événement ; sinon seulement le sien. Le bot revérifie."""
-    if has_permission(user, "events.manage"):
-        return
+async def _own_or_staff(user: dict, event_id: int) -> int | None:
+    """Staff (``events.manage``) : tout événement ; sinon seulement le sien. Le bot revérifie.
+
+    Renvoie l'organisateur (``None`` si l'événement n'existe pas, le bot répondra) pour le journal.
+    """
     organizer = await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
+    if has_permission(user, "events.manage"):
+        return organizer
     if organizer is None:
         raise HTTPException(status_code=404, detail="Événement introuvable.")
     if organizer != int(user["sub"]):
         raise HTTPException(status_code=403, detail="Seuls l'organisateur et le staff peuvent changer cet événement.")
+    return organizer
 
 
 # Tout membre connecté propose un événement : l'identité vient de la session, les limites et le filtre
@@ -293,7 +311,7 @@ async def create_event(request: Request, body: EventIn, user: dict = Depends(get
 @limiter.limit("10/minute")
 async def update_event(request: Request, body: EventPatch, event_id: int = EventId,
                        user: dict = Depends(get_current_user)):
-    await _own_or_staff(user, event_id)
+    organizer = await _own_or_staff(user, event_id)
     # Seuls les champs envoyés changent ; ``null`` efface le jeu ou la limite de places.
     changes = body.model_dump(exclude_unset=True)
     for key in ("title", "description", "starts_at", "minutes"):
@@ -301,11 +319,16 @@ async def update_event(request: Request, body: EventPatch, event_id: int = Event
             changes.pop(key, None)
     if "starts_at" in changes:
         changes["starts_at"] = _paris_iso(changes["starts_at"])
-    return await _write(f"/community-events/{event_id}/update", {**changes, "actor_id": int(user["sub"])})
+    actor = int(user["sub"])
+    return await _write_logged("community_event_update", organizer, actor,
+                               f"/community-events/{event_id}/update", {**changes, "actor_id": actor},
+                               {"champs": sorted(changes)})
 
 
 @router.post("/{event_id}/cancel")
 @limiter.limit("5/minute")
 async def cancel_event(request: Request, event_id: int = EventId, user: dict = Depends(get_current_user)):
-    await _own_or_staff(user, event_id)
-    return await _write(f"/community-events/{event_id}/cancel", {"actor_id": int(user["sub"])})
+    organizer = await _own_or_staff(user, event_id)
+    actor = int(user["sub"])
+    return await _write_logged("community_event_cancel", organizer, actor,
+                               f"/community-events/{event_id}/cancel", {"actor_id": actor}, {})

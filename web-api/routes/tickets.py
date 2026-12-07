@@ -392,6 +392,12 @@ async def _post_to_bot(row, user: dict, content: str, image_b64: str | None) -> 
     return {"id": result.get("id")}
 
 
+async def _log_staff_reply(row, user: dict, details: dict) -> None:
+    """Une ligne quand le staff écrit dans le ticket d'un membre (jamais le texte)."""
+    if str(row["user_id"]) != str(user.get("sub")):
+        await _log("ticket_staff_reply", int(user["sub"]), int(row["user_id"]), details)
+
+
 @router.get("/{ticket_id}/messages")
 async def ticket_messages(ticket_id: int, after: str | None = Query(default=None, pattern=r"^\d{1,25}$"),
                           user: dict = Depends(get_current_user)):
@@ -424,7 +430,9 @@ async def send_ticket_message(request: Request, ticket_id: int, body: TicketMess
     row = await _ticket_for(ticket_id, user)
     if row["status"] != "open":
         raise HTTPException(status_code=409, detail="Ce ticket est fermé.")
-    return await _post_to_bot(row, user, body.content, None)
+    result = await _post_to_bot(row, user, body.content, None)
+    await _log_staff_reply(row, user, {"longueur": len(body.content)})
+    return result
 
 
 IMAGE_MAX = 5 * 1024 * 1024
@@ -456,7 +464,9 @@ async def send_ticket_image(request: Request, ticket_id: int, user: dict = Depen
         await form.close()
     if not _is_image(data):
         raise HTTPException(status_code=400, detail="Seules les images PNG, JPEG, GIF et WebP sont acceptées.")
-    return await _post_to_bot(row, user, caption.strip(), base64.b64encode(data).decode())
+    result = await _post_to_bot(row, user, caption.strip(), base64.b64encode(data).decode())
+    await _log_staff_reply(row, user, {"image": True})
+    return result
 
 
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)

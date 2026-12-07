@@ -114,7 +114,7 @@ def test_create_reads_paris_time(session_with, bot):
     assert payload["actor_id"] == 1 and payload["capacity"] is None
 
 
-def test_update_sends_only_given_fields(session_with, bot):
+def test_update_sends_only_given_fields(session_with, fake_db, bot):
     client = session_with({"events.manage"})
     assert client.patch("/community-events/3", json={"capacity": None, "title": "Neuf"}).status_code == 200
     assert bot[0] == [("/community-events/3/update", {"title": "Neuf", "capacity": None, "actor_id": 1})]
@@ -208,10 +208,10 @@ def test_member_cannot_touch_someone_elses_event(member_session, fake_db, bot):
     assert bot[0] == []
 
 
-def test_staff_touches_any_event_without_lookup(session_with, fake_db, bot):
+def test_staff_touches_any_event_even_unknown_to_the_site(session_with, fake_db, bot):
     client = session_with({"events.manage"})
     assert client.post("/community-events/3/cancel").status_code == 200
-    assert not any("SELECT organizer_id" in sql for _, sql, _ in fake_db.calls)
+    # La lecture de l'organisateur sert au journal seulement : aucun refus côté site pour le staff.
     assert bot[0] == [("/community-events/3/cancel", {"actor_id": 1})]
 
 

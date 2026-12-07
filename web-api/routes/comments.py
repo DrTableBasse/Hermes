@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from middleware.auth_middleware import get_current_user, get_optional_user
 import database as db
+from routes.admin import _log
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
@@ -62,6 +63,10 @@ async def delete_comment(comment_id: int, user: dict = Depends(get_current_user)
     if str(comment['user_id']) != user['sub'] and not user.get('is_admin'):
         raise HTTPException(403, "Accès interdit")
     await db.execute("DELETE FROM article_comments WHERE id=$1", comment_id)
+    if str(comment['user_id']) != user['sub']:
+        # Jamais le texte du commentaire : seulement l'article et la longueur.
+        await _log("comment_delete", int(user['sub']), int(comment['user_id']),
+                   {"article": comment['article_id'], "longueur": len(comment['content'] or "")})
 
 
 @router.post("/{comment_id}/vote")
