@@ -11,7 +11,7 @@ from typing import Annotated, Literal, Optional
 
 import discord
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, Security
+from fastapi import Depends, FastAPI, HTTPException, Security, Query
 from fastapi import Path as FastApiPath
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -1801,6 +1801,12 @@ async def live_alerts_overview():
     from utils import live_alerts, live_keys
     return {"alerts": await live_alerts.listing(), "twitch": await live_keys.twitch_status(),
             "youtube": await live_keys.youtube_status()}
+
+
+@app.get("/live-alerts/twitch-search", dependencies=[Depends(_require_token)])
+async def live_alerts_twitch_search(q: str = Query(min_length=2, max_length=100)):
+    from utils import live_alerts
+    return await live_alerts.search_twitch(q)
 
 
 @app.post("/live-alerts", dependencies=[Depends(_require_token)])

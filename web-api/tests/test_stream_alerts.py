@@ -152,3 +152,36 @@ def test_refusals(client, fake_db, monkeypatch, answer, code):
     _login(client, fake_db, ADMIN)
     _bot(monkeypatch, answer)
     assert client.post("/admin/stream-alerts", json=ALERT).status_code == code
+
+
+# ── Recherche de chaîne Twitch ───────────────────────────────────────────────
+
+SEARCH = "/admin/stream-alerts/twitch-search"
+FOUND = {"status": "ok", "results": [{"login": "zerator", "name": "ZeratoR", "avatar": None, "live": True}]}
+
+
+def test_search_relays_the_query_to_the_bot(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, FOUND)
+    r = client.get(SEARCH, params={"q": "zera&x=1"})
+    assert r.status_code == 200 and r.json() == {"results": FOUND["results"]}
+    assert sent == [("/live-alerts/twitch-search?q=zera%26x%3D1", None)]
+
+
+@pytest.mark.parametrize("answer, code", [
+    ({"status": "no_keys", "results": []}, 409), ({"status": "unreachable", "results": []}, 502), (None, 502),
+])
+def test_search_refusals(client, fake_db, monkeypatch, answer, code):
+    _login(client, fake_db, STREAMERS)
+    _bot(monkeypatch, answer)
+    assert client.get(SEARCH, params={"q": "zera"}).status_code == code
+
+
+def test_search_needs_the_right_and_two_characters(client, fake_db, monkeypatch):
+    sent = _bot(monkeypatch, FOUND)
+    _login(client, fake_db, STAFF)
+    assert client.get(SEARCH, params={"q": "zera"}).status_code == 403
+    fake_db.rules.clear()
+    _login(client, fake_db, STREAMERS)
+    assert client.get(SEARCH, params={"q": "z"}).status_code == 422
+    assert sent == []

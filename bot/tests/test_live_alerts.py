@@ -464,3 +464,72 @@ def test_updating_a_card_checks_everything_and_rewrites_it(monkeypatch):
     assert calls == [(3, 10, 7, "Coucou", False, 42)]
     assert update(message="   ") == "ok" and calls[-1][3] is None  # vide : message par défaut
     assert update(source_id=9) == "not_found"
+
+
+# ── Recherche de chaîne et logos ─────────────────────────────────────────────
+
+LOGO = "https://static-cdn.jtvnw.net/jtv_user_pictures/a.png"
+
+
+def helix(monkeypatch, answers):
+    calls = []
+
+    async def get(path, params):
+        calls.append((path, params))
+        return answers.get(path)
+
+    monkeypatch.setattr(live, "twitch_get", get)
+    live._avatars.clear()
+    return calls
+
+
+def test_search_returns_logos_with_the_exact_login_first(monkeypatch):
+    calls = helix(monkeypatch, {"search/channels": {"data": [
+        {"broadcaster_login": "zeratorfan", "display_name": "ZeratorFan", "thumbnail_url": "http://x/a.png",
+         "is_live": False},
+        {"broadcaster_login": "zerator", "display_name": "ZeratoR", "thumbnail_url": LOGO, "is_live": True},
+    ]}})
+    result = run(live.search_twitch(" https://twitch.tv/ZeratoR "))
+    assert result == {"status": "ok", "results": [
+        {"login": "zerator", "name": "ZeratoR", "avatar": LOGO, "live": True},
+        {"login": "zeratorfan", "name": "ZeratorFan", "avatar": None, "live": False}]}
+    assert calls == [("search/channels", [("query", "zerator"), ("first", "8")])]
+
+
+def test_search_refusals(monkeypatch, fake_keys):
+    helix(monkeypatch, {})
+    assert run(live.search_twitch("zera")) == {"status": "unreachable", "results": []}
+    fake_keys.twitch = None
+    assert run(live.search_twitch("zera")) == {"status": "no_keys", "results": []}
+
+
+def test_listing_adds_twitch_logos_once_and_survives_an_outage(monkeypatch):
+    row = {"id": 1, "platform": "twitch", "external_id": "zerator", "display_name": "ZeratoR",
+           "discord_channel_id": 5, "ping_role_id": None, "message": None, "enabled": True}
+
+    async def sources(platform=None):
+        return [row, {**row, "id": 2, "platform": "youtube", "external_id": "UC"}]
+
+    monkeypatch.setattr(live, "sources", sources)
+    calls = helix(monkeypatch, {"users": {"data": [{"login": "zerator", "profile_image_url": LOGO}]}})
+    first, second = run(live.listing()), run(live.listing())
+    assert [a["avatar"] for a in first] == [LOGO, None] and second == first
+    assert calls == [("users", [("login", "zerator")])]  # gardé en mémoire
+    helix(monkeypatch, {})
+    assert [a["avatar"] for a in run(live.listing())] == [None, None]
+
+
+def test_a_slow_twitch_never_delays_the_listing(monkeypatch):
+    async def slow(path, params):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(live, "twitch_get", slow)
+    monkeypatch.setattr(live, "_AVATAR_WAIT", 0.05)
+    live._avatars.clear()
+    assert run(asyncio.wait_for(live.twitch_avatars(["zerator"]), 1)) == {"zerator": None}
+
+
+def test_a_bare_address_is_an_empty_search_not_an_outage(monkeypatch):
+    calls = helix(monkeypatch, {})
+    assert run(live.search_twitch("https://www.twitch.tv/")) == {"status": "ok", "results": []}
+    assert calls == []

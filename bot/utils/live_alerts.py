@@ -10,6 +10,7 @@ la source peut être mentionné.
 from __future__ import annotations
 
 import html
+import asyncio
 import json
 import logging
 import re
@@ -133,6 +134,49 @@ async def twitch_user(login: str) -> dict | None:
         raise PlatformDown
     users = data.get("data") or []
     return users[0] if users else None
+
+
+def _https(url: str | None) -> str | None:
+    return url if (url or "").startswith("https://") else None
+
+
+async def search_twitch(raw: str) -> dict:
+    """``{"status": "ok" | "no_keys" | "unreachable", "results": [...]}``, le pseudo exact en tête."""
+    if not await twitch_configured():
+        return {"status": "no_keys", "results": []}
+    query = re.sub(r"^(?:https?://)?(?:www\.)?twitch\.tv/", "", raw.strip().lower()).rstrip("/")
+    if len(query) < 2:
+        return {"status": "ok", "results": []}
+    data = await twitch_get("search/channels", [("query", query), ("first", "8")])
+    if data is None:
+        return {"status": "unreachable", "results": []}
+    results = [{"login": c["broadcaster_login"], "name": c["display_name"],
+                "avatar": _https(c.get("thumbnail_url")), "live": bool(c.get("is_live"))}
+               for c in data.get("data") or []]
+    results.sort(key=lambda r: r["login"] != query)  # tri stable : l'ordre de Twitch est gardé ensuite
+    return {"status": "ok", "results": results}
+
+
+_avatars: dict[str, tuple[float, str | None]] = {}  # login → (échéance, adresse du logo)
+_AVATAR_TTL = 3600
+_AVATAR_WAIT = 0.8  # web-api lit la liste avec un délai court : les logos ne la retardent jamais
+
+
+async def twitch_avatars(logins: list[str]) -> dict[str, str | None]:
+    """Logos des chaînes suivies, gardés 1 h ; Twitch muet ou sans clés : aucun logo, jamais d'erreur."""
+    now = time.time()
+    missing = [x for x in dict.fromkeys(logins) if _avatars.get(x, (0, None))[0] <= now]
+    for start in range(0, len(missing), 100):
+        batch = missing[start:start + 100]
+        try:
+            data = await asyncio.wait_for(twitch_get("users", [("login", x) for x in batch]), _AVATAR_WAIT)
+        except TimeoutError:
+            data = None
+        if data is None:
+            break
+        found = {u["login"].lower(): _https(u.get("profile_image_url")) for u in data.get("data") or []}
+        _avatars.update({x: (now + _AVATAR_TTL, found.get(x)) for x in batch})
+    return {x: _avatars.get(x, (0, None))[1] for x in logins}
 
 
 async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
@@ -345,10 +389,13 @@ async def update_alert(guild, source_id: int, channel_id: int, role_id: int | No
 
 async def listing() -> list[dict]:
     """Fiches en place ; les identifiants Discord en texte (trop grands pour un nombre JavaScript)."""
+    rows = await sources()
+    avatars = await twitch_avatars([r["external_id"] for r in rows if r["platform"] == "twitch"])
     return [{"id": r["id"], "platform": r["platform"], "name": r["display_name"],
+             "avatar": avatars.get(r["external_id"]) if r["platform"] == "twitch" else None,
              "channel_id": str(r["discord_channel_id"]),
              "role_id": str(r["ping_role_id"]) if r["ping_role_id"] else None,
-             "message": r["message"], "enabled": r["enabled"]} for r in await sources()]
+             "message": r["message"], "enabled": r["enabled"]} for r in rows]
 
 
 # ── Passages ─────────────────────────────────────────────────────────────────

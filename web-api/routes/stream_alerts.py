@@ -2,11 +2,14 @@
 seulement. Tout est relayé au bot, qui valide et écrit."""
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 import bot_client
 from actor_rank import actor_rank, outranks
+from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
 from routes import admin
 
@@ -72,7 +75,7 @@ async def _check_role(user: dict, role_id: Optional[str], alert_id: Optional[int
     if not role_id or user.get("is_admin"):
         return
     if alert_id is not None:
-        data = await bot_client.bot_get("/live-alerts")
+        data = await bot_client.bot_get("/live-alerts", timeout=5)
         if data is None:
             raise HTTPException(status_code=502, detail="Bot injoignable")
         current = next((a for a in data.get("alerts", []) if a["id"] == alert_id), None)
@@ -109,12 +112,25 @@ async def _relay_keys(action: str, actor_id: int, path: str, payload: Optional[d
 @router.get("/admin/stream-alerts")
 async def overview(user: dict = Depends(get_current_user)):
     require_permission(user, "streamers.manage")
-    data = await bot_client.bot_get("/live-alerts")
+    data = await bot_client.bot_get("/live-alerts", timeout=5)
     if data is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
     if not user.get("is_admin"):  # l'identifiant client ne sert qu'au formulaire des clés, réservé aux administrateurs
         data = {**data, "twitch": {**data["twitch"], "client_id": None}}
     return data
+
+
+@router.get("/admin/stream-alerts/twitch-search")
+@limiter.limit("30/minute")
+async def twitch_search(request: Request, q: str = Query(min_length=2, max_length=100),
+                        user: dict = Depends(get_current_user)):
+    require_permission(user, "streamers.manage")
+    data = await bot_client.bot_get(f"/live-alerts/twitch-search?q={quote(q, safe='')}", timeout=12)
+    status = data.get("status") if data else None
+    if status != "ok":
+        code, detail = REFUSALS.get(status, (502, "La recherche n'a pas répondu"))
+        raise HTTPException(status_code=code, detail=detail)
+    return {"results": data["results"]}
 
 
 @router.post("/admin/stream-alerts")

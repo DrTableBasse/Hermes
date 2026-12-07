@@ -1118,6 +1118,8 @@ export interface StreamAlert {
   /** `null` : message par défaut. */
   message: string | null
   /** `false` : en pause, rien n'est annoncé. */
+  /** Logo Twitch ; absent pour YouTube ou si Twitch ne répond pas. */
+  avatar?: string | null
   enabled: boolean
 }
 
@@ -1723,3 +1725,5 @@ export interface CommunityEventInput {
   minutes: number
   capacity: number | null
 }
+
+export type TwitchChannel = { login: string; name: string; avatar: string | null; live: boolean }
