@@ -238,6 +238,10 @@ async def audit_fix(user: dict = Depends(get_current_user)):
         await _log("automod_audit_fix", int(user["sub"]), details={"error": "Le bot est injoignable"},
                    success=False)
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
-    await _log("automod_audit_fix", int(user["sub"]),
-               details={"salons corrigés": len(result.get("fixed") or [])})
+    fixed = result.get("fixed")
+    if isinstance(fixed, list):
+        await _log("automod_audit_fix", int(user["sub"]), details={"salons corrigés": len(fixed)})
+    else:
+        await _log("automod_audit_fix", int(user["sub"]),
+                   details={"error": str(result.get("error") or "Réponse inattendue du bot")}, success=False)
     return result

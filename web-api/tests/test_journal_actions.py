@@ -77,3 +77,7 @@ def test_gestion_routes_covered():
 def test_route_writes_audit_line(route, client, fake_db, monkeypatch):
     CASES[route](client, fake_db, monkeypatch)
 
+
+
+def test_voice_ban_double_click_writes_nothing(client, fake_db, monkeypatch):
+    journal_cases_settings.case_voice_bans_idempotent(client, fake_db, monkeypatch)

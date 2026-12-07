@@ -287,9 +287,12 @@ async def _own_or_staff(user: dict, event_id: int) -> int | None:
 
     Renvoie l'organisateur (``None`` si l'événement n'existe pas, le bot répondra) pour le journal.
     """
-    organizer = await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
     if has_permission(user, "events.manage"):
-        return organizer
+        try:
+            return await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
+        except Exception:  # le journal ne bloque jamais l'action du staff
+            return None
+    organizer = await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
     if organizer is None:
         raise HTTPException(status_code=404, detail="Événement introuvable.")
     if organizer != int(user["sub"]):

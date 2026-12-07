@@ -123,3 +123,33 @@ def test_comment_delete(client, fake_db, monkeypatch, actor, admin, logged):
         assert (r["action"], r["kind"], r["actor_id"], r["target_id"]) == ("comment_delete", "content", 5, 7)
         assert r["details"] == {"article": 12, "longueur": len(SECRET)}
         assert SECRET not in repr(r["args"])
+
+
+def test_ticket_reply_bot_failure_logs_failure_without_text(client, fake_db, monkeypatch):
+    login(client, monkeypatch, 5, ("tickets.manage",))
+    bot_ok(monkeypatch, None)
+    fake_db.on("from tickets where id", ticket_row(7))
+    assert client.post("/tickets/4/messages", json={"content": SECRET}).status_code == 502
+    rows = audit(fake_db)
+    assert len(rows) == 1 and rows[0]["action"] == "ticket_staff_reply" and rows[0]["success"] is False
+    assert rows[0]["details"]["error"] and SECRET not in repr(rows[0]["args"])
+
+
+def test_ticket_reply_bot_failure_by_owner_logs_nothing(client, fake_db, monkeypatch):
+    login(client, monkeypatch, 7, ("tickets.manage",))
+    bot_ok(monkeypatch, None)
+    fake_db.on("from tickets where id", ticket_row(7))
+    assert client.post("/tickets/4/messages", json={"content": SECRET}).status_code == 502
+    assert audit(fake_db) == []
+
+
+def test_event_organizer_lookup_failure_never_blocks_staff(client, fake_db, monkeypatch):
+    login(client, monkeypatch, 5, ("events.manage",))
+    bot_ok(monkeypatch, {"status": "ok", "id": 3})
+
+    def boom(sql, *args):
+        raise RuntimeError("base indisponible")
+
+    fake_db.on("select organizer_id from community_events", boom)
+    assert client.post("/community-events/3/cancel").status_code == 200
+    assert audit(fake_db) == []

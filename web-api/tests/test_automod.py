@@ -185,3 +185,24 @@ def test_put_config_explicit_null_on_a_non_nullable_field_is_ignored(env, as_use
     assert r.status_code == 200
     sql = [c[1] for c in env["db"].calls if c[0] == "execute"][0]
     assert "strike_threshold" not in sql and "words_enabled" in sql
+
+
+def test_audit_fix_logs_what_the_bot_reported(env, as_user, monkeypatch):
+    import json
+
+    as_user()
+
+    def rows():
+        return [(a[9], json.loads(a[7])) for m, sql, a in env["db"].calls
+                if m == "execute" and "INSERT INTO audit_events" in sql]
+
+    assert env["client"].post("/automod/audit/fix").status_code == 200
+    assert rows() == [(True, {"salons corrigés": 1})]
+    env["db"].calls.clear()
+
+    async def odd(path, json=None, timeout=1.5):
+        return {"ok": False, "error": "refusé"}
+
+    monkeypatch.setattr(automod.bot_client, "bot_post", odd)
+    assert env["client"].post("/automod/audit/fix").status_code == 200
+    assert rows() == [(False, {"error": "refusé"})]

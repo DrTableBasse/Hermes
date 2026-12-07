@@ -110,3 +110,26 @@ def test_decision_with_bot_down_is_502(env, as_user):
 def test_unknown_action_is_rejected(env, as_user):
     as_user()
     assert env["client"].post("/modsuite/checks/8/ban").status_code == 422
+
+
+def _audit(env):
+    import json
+    return [{"action": a[1], "success": a[9], "details": json.loads(a[7])}
+            for m, sql, a in env["db"].calls if m == "execute" and "INSERT INTO audit_events" in sql]
+
+
+@pytest.mark.parametrize("path,action", [
+    ("/modsuite/appeals/3/accept", "appeal_accept"), ("/modsuite/checks/8/kick", "member_check_kick"),
+])
+def test_bot_ok_false_is_journaled_as_failure(env, as_user, monkeypatch, path, action):
+    as_user()
+
+    async def refuse(p, json=None, timeout=1.5):
+        return {"ok": False, "outcome": "already"}
+
+    monkeypatch.setattr(modsuite.bot_client, "bot_post", refuse)
+    r = env["client"].post(path)
+    assert r.status_code == 200 and r.json()["ok"] is False
+    rows = _audit(env)
+    assert len(rows) == 1 and rows[0]["action"] == action and rows[0]["success"] is False
+    assert rows[0]["details"]["error"] == "already"

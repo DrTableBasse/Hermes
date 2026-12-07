@@ -392,10 +392,23 @@ async def _post_to_bot(row, user: dict, content: str, image_b64: str | None) -> 
     return {"id": result.get("id")}
 
 
-async def _log_staff_reply(row, user: dict, details: dict) -> None:
-    """Une ligne quand le staff écrit dans le ticket d'un membre (jamais le texte)."""
+async def _log_staff_reply(row, user: dict, details: dict, exc: Exception | None = None) -> None:
+    """Une ligne quand le staff écrit dans le ticket d'un membre (jamais le texte) ; échec si ``exc``."""
     if str(row["user_id"]) != str(user.get("sub")):
-        await _log("ticket_staff_reply", int(user["sub"]), int(row["user_id"]), details)
+        if exc is None:
+            await _log("ticket_staff_reply", int(user["sub"]), int(row["user_id"]), details)
+        else:
+            await _log_failure("ticket_staff_reply", int(user["sub"]), exc, int(row["user_id"]), details)
+
+
+async def _post_to_bot_logged(row, user: dict, content: str, image_b64: str | None, details: dict) -> dict:
+    try:
+        result = await _post_to_bot(row, user, content, image_b64)
+    except Exception as exc:
+        await _log_staff_reply(row, user, details, exc)
+        raise
+    await _log_staff_reply(row, user, details)
+    return result
 
 
 @router.get("/{ticket_id}/messages")
@@ -430,9 +443,7 @@ async def send_ticket_message(request: Request, ticket_id: int, body: TicketMess
     row = await _ticket_for(ticket_id, user)
     if row["status"] != "open":
         raise HTTPException(status_code=409, detail="Ce ticket est fermé.")
-    result = await _post_to_bot(row, user, body.content, None)
-    await _log_staff_reply(row, user, {"longueur": len(body.content)})
-    return result
+    return await _post_to_bot_logged(row, user, body.content, None, {"longueur": len(body.content)})
 
 
 IMAGE_MAX = 5 * 1024 * 1024
@@ -464,9 +475,7 @@ async def send_ticket_image(request: Request, ticket_id: int, user: dict = Depen
         await form.close()
     if not _is_image(data):
         raise HTTPException(status_code=400, detail="Seules les images PNG, JPEG, GIF et WebP sont acceptées.")
-    result = await _post_to_bot(row, user, caption.strip(), base64.b64encode(data).decode())
-    await _log_staff_reply(row, user, {"image": True})
-    return result
+    return await _post_to_bot_logged(row, user, caption.strip(), base64.b64encode(data).decode(), {"image": True})
 
 
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)

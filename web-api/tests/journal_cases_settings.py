@@ -173,11 +173,20 @@ def case_voice_end_refused(client, fake_db, monkeypatch):
 
 def case_voice_bans(client, fake_db, monkeypatch):
     login(client, monkeypatch)
+    fake_db.on("voice_rental_bans", 44)  # RETURNING : la ligne a bien changé
     assert client.put("/voice-rooms/admin/bans/44").status_code == 200
     one_row(fake_db, "voice_ban_add", 44, "sanction")
     fake_db.calls.clear()
     assert client.delete("/voice-rooms/admin/bans/44").status_code == 200
     one_row(fake_db, "voice_ban_remove", 44, "sanction")
+
+
+def case_voice_bans_idempotent(client, fake_db, monkeypatch):
+    """Double clic : rien n'a changé (RETURNING vide), donc aucune ligne."""
+    login(client, monkeypatch)
+    assert client.put("/voice-rooms/admin/bans/44").status_code == 200
+    assert client.delete("/voice-rooms/admin/bans/44").status_code == 200
+    assert audit_rows(fake_db) == []
 
 
 # ── Événements (réglages) ────────────────────────────────────────────────────

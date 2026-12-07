@@ -149,15 +149,17 @@ async def end(rental_id: int = Path(ge=1, le=2_147_483_647), user: dict = Depend
 @router.put("/admin/bans/{user_id}")
 async def ban(user_id: int = Path(ge=1, le=_SNOWFLAKE_MAX), user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
-    await db.execute("INSERT INTO voice_rental_bans (user_id, banned_by) VALUES ($1, $2) "
-                     "ON CONFLICT (user_id) DO NOTHING", user_id, user["sub"])
-    await _log("voice_ban_add", int(user["sub"]), user_id)
+    added = await db.fetchval("INSERT INTO voice_rental_bans (user_id, banned_by) VALUES ($1, $2) "
+                              "ON CONFLICT (user_id) DO NOTHING RETURNING user_id", user_id, user["sub"])
+    if added is not None:  # déjà banni : rien n'a changé, pas de ligne
+        await _log("voice_ban_add", int(user["sub"]), user_id)
     return {"ok": True}
 
 
 @router.delete("/admin/bans/{user_id}")
 async def unban(user_id: int = Path(ge=1, le=_SNOWFLAKE_MAX), user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
-    await db.execute("DELETE FROM voice_rental_bans WHERE user_id = $1", user_id)
-    await _log("voice_ban_remove", int(user["sub"]), user_id)
+    removed = await db.fetchval("DELETE FROM voice_rental_bans WHERE user_id = $1 RETURNING user_id", user_id)
+    if removed is not None:  # pas banni : rien n'a changé, pas de ligne
+        await _log("voice_ban_remove", int(user["sub"]), user_id)
     return {"ok": True}

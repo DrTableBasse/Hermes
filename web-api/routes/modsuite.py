@@ -83,7 +83,11 @@ async def _relay(path: str, user: dict, table: str, item_id: int, label: str, ac
         await _log(action_type, actor_id, target, {label: item_id, "error": "Le bot est injoignable"},
                    success=False)
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
-    await _log(action_type, actor_id, target, {label: item_id})
+    if result.get("ok", True):
+        await _log(action_type, actor_id, target, {label: item_id})
+    else:
+        await _log(action_type, actor_id, target,
+                   {label: item_id, "error": str(result.get("outcome") or "Refusé par le bot")}, success=False)
     return result
 
 
