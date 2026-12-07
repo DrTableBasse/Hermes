@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 PARIS = ZoneInfo("Europe/Paris")
 
 # Paliers d'années pleines annoncés aux membres.
-MILESTONES: tuple[int, ...] = (1, 2, 3, 5)
+MILESTONES: tuple[int, ...] = (1, 2, 3, 5, 10)
 
 
 def paris_today() -> date:

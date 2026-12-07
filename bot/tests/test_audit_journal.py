@@ -369,7 +369,7 @@ def test_dm_channel_without_guild_has_no_channel(monkeypatch):
     assert record.calls[0]["channel_id"] is None
 
 
-def test_guild_command_failure_masks_confess(monkeypatch):
+def test_guild_command_failure_keeps_confess_for_admins(monkeypatch):
     record = Spy(result=1)
     monkeypatch.setattr(audit_events, "record", record)
     interaction = _interaction(
@@ -379,7 +379,8 @@ def test_guild_command_failure_masks_confess(monkeypatch):
     row = record.calls[0]
     assert (row["channel_id"], row["channel_name"]) == (300, "general")
     assert row["success"] is False
-    assert row["details"] == {"options": {"message": "[masqué]"}}
+    assert row["details"] == {"options": {"message": "secret"}}
+    assert row["actor_id"] is not None
 
 
 def test_record_command_without_command_is_ignored(monkeypatch):

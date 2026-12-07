@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 import database as db
 from middleware.auth_middleware import get_current_user, require_permission
 from routes.audit import (
-    CSV_HEADER, CSV_MAX_ROWS, PAGE_SIZE, PARIS, _event, _is_id, _like, _paris_midnight,
+    CONFESSION_SQL, CSV_HEADER, CSV_MAX_ROWS, PAGE_SIZE, PARIS, _event, _is_id, _like, _paris_midnight,
     _unprocessable, build_audit_filters, csv_cell,
 )
 
@@ -66,18 +66,18 @@ def _origin(value: str | None) -> str:
     return origin
 
 
-def _action_filters(request: Request) -> tuple[str, list]:
+def _action_filters(request: Request, is_admin: bool) -> tuple[str, list]:
     params = dict(request.query_params)
     source, kinds = ORIGINS[_origin(params.get("origine"))]
     params["source"] = source  # jamais surchargé par l'appelant
     if kinds is not None:
         params["kind"] = ",".join(kinds)
     # La recherche couvre aussi les détails (options, champs, texte supprimé).
-    return build_audit_filters(params, search_details=True)
+    return build_audit_filters(params, search_details=True, confessions_visible=is_admin)
 
 
 def _action_row(r: Any, is_admin: bool) -> dict:
-    e = _event(r)
+    e = _event(r, is_admin=is_admin)
     if is_admin:
         e["request_id"] = None if r["request_id"] is None else str(r["request_id"])
     return e
@@ -90,14 +90,14 @@ def _pages(total: int) -> int:
 @router.get("/actions")
 async def list_actions(request: Request, page: int = Query(1, ge=1), user: dict = Depends(get_current_user)):
     require_permission(user, "journal.view")
-    where, args = _action_filters(request)
+    is_admin = bool(user.get("is_admin"))
+    where, args = _action_filters(request, is_admin)
     total = int(await db.fetchval(f"SELECT COUNT(*) FROM audit_events {where}", *args) or 0)
     n = len(args)
     rows = await db.fetch(
         _ACTIONS_SELECT.format(where=where) + f"LIMIT ${n + 1} OFFSET ${n + 2}",
         *args, PAGE_SIZE, (page - 1) * PAGE_SIZE,
     )
-    is_admin = bool(user.get("is_admin"))
     return {"events": [_action_row(r, is_admin) for r in rows], "total": total,
             "page": page, "pages": _pages(total)}
 
@@ -116,7 +116,7 @@ async def action_facets(origine: str = Query("site"), user: dict = Depends(get_c
     actors = await db.fetch(
         f"""SELECT DISTINCT ON (actor_id) actor_id AS id, actor_name AS name
            FROM audit_events
-           WHERE {scope} AND actor_id IS NOT NULL AND actor_name IS NOT NULL
+           WHERE {scope} AND actor_id IS NOT NULL AND actor_name IS NOT NULL AND NOT {CONFESSION_SQL}
            ORDER BY actor_id, occurred_at DESC""", source, kinds,
     )
     value = {
@@ -140,7 +140,8 @@ def _csv_response(buffer: io.StringIO, prefix: str) -> Response:
 @router.get("/actions.csv")
 async def export_actions_csv(request: Request, user: dict = Depends(get_current_user)):
     require_permission(user, "journal.view")
-    where, args = _action_filters(request)
+    is_admin = bool(user.get("is_admin"))
+    where, args = _action_filters(request, is_admin)
     rows = await db.fetch(
         _ACTIONS_SELECT.format(where=where) + f"LIMIT ${len(args) + 1}", *args, CSV_MAX_ROWS,
     )
@@ -148,7 +149,7 @@ async def export_actions_csv(request: Request, user: dict = Depends(get_current_
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(CSV_HEADER)
     for r in rows:
-        e = _event(r)
+        e = _event(r, is_admin=is_admin)
         writer.writerow([
             r["occurred_at"].astimezone(PARIS).strftime("%Y-%m-%d %H:%M:%S"),
             csv_cell(e["kind"]), csv_cell(e["action"]), csv_cell(e["source"]),

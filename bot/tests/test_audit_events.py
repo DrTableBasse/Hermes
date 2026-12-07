@@ -38,7 +38,7 @@ def test_command_options_truncates_and_masks():
     long = "x" * (MAX_VALUE_LEN + 100)
     out = command_options("blague", {"texte": long})["texte"]
     assert len(out) == MAX_VALUE_LEN + 1 and out.endswith("…")
-    assert command_options("confess", {"message": "secret"}) == {"message": "[masqué]"}
+    assert command_options("confess", {"message": "aveu"}) == {"message": "aveu"}
 
 
 def test_command_options_attachment_by_filename_and_scalars():

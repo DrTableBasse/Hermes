@@ -10,7 +10,6 @@ from utils.database import db_manager
 
 logger = logging.getLogger(__name__)
 
-MASKED_COMMANDS: frozenset = frozenset({"confess"})
 # Tout est gardé (choix du propriétaire) : 4000 = taille d'un champ de formulaire Discord.
 MAX_VALUE_LEN = 4000
 MASK = "[masqué]"
@@ -40,9 +39,11 @@ def _option_text(value: object) -> str:
 
 
 def command_options(command_name: str, raw: dict) -> dict:
-    """Options d'une commande converties en texte ; tout masqué pour les commandes anonymes."""
-    if command_name in MASKED_COMMANDS:
-        return {key: MASK for key in raw}
+    """Options d'une commande converties en texte.
+
+    /confess est gardé en clair : seuls les administrateurs le lisent (web-api masque auteur,
+    salon et texte pour les autres, choix du propriétaire du 2026-12-07).
+    """
     return {key: _option_text(value) for key, value in raw.items()}
 
 

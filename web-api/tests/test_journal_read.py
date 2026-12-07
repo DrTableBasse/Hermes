@@ -157,3 +157,75 @@ def test_facets_cached_per_origin(client, fake_db, admin_session):
 def test_discord_csv_name(client, fake_db, admin_session):
     r = client.get("/admin/journal/actions.csv?origine=discord")
     assert "journal-discord-" in r.headers["content-disposition"]
+
+
+def _confession(**over):
+    row = dict(kind="command", action="/confess", source="hermes", target_id=None, target_name=None,
+               channel_id=300, channel_name="général", details={"options": {"message": "aveu"}})
+    row.update(over)
+    return _action(**row)
+
+
+def test_confession_anonymous_for_non_admin(client, fake_db, session_with):
+    session_with({"journal.view"})
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_confession()])
+    ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
+    assert ev["actor_id"] is None and ev["actor_name"] == "Anonyme"
+    assert ev["channel_id"] is None and ev["channel_name"] is None
+    assert ev["details"] == {"options": {"message": "[masqué]"}}
+    csv_text = client.get("/admin/journal/actions.csv?origine=discord").text
+    assert "Kéfir" not in csv_text and "aveu" not in csv_text and "Anonyme" in csv_text
+
+
+def test_confession_visible_to_admin(client, fake_db, admin_session):
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_confession()])
+    ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
+    assert ev["actor_id"] == "42" and ev["actor_name"] == "Kéfir"
+    assert ev["details"] == {"options": {"message": "aveu"}}
+
+
+def test_confession_excluded_from_author_search_for_non_admin(client, fake_db, session_with):
+    session_with({"journal.view"})
+    for query in ("actor=42", "q=K%C3%A9fir", "channel_id=300"):
+        fake_db.calls.clear()
+        assert client.get(f"/admin/journal/actions?origine=discord&{query}").status_code == 200
+        sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
+        assert "NOT (kind = 'command' AND action = '/confess')" in sql
+    fake_db.calls.clear()
+    client.get("/admin/journal/actions?origine=discord")
+    sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
+    assert "/confess" not in sql
+
+
+def test_confession_search_open_to_admin(client, fake_db, admin_session):
+    client.get("/admin/journal/actions?origine=discord&actor=42")
+    sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
+    assert "/confess" not in sql
+
+
+def test_confession_anonymous_on_admin_audit(client, fake_db, session_with):
+    session_with({"moderation.view", "moderation.content"})
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_confession()])
+    ev = client.get("/admin/audit").json()["events"][0]
+    assert ev["actor_name"] == "Anonyme" and ev["details"]["options"]["message"] == "[masqué]"
+    assert "Kéfir" not in client.get("/admin/audit.csv").text
+
+
+def test_confession_details_whitelisted_for_non_admin(client, fake_db, session_with):
+    session_with({"journal.view"})
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_confession(details={"options": "aveu", "refus": "droits insuffisants", "x": "Kéfir"})])
+    ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
+    assert ev["details"] == {"refus": "droits insuffisants"}
+
+
+def test_audit_facets_exclude_confession_channels(client, fake_db, session_with):
+    import routes.audit as ar
+    ar._facets_cache.update(at=0.0, value=None)
+    session_with({"moderation.view"})
+    assert client.get("/admin/audit/facets").status_code == 200
+    channel_sql = [c[1] for c in fake_db.calls if c[0] == "fetch" and "distinct on (channel_id)" in c[1].lower()][0]
+    assert "NOT (kind = 'command' AND action = '/confess')" in channel_sql

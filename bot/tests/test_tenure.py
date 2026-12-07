@@ -12,7 +12,7 @@ from utils.tenure import (
 
 
 def test_milestones_are_fixed():
-    assert MILESTONES == (1, 2, 3, 5)
+    assert MILESTONES == (1, 2, 3, 5, 10)
 
 
 def test_full_years_counts_only_completed_years():
@@ -42,6 +42,7 @@ def test_reached_milestones():
     assert reached_milestones(0) == []
     assert reached_milestones(4) == [1, 2, 3]
     assert reached_milestones(9) == [1, 2, 3, 5]
+    assert reached_milestones(10) == [1, 2, 3, 5, 10]
 
 
 def test_tenure_label():
