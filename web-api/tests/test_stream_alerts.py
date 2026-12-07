@@ -111,9 +111,18 @@ def test_a_non_admin_only_pings_a_role_below_his_own(client, fake_db, monkeypatc
     _ranks(monkeypatch, 10)
     r = client.post("/admin/stream-alerts", json={**ALERT, "role_id": "900"})
     assert r.status_code == 403 and sent == []
-    assert client.patch("/admin/stream-alerts/3", json={**UPDATE, "role_id": "900"}).status_code == 403 and sent == []
+    assert client.patch("/admin/stream-alerts/3", json={**UPDATE, "role_id": "900"}).status_code == 403
+    assert [path for path, _ in sent] == ["/live-alerts"]  # fiche relue, rien d'écrit
     assert client.post("/admin/stream-alerts", json={**ALERT, "role_id": "77"}).status_code == 200
     assert client.post("/admin/stream-alerts", json={**ALERT, "role_id": "1"}).status_code == 422
+
+
+def test_a_non_admin_keeps_a_higher_role_already_set_by_an_admin(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, {"alerts": [{"id": 3, "role_id": "900"}], "status": "ok"})
+    _ranks(monkeypatch, 10)
+    assert client.patch("/admin/stream-alerts/3", json={**UPDATE, "role_id": "900"}).status_code == 200
+    assert sent[-1][0] == "/live-alerts/3/update"
 
 
 def test_an_admin_picks_any_role_the_bot_accepts(client, fake_db, monkeypatch):

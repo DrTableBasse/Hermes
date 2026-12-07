@@ -63,11 +63,21 @@ class AlertUpdate(BaseModel):
     enabled: bool
 
 
-async def _check_role(user: dict, role_id: Optional[str]) -> None:
+async def _check_role(user: dict, role_id: Optional[str], alert_id: Optional[int] = None) -> None:
     """Un administrateur choisit tout rôle (le bot refuse @everyone et les rôles administrateurs) ; sinon, seulement
-    un rôle strictement sous son rôle le plus haut : pas de ping d'un rôle large au-dessus de lui."""
+    un rôle strictement sous son rôle le plus haut : pas de ping d'un rôle large au-dessus de lui.
+
+    En modification, le rôle déjà en place (posé par un administrateur) est gardé sans contrôle : mettre en pause ou
+    corriger le message d'une telle fiche reste possible."""
     if not role_id or user.get("is_admin"):
         return
+    if alert_id is not None:
+        data = await bot_client.bot_get("/live-alerts")
+        if data is None:
+            raise HTTPException(status_code=502, detail="Bot injoignable")
+        current = next((a for a in data.get("alerts", []) if a["id"] == alert_id), None)
+        if current is not None and current.get("role_id") == role_id:
+            return
     roles = (await admin._bot("get", "/discord/roles"))["roles"]
     role = next((r for r in roles if r["id"] == role_id), None)
     if role is None:
@@ -115,7 +125,7 @@ async def add(body: Alert, user: dict = Depends(get_current_user)):
 @router.patch("/admin/stream-alerts/{alert_id}")
 async def update(alert_id: int, body: AlertUpdate, user: dict = Depends(get_current_user)):
     require_permission(user, "streamers.manage")
-    await _check_role(user, body.role_id)
+    await _check_role(user, body.role_id, alert_id)
     result = await bot_client.bot_post(f"/live-alerts/{alert_id}/update", json={
         "discord_channel_id": int(body.discord_channel_id),
         "role_id": int(body.role_id) if body.role_id else None, "message": body.message,

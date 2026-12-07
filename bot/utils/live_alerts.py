@@ -136,14 +136,14 @@ async def twitch_user(login: str) -> dict | None:
 
 
 async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
-    """``(identifiant UC…, nom)`` d'une chaîne YouTube ; ``None`` si elle n'existe pas ; ``PlatformDown`` si YouTube
-    n'a pas répondu (panne réseau ou erreur 5xx)."""
+    """``(identifiant UC…, nom)`` d'une chaîne YouTube ; ``None`` si elle n'existe pas (404, ou aucune chaîne pour ce
+    @pseudo) ; ``PlatformDown`` pour toute autre réponse (panne, quota, refus) : jamais prise pour une chaîne absente."""
     if kind == "id":
         status, body = await _request("GET", "https://www.youtube.com/feeds/videos.xml", params={"channel_id": value})
-        if status == 0 or status >= 500:
-            raise PlatformDown
-        if status != 200:
+        if status in (400, 404):
             return None
+        if status != 200:
+            raise PlatformDown
         title = re.search(r"<title>(.*?)</title>", body)
         return value, (html.unescape(title.group(1)) if title else value)
     key = await live_keys.youtube()
@@ -151,9 +151,9 @@ async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
         return None
     status, body = await _request("GET", "https://www.googleapis.com/youtube/v3/channels",
                                   params={"part": "snippet", "forHandle": f"@{value}"}, headers={"X-Goog-Api-Key": key})
-    if status == 0 or status >= 500:
+    if status != 200:
         raise PlatformDown
-    items = json.loads(body).get("items") if status == 200 else None
+    items = json.loads(body).get("items")
     return (items[0]["id"], items[0]["snippet"]["title"]) if items else None
 
 

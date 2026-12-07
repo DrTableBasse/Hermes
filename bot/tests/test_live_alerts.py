@@ -431,14 +431,14 @@ def test_twitch_user_distinguishes_missing_from_outage(monkeypatch):
 
 
 def test_youtube_resolve_distinguishes_missing_from_outage(monkeypatch):
-    answers = iter([(404, ""), (0, ""), (503, "")])
+    answers = iter([(404, ""), (0, ""), (503, ""), (429, ""), (403, "")])
 
     async def request(method, url, **kw):
         return next(answers)
 
     monkeypatch.setattr(live, "_request", request)
     assert run(live.youtube_resolve("id", UC)) is None
-    for _ in range(2):
+    for _ in range(4):
         with pytest.raises(live.PlatformDown):
             run(live.youtube_resolve("id", UC))
 
