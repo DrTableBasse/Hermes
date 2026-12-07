@@ -273,7 +273,7 @@ def test_a_closed_ticket_cannot_be_closed_again(env, as_user):
 
 
 @pytest.mark.parametrize("result,code,words", [
-    ({"status": "not_open"}, 409, "déjà fermé"),
+    ({"status": "not_open"}, 409, "en cours de fermeture"),
     ({"status": "ad_pending"}, 409, "publicité"),
     (None, 502, "réessaie"),
 ])

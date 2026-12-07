@@ -134,3 +134,12 @@ def test_a_pending_ad_blocks_the_closing(env):
     env.pending["value"] = True
     assert asyncio.run(close(env.guild)) == "ad_pending"
     assert env.db.writes == [] and env.transcripts.sent == []
+
+
+def test_a_refused_final_message_still_reports_the_closing(env):
+    async def boom(**kwargs):
+        raise discord.HTTPException(NS(status=500, reason="x"), "x")
+
+    env.channel.send = boom
+    assert asyncio.run(close(env.guild)) == "closed"
+    assert env.db.status == "closed"

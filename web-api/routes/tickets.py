@@ -481,7 +481,7 @@ async def send_ticket_image(request: Request, ticket_id: int, user: dict = Depen
 
 
 _CLOSE_REFUSALS = {
-    "not_open": "Ce ticket est déjà fermé.",
+    "not_open": "Ce ticket est déjà fermé ou en cours de fermeture.",
     "ad_pending": "La publicité de ce ticket attend la décision du staff : « Publier » ou « Refuser » d’abord.",
 }
 

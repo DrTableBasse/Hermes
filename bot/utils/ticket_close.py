@@ -4,6 +4,7 @@ Les droits sont vérifiés par l'appelant (le cog pour Discord, web-api pour le 
 """
 import html
 import io
+import logging
 import re
 import unicodedata
 from datetime import datetime
@@ -13,6 +14,8 @@ import discord
 from utils import ads, ticket_chat
 from utils.database import db_manager
 from utils.transcript import message_block
+
+logger = logging.getLogger(__name__)
 
 TICKET_TRANSCRIPT_ID = 777140940053151774
 
@@ -146,5 +149,8 @@ async def _close(guild: discord.Guild, channel_id: int, closed_by: str, footer: 
         timestamp=discord.utils.utcnow(),
     )
     close_e.set_footer(text=footer)
-    await channel.send(embed=close_e)
+    try:
+        await channel.send(embed=close_e)
+    except discord.HTTPException as exc:  # le ticket est déjà fermé : ne pas annoncer un échec
+        logger.warning("Fermeture du salon %s non annoncée : %s", channel_id, exc)
     return "closed"
