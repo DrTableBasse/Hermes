@@ -22,7 +22,8 @@ def test_kinds_are_known_and_counts():
 
 def test_staff_on_member_goods_are_member():
     for key in [("PATCH", "/community-events/{event_id}"), ("POST", "/community-events/{event_id}/cancel"),
-                ("POST", "/tickets/{ticket_id}/messages"), ("POST", "/tickets/{ticket_id}/messages/image")]:
+                ("POST", "/tickets/{ticket_id}/messages"), ("POST", "/tickets/{ticket_id}/messages/image"),
+                ("POST", "/tickets/{ticket_id}/close")]:
         assert CLASSES[key] == "membre"
 
 

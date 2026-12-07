@@ -101,6 +101,7 @@ POST /comments/{comment_id}/vote
 POST /tickets/open
 POST /tickets/{ticket_id}/messages
 POST /tickets/{ticket_id}/messages/image
+POST /tickets/{ticket_id}/close
 PUT /staff/me
 POST /lfg
 DELETE /lfg/{post_id}

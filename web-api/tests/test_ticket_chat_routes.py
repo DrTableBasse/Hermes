@@ -245,3 +245,49 @@ def test_image_bot_outage_is_a_502(env, as_user):
     as_user(sub="9")
     env["bot_down"] = True
     assert upload(env).status_code == 502
+
+
+# ── Fermeture ────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("sub,perms", [("9", ()), ("4", ("tickets.manage",))])
+def test_the_owner_or_the_staff_closes(env, as_user, sub, perms):
+    as_user(perms, sub=sub)
+    env["post_result"] = {"status": "closed"}
+    r = env["client"].post("/tickets/3/close")
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert env["posts"] == [("/tickets/channel/55/close", {"author_id": int(sub), "author_name": "Ricardo"})]
+
+
+def test_another_member_cannot_close(env, as_user):
+    as_user(sub="4")
+    assert env["client"].post("/tickets/3/close").status_code == 403
+    assert env["posts"] == []
+
+
+def test_a_closed_ticket_cannot_be_closed_again(env, as_user):
+    as_user(sub="9")
+    env["db"].rules.clear()
+    env["db"].on("FROM tickets WHERE id", {**TICKET, "status": "closed"})
+    assert env["client"].post("/tickets/3/close").status_code == 409
+    assert env["posts"] == []
+
+
+@pytest.mark.parametrize("result,code,words", [
+    ({"status": "not_open"}, 409, "déjà fermé"),
+    ({"status": "ad_pending"}, 409, "publicité"),
+    (None, 502, "réessaie"),
+])
+def test_closing_refusals(env, as_user, result, code, words):
+    as_user(sub="9")
+    env["post_result"] = result
+    r = env["client"].post("/tickets/3/close")
+    assert r.status_code == code and words in r.json()["detail"]
+
+
+def test_a_purged_closed_ticket_still_opens_without_messages(env, as_user):
+    as_user(sub="9")
+    env["bot_down"] = True
+    env["db"].rules.clear()
+    env["db"].on("FROM tickets WHERE id", {**TICKET, "status": "closed"})
+    body = env["client"].get("/tickets/3/messages").json()
+    assert body["messages"] == [] and body["ticket"]["status"] == "closed"

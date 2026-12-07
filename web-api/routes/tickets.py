@@ -418,7 +418,9 @@ async def ticket_messages(ticket_id: int, after: str | None = Query(default=None
     path = f"/tickets/channel/{row['channel_id']}/messages" + (f"?after={after}" if after else "")
     result = await bot_client.bot_get(path, timeout=10)
     if result is None:
-        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+        if row["status"] == "open":
+            raise HTTPException(status_code=502, detail="Le bot est injoignable")
+        result = {"messages": []}  # ticket fermé dont le salon a été purgé : la page dit « fermé »
     me = str(user.get("sub"))
     if str(row["user_id"]) == me:
         # Ouvrir la discussion vaut lecture : indicateur « nouvelle réponse » et cloche remis à zéro.
@@ -476,6 +478,46 @@ async def send_ticket_image(request: Request, ticket_id: int, user: dict = Depen
     if not _is_image(data):
         raise HTTPException(status_code=400, detail="Seules les images PNG, JPEG, GIF et WebP sont acceptées.")
     return await _post_to_bot_logged(row, user, caption.strip(), base64.b64encode(data).decode(), {"image": True})
+
+
+_CLOSE_REFUSALS = {
+    "not_open": "Ce ticket est déjà fermé.",
+    "ad_pending": "La publicité de ce ticket attend la décision du staff : « Publier » ou « Refuser » d’abord.",
+}
+
+
+async def _close_by_bot(row, user: dict) -> None:
+    me = await db.fetchrow(
+        "SELECT COALESCE(nickname, username) AS name FROM user_voice_data WHERE user_id = $1", int(user["sub"]))
+    name = me["name"] if me and me["name"] else str(user["sub"])
+    # La transcription relit jusqu'à 500 messages : le délai est large.
+    result = await bot_client.bot_post(f"/tickets/channel/{row['channel_id']}/close",
+                                       json={"author_id": int(user["sub"]), "author_name": name[:80]}, timeout=60)
+    status = result.get("status") if result else None
+    if status in _CLOSE_REFUSALS:
+        raise HTTPException(status_code=409, detail=_CLOSE_REFUSALS[status])
+    if status != "closed":
+        raise HTTPException(status_code=502, detail="La fermeture a échoué, réessaie.")
+
+
+@router.post("/{ticket_id}/close")
+@limiter.limit("5/minute")
+async def close_ticket(request: Request, ticket_id: int, user: dict = Depends(get_current_user)):
+    """Ferme le ticket (le sien, ou n'importe lequel avec ``tickets.manage``) : le bot fait le travail."""
+    row = await _ticket_for(ticket_id, user)
+    if row["status"] != "open":
+        raise HTTPException(status_code=409, detail=_CLOSE_REFUSALS["not_open"])
+    staff = str(row["user_id"]) != str(user.get("sub"))
+    details = {"ticket": row["ticket_number"]}
+    try:
+        await _close_by_bot(row, user)
+    except Exception as exc:
+        if staff:
+            await _log_failure("ticket_staff_close", int(user["sub"]), exc, int(row["user_id"]), details)
+        raise
+    if staff:
+        await _log("ticket_staff_close", int(user["sub"]), int(row["user_id"]), details)
+    return {"ok": True}
 
 
 @router.get("/{ticket_id}/transcript", response_class=HTMLResponse)

@@ -167,3 +167,26 @@ def test_lfg_cancel(client, fake_db, monkeypatch, actor, logged):
     assert len(rows) == 1
     assert rows[0]["action"] == "lfg_cancel" and rows[0]["kind"] == "content"
     assert rows[0]["target_id"] == 100 and rows[0]["details"] == {"annonce": 7}
+
+
+@pytest.mark.parametrize("actor,logged", [(5, True), (7, False)])
+def test_ticket_close(client, fake_db, monkeypatch, actor, logged):
+    login(client, monkeypatch, actor, ("tickets.manage",))
+    bot_ok(monkeypatch, {"status": "closed"})
+    fake_db.on("from tickets where id", ticket_row(7))
+    assert client.post("/tickets/4/close").status_code == 200
+    rows = audit(fake_db)
+    assert len(rows) == (1 if logged else 0)
+    if logged:
+        r = rows[0]
+        assert (r["action"], r["kind"], r["actor_id"], r["target_id"]) == ("ticket_staff_close", "content", 5, 7)
+        assert r["details"] == {"ticket": 1}
+
+
+def test_ticket_close_failure_logs_failure(client, fake_db, monkeypatch):
+    login(client, monkeypatch, 5, ("tickets.manage",))
+    bot_ok(monkeypatch, None)
+    fake_db.on("from tickets where id", ticket_row(7))
+    assert client.post("/tickets/4/close").status_code == 502
+    rows = audit(fake_db)
+    assert len(rows) == 1 and rows[0]["action"] == "ticket_staff_close" and rows[0]["success"] is False

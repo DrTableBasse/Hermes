@@ -100,6 +100,7 @@ KIND_OF_ACTION: dict[str, str] = {
     "community_event_update": "content",
     "community_event_cancel": "content",
     "ticket_staff_reply": "content",
+    "ticket_staff_close": "content",
     "comment_delete": "content",
     "voice_config_update": "setting",
     "voice_rental_end": "member",

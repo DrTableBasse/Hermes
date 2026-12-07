@@ -106,6 +106,7 @@ export const ACTION_LABELS: Record<string, string> = {
   community_event_update: "événement modifié",
   community_event_cancel: "événement annulé",
   ticket_staff_reply: "réponse du staff à un ticket",
+  ticket_staff_close: "fermeture d’un ticket par le staff",
   comment_delete: "commentaire supprimé",
   voice_config_update: "réglages des salons vocaux modifiés",
   voice_rental_end: "location vocale terminée",
