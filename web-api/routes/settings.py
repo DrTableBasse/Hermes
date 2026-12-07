@@ -7,7 +7,9 @@ from pydantic import BaseModel
 
 import bot_client
 import database as db
+import journal
 from middleware.auth_middleware import get_current_user, require_any_permission, require_permission
+from routes.admin import _log, _log_failure
 from settings_registry import G_ROLES, ID_KINDS, SETTINGS, validate
 
 # Listes Discord en lecture seule : lues par la vue d'ensemble, Jeux, Réglages et Accès.
@@ -102,6 +104,8 @@ async def put_setting(key: str, body: SettingValue, user: dict = Depends(get_cur
         value = validate(key, body.value)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    stored = await db.fetchval("SELECT value FROM bot_settings WHERE key = $1", key)
+    before = _effective(key, {key: stored} if stored is not None else {})
     if value == "":
         # Valeur vide = réglage effacé : pas de chaîne vide en base, le défaut du registre s'applique.
         await db.execute("DELETE FROM bot_settings WHERE key = $1", key)
@@ -115,6 +119,9 @@ async def put_setting(key: str, body: SettingValue, user: dict = Depends(get_cur
         )
     # Le bot relit la base ; s'il est injoignable, il se resynchronise sous 5 min.
     reloaded = await bot_client.bot_post("/settings/reload") is not None
+    details = journal.changes({key: before}, {key: _effective(key, {key: value} if value else {})})
+    if details:
+        await _log("setting_update", int(user["sub"]), details=details)
     return {"key": key, "value": value, "bot_reloaded": reloaded}
 
 
@@ -126,9 +133,13 @@ async def create_channel(key: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Réglage inconnu")
     if definition.channel_name is None:
         raise HTTPException(status_code=422, detail="Ce réglage n'est pas un salon")
+    actor_id = int(user["sub"])
     result = await bot_client.bot_post("/settings/ensure-channel", json={"key": key}, timeout=10)
     if result is None:
-        raise HTTPException(status_code=502, detail="Le bot n'a pas pu créer le salon")
+        exc = HTTPException(status_code=502, detail="Le bot n'a pas pu créer le salon")
+        await _log_failure("setting_create_channel", actor_id, exc, details={"réglage": key})
+        raise exc
+    await _log("setting_create_channel", actor_id, details={"réglage": key, "salon": result.get("name")})
     return result
 
 

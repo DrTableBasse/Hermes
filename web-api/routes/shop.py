@@ -7,8 +7,10 @@ from pydantic import BaseModel, Field, model_validator
 
 import bot_client
 import database as db
+import journal
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
+from routes.admin import _log, _log_failure
 
 router = APIRouter(prefix="/shop", tags=["shop"])
 DAILY_CAP = 60  # même valeur que le bot (`utils/shop.py`)
@@ -178,6 +180,8 @@ async def create_item(body: ItemIn, user: dict = Depends(get_current_user)):
     row = await db.fetchrow(
         "INSERT INTO shop_items (kind, name, description, price, role_id, duration_days, enabled) "
         "VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id", *_values(body, await _check_role(body)))
+    await _log("shop_item_create", int(user["sub"]), target_name=body.name,
+               details={"article": body.name, "type": body.kind, "prix": body.price})
     return {"id": row["id"]}
 
 
@@ -185,12 +189,22 @@ async def create_item(body: ItemIn, user: dict = Depends(get_current_user)):
 async def update_item(item_id: int, body: ItemIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
     await _single_voice_room(body, item_id)
+    before = await db.fetchrow(
+        "SELECT kind, name, description, price, role_id, duration_days, enabled FROM shop_items WHERE id = $1",
+        item_id)
+    role_id = await _check_role(body)
     row = await db.fetchrow(
         "UPDATE shop_items SET kind = $1, name = $2, description = $3, price = $4, role_id = $5, "
         "duration_days = $6, enabled = $7 WHERE id = $8 RETURNING id",
-        *_values(body, await _check_role(body)), item_id)
+        *_values(body, role_id), item_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Article introuvable")
+    if before is not None:
+        names = ("kind", "name", "description", "price", "role_id", "duration_days", "enabled")
+        after = dict(zip(names, _values(body, role_id)))
+        details = journal.changes({k: before[k] for k in names}, after)
+        if details:
+            await _log("shop_item_update", int(user["sub"]), details=details, target_name=body.name)
     return {"id": row["id"]}
 
 
@@ -198,6 +212,7 @@ async def update_item(item_id: int, body: ItemIn, user: dict = Depends(get_curre
 async def delete_item(item_id: int, user: dict = Depends(get_current_user)):
     """Les achats déjà faits restent (et expirent normalement)."""
     require_permission(user, "settings.manage")
+    item = await db.fetchrow("SELECT name FROM shop_items WHERE id = $1", item_id)
     try:
         row = await db.fetchrow("DELETE FROM shop_items WHERE id = $1 RETURNING id", item_id)
     except asyncpg.RestrictViolationError:  # déclencheur `shop_items_open_raffle`
@@ -205,6 +220,8 @@ async def delete_item(item_id: int, user: dict = Depends(get_current_user)):
                             "attends le tirage ou annule la tombola avant de le supprimer.")
     if row is None:
         raise HTTPException(status_code=404, detail="Article introuvable")
+    name = item["name"] if item else None
+    await _log("shop_item_delete", int(user["sub"]), details={"article": name}, target_name=name)
     return {"id": row["id"]}
 
 
@@ -224,8 +241,12 @@ async def pieces(body: PiecesIn, user: dict = Depends(get_current_user)):
     result = await bot_client.bot_post("/shop/pieces", json={
         "user_id": int(body.user_id), "amount": body.amount, "reason": body.reason.strip(),
         "actor": str(actor or user["sub"])[:100]}, timeout=10)
+    details = {"montant": body.amount, "motif": body.reason.strip()}
     if result is None:
-        raise HTTPException(status_code=502, detail="Le bot est injoignable : vérifie le solde avant de réessayer.")
+        exc = HTTPException(status_code=502, detail="Le bot est injoignable : vérifie le solde avant de réessayer.")
+        await _log_failure("wafi_adjust", int(user["sub"]), exc, int(body.user_id), details)
+        raise exc
+    await _log("wafi_adjust", int(user["sub"]), int(body.user_id), details)
     return {"applied": result["applied"], "balance": result["balance"]}
 
 
@@ -246,10 +267,20 @@ async def ad_channels(user: dict = Depends(get_current_user)):
 async def set_ad_channels(body: AdChannelsIn, user: dict = Depends(get_current_user)):
     """Le bot vérifie le salon et ses droits avant d'enregistrer."""
     require_permission(user, "settings.manage")
+    actor_id = int(user["sub"])
     payload = {"channel_id": int(body.channel_id) if body.channel_id else None}
+    old = await db.fetchrow("SELECT channel_id FROM ad_config")
     result = await bot_client.bot_post("/ads/channels", json=payload, timeout=15)
+    exc = None
     if result is None:
-        raise HTTPException(status_code=502, detail="Le bot est injoignable : rien n'a été changé.")
-    if not result.get("ok"):
-        raise HTTPException(status_code=409, detail=result.get("problem") or "Salon refusé.")
+        exc = HTTPException(status_code=502, detail="Le bot est injoignable : rien n'a été changé.")
+    elif not result.get("ok"):
+        exc = HTTPException(status_code=409, detail=result.get("problem") or "Salon refusé.")
+    if exc is not None:
+        await _log_failure("ads_channel_update", actor_id, exc)
+        raise exc
+    before = str(old["channel_id"]) if old and old["channel_id"] else None
+    details = journal.changes({"salon des publicités": before}, {"salon des publicités": body.channel_id or None})
+    if details:
+        await _log("ads_channel_update", actor_id, details=details)
     return {"ok": True}

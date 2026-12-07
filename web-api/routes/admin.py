@@ -89,6 +89,28 @@ KIND_OF_ACTION: dict[str, str] = {
     "appeal_reject": "sanction",
     "member_check_approve": "member",
     "member_check_kick": "sanction",
+    # Réglages et boutique (settings.py, shop.py, voice_rooms.py, community_events.py, tickets.py, stream_alerts.py)
+    "setting_update": "setting",
+    "setting_create_channel": "channel",
+    "shop_item_create": "setting",
+    "shop_item_update": "setting",
+    "shop_item_delete": "setting",
+    "wafi_adjust": "member",
+    "ads_channel_update": "setting",
+    "voice_config_update": "setting",
+    "voice_rental_end": "member",
+    "voice_ban_add": "sanction",
+    "voice_ban_remove": "sanction",
+    "event_config_update": "setting",
+    "event_announce_channel": "channel",
+    "ticket_type_create": "setting",
+    "ticket_type_update": "setting",
+    "ticket_type_delete": "setting",
+    "ticket_panel_refresh": "setting",
+    "twitch_keys_set": "setting",
+    "twitch_keys_clear": "setting",
+    "youtube_key_set": "setting",
+    "youtube_key_clear": "setting",
 }
 
 
@@ -124,6 +146,15 @@ async def _log(action_type: str, actor_id: int,
     except Exception as e:
         logger.warning(f"audit_events insert failed: {e}")
         await journal.report_failure("actions")
+
+
+async def _log_failure(action_type: str, actor_id: int, exc: Exception,
+                       target_id: int | None = None, details: dict | None = None,
+                       target_name: str | None = None):
+    """Journalise l'échec d'une action (``success=false``, ``details.error``) ; l'appelant relève l'erreur."""
+    error = exc.detail if isinstance(exc, HTTPException) else str(exc)
+    await _log(action_type, actor_id, target_id, {**(details or {}), "error": str(error)},
+               success=False, target_name=target_name)
 
 
 async def _sanction(action_type: str, path: str, payload: dict,

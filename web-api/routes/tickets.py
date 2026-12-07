@@ -12,8 +12,10 @@ from pydantic import BaseModel, Field, field_validator
 
 import bot_client
 import database as db
+import journal
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
+from routes.admin import _log, _log_failure
 from routes.automod import _guild_id
 from routes.media import _capped_form, _too_large
 
@@ -281,6 +283,8 @@ async def create_type(body: TicketTypeCreate, user: dict = Depends(get_current_u
         panel["id"], guild, body.slug, body.prefix, body.position, body.enabled, body.label, body.emoji,
         body.description, _fields_json(body.fields),
     )
+    await _log("ticket_type_create", int(user["sub"]), target_name=body.label,
+               details={"type": body.label, "slug": body.slug})
     return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
 
 
@@ -289,6 +293,9 @@ async def update_type(type_id: int, body: TicketTypeUpdate, user: dict = Depends
     require_permission(user, "tickets.manage")
     guild = _guild_id()
     await _check_enabled_quota(guild, body.enabled, type_id)
+    before = await db.fetchrow(
+        f"SELECT prefix, position, enabled, label, emoji, description, fields FROM ticket_types "
+        "WHERE id = $1 AND guild_id = $2", type_id, guild)
     row = await db.fetchrow(
         "UPDATE ticket_types SET prefix = $3, position = $4, enabled = $5, label = $6, emoji = $7, "
         "description = $8, fields = $9::jsonb WHERE id = $1 AND guild_id = $2 RETURNING id",
@@ -297,6 +304,13 @@ async def update_type(type_id: int, body: TicketTypeUpdate, user: dict = Depends
     )
     if row is None:
         raise HTTPException(status_code=404, detail="Type introuvable")
+    if before is not None:
+        names = ("prefix", "position", "enabled", "label", "emoji", "description")
+        old = {**{k: before[k] for k in names}, "fields": _fields(before["fields"])}
+        new = {**body.model_dump(include=set(names)), "fields": _fields(json.loads(_fields_json(body.fields)))}
+        details = journal.changes(old, new)
+        if details:
+            await _log("ticket_type_update", int(user["sub"]), details=details, target_name=body.label)
     return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
 
 
@@ -305,10 +319,14 @@ async def delete_type(type_id: int, user: dict = Depends(get_current_user)):
     require_permission(user, "tickets.manage")
     if await db.fetchval("SELECT 1 FROM tickets WHERE type_id = $1 LIMIT 1", type_id):
         raise HTTPException(status_code=409, detail="Des tickets utilisent ce type : désactive-le plutôt.")
+    ticket_type = await db.fetchrow("SELECT label FROM ticket_types WHERE id = $1 AND guild_id = $2",
+                                    type_id, _guild_id())
     row = await db.fetchrow("DELETE FROM ticket_types WHERE id = $1 AND guild_id = $2 RETURNING id",
                             type_id, _guild_id())
     if row is None:
         raise HTTPException(status_code=404, detail="Type introuvable")
+    label = ticket_type["label"] if ticket_type else None
+    await _log("ticket_type_delete", int(user["sub"]), details={"type": label}, target_name=label)
     return {"id": row["id"], "panel_refreshed": await _refresh_panel()}
 
 
@@ -317,7 +335,10 @@ async def refresh_panel(user: dict = Depends(get_current_user)):
     require_permission(user, "tickets.manage")
     result = await bot_client.bot_post("/tickets/panel/refresh", json={}, timeout=15)
     if result is None:
-        raise HTTPException(status_code=502, detail="Le bot est injoignable")
+        exc = HTTPException(status_code=502, detail="Le bot est injoignable")
+        await _log_failure("ticket_panel_refresh", int(user["sub"]), exc)
+        raise exc
+    await _log("ticket_panel_refresh", int(user["sub"]), details={"panneau mis à jour": bool(result.get("ok"))})
     return {"panel_refreshed": bool(result.get("ok"))}
 
 

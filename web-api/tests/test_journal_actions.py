@@ -8,7 +8,7 @@ import pytest
 
 from journal_registry import CLASSES
 
-from tests import journal_cases_moderation
+from tests import journal_cases_moderation, journal_cases_settings
 
 # Routes journalisées avant le chantier (relevé par différence avec l'inventaire de la spec).
 ALREADY_LOGGED: set[tuple[str, str]] = {
@@ -52,29 +52,8 @@ ALREADY_LOGGED: set[tuple[str, str]] = {
     ("PUT", "/admin/quest-templates/{template_id}"),
 }
 
-# Routes des lots 4b (réglages, boutique) et 4c (contenu), pas encore faites.
+# Routes du lot 4c (contenu), pas encore faites.
 PENDING: set[tuple[str, str]] = {
-    ("DELETE", "/admin/integrations/twitch"),
-    ("DELETE", "/admin/integrations/youtube"),
-    ("DELETE", "/shop/admin/items/{item_id}"),
-    ("DELETE", "/tickets/admin/types/{type_id}"),
-    ("DELETE", "/voice-rooms/admin/bans/{user_id}"),
-    ("POST", "/admin/settings/{key}/create-channel"),
-    ("POST", "/community-events/admin/announce-channel"),
-    ("POST", "/shop/admin/items"),
-    ("POST", "/shop/admin/pieces"),
-    ("POST", "/tickets/admin/panel/refresh"),
-    ("POST", "/tickets/admin/types"),
-    ("POST", "/voice-rooms/admin/{rental_id}/end"),
-    ("PUT", "/admin/integrations/twitch"),
-    ("PUT", "/admin/integrations/youtube"),
-    ("PUT", "/admin/settings/{key}"),
-    ("PUT", "/community-events/admin/config"),
-    ("PUT", "/shop/admin/ads"),
-    ("PUT", "/shop/admin/items/{item_id}"),
-    ("PUT", "/tickets/admin/types/{type_id}"),
-    ("PUT", "/voice-rooms/admin/bans/{user_id}"),
-    ("PUT", "/voice-rooms/admin/config"),
     ("DELETE", "/admin/gallery/{item_id}"),
     ("DELETE", "/articles/{article_id}"),
     ("DELETE", "/tags/{tag_id}"),
@@ -91,6 +70,7 @@ PENDING: set[tuple[str, str]] = {
 
 CASES: dict[tuple[str, str], object] = {
     **journal_cases_moderation.CASES,
+    **journal_cases_settings.CASES,
 }
 
 

@@ -127,15 +127,19 @@ def test_write_refusals_keep_the_bot_message(session_with, bot, status, code):
     assert r.status_code == code and r.json()["detail"] == "Message clair"
 
 
+def last_config_update(fake_db):
+    return [c[2] for c in fake_db.calls if "UPDATE community_event_config" in c[1]][-1]
+
+
 def test_config_is_a_setting(session_with, fake_db, bot):
     body = {"announce_channel_id": "20", "category_id": None, "max_minutes": 180}
     assert session_with({"events.manage"}).put("/community-events/admin/config", json=body).status_code == 403
     client = session_with({"settings.manage"})
     assert client.put("/community-events/admin/config", json=body).status_code == 200
-    assert fake_db.calls[-1][2] == (20, None, 180, True, 3, 1, 3)
+    assert last_config_update(fake_db) == (20, None, 180, True, 3, 1, 3)
     limits = {**body, "member_creation": False, "member_weekly_max": 2, "member_day_max": 2, "day_max": 0}
     assert client.put("/community-events/admin/config", json=limits).status_code == 200
-    assert fake_db.calls[-1][2] == (20, None, 180, False, 2, 2, 0)
+    assert last_config_update(fake_db) == (20, None, 180, False, 2, 2, 0)
     assert client.put("/community-events/admin/config", json={**body, "day_max": -1}).status_code == 422
     assert client.put("/community-events/admin/config", json={**body, "max_minutes": 241}).status_code == 422
 

@@ -7,8 +7,10 @@ from pydantic import BaseModel, Field
 
 import bot_client
 import database as db
+import journal
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_any_permission, require_permission
+from routes.admin import _log, _log_failure
 
 router = APIRouter(prefix="/voice-rooms", tags=["voice-rooms"])
 
@@ -115,17 +117,32 @@ class ConfigIn(BaseModel):
 @router.put("/admin/config")
 async def set_config(body: ConfigIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
+    row = await db.fetchrow("SELECT category_id, max_active FROM voice_room_config") or {}
     await db.execute("UPDATE voice_room_config SET category_id = $1, max_active = $2",
                      int(body.category_id) if body.category_id else None, body.max_active)
+    old_category = row.get("category_id")
+    details = journal.changes(
+        {"catégorie": str(old_category) if old_category else None, "places maximum": row.get("max_active")},
+        {"catégorie": body.category_id or None, "places maximum": body.max_active})
+    if details:
+        await _log("voice_config_update", int(user["sub"]), details=details)
     return {"ok": True}
 
 
 @router.post("/admin/{rental_id}/end")
 async def end(rental_id: int = Path(ge=1, le=2_147_483_647), user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
-    result = await _relay(f"/voice-rooms/{rental_id}/end")
-    if not result.get("ended"):
-        raise HTTPException(status_code=409, detail="Location déjà terminée, ou salon impossible à supprimer.")
+    actor_id = int(user["sub"])
+    owner = await db.fetchval("SELECT user_id FROM voice_rentals WHERE id = $1", rental_id)
+    details = {"location": rental_id}
+    try:
+        result = await _relay(f"/voice-rooms/{rental_id}/end")
+        if not result.get("ended"):
+            raise HTTPException(status_code=409, detail="Location déjà terminée, ou salon impossible à supprimer.")
+    except HTTPException as exc:
+        await _log_failure("voice_rental_end", actor_id, exc, owner, details)
+        raise
+    await _log("voice_rental_end", actor_id, owner, details)
     return {"ok": True}
 
 
@@ -134,6 +151,7 @@ async def ban(user_id: int = Path(ge=1, le=_SNOWFLAKE_MAX), user: dict = Depends
     require_permission(user, "settings.manage")
     await db.execute("INSERT INTO voice_rental_bans (user_id, banned_by) VALUES ($1, $2) "
                      "ON CONFLICT (user_id) DO NOTHING", user_id, user["sub"])
+    await _log("voice_ban_add", int(user["sub"]), user_id)
     return {"ok": True}
 
 
@@ -141,4 +159,5 @@ async def ban(user_id: int = Path(ge=1, le=_SNOWFLAKE_MAX), user: dict = Depends
 async def unban(user_id: int = Path(ge=1, le=_SNOWFLAKE_MAX), user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
     await db.execute("DELETE FROM voice_rental_bans WHERE user_id = $1", user_id)
+    await _log("voice_ban_remove", int(user["sub"]), user_id)
     return {"ok": True}

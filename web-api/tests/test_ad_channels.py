@@ -14,6 +14,12 @@ def allowed(monkeypatch):
     monkeypatch.setattr(shop, "require_permission", lambda user, perm: None)
 
 
+@pytest.fixture(autouse=True)
+def database(fake_db):
+    """Lecture de l'ancien salon et ligne du journal passent par la base factice."""
+    return fake_db
+
+
 def relay(monkeypatch, answer):
     sent = []
 

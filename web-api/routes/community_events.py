@@ -12,9 +12,11 @@ from pydantic import BaseModel, Field
 
 import bot_client
 import database as db
+import journal
 from limiter import limiter
 from middleware.auth_middleware import (get_current_user, get_optional_user, has_permission,
                                         require_any_permission, require_permission)
+from routes.admin import _log, _log_failure
 
 router = APIRouter(prefix="/community-events", tags=["community-events"])
 PARIS = ZoneInfo("Europe/Paris")
@@ -120,12 +122,28 @@ class ConfigIn(BaseModel):
 @limiter.limit("10/minute")
 async def set_config(request: Request, body: ConfigIn, user: dict = Depends(get_current_user)):
     require_permission(user, "settings.manage")
+    old = await db.fetchrow(
+        "SELECT announce_channel_id, category_id, max_minutes, member_creation, member_weekly_max, "
+        "member_day_max, day_max FROM community_event_config") or {}
     await db.execute(
         "UPDATE community_event_config SET announce_channel_id = $1, category_id = $2, max_minutes = $3, "
         "member_creation = $4, member_weekly_max = $5, member_day_max = $6, day_max = $7",
         int(body.announce_channel_id) if body.announce_channel_id else None,
         int(body.category_id) if body.category_id else None, body.max_minutes,
         body.member_creation, body.member_weekly_max, body.member_day_max, body.day_max)
+    def ident(value):
+        return str(value) if value else None
+    details = journal.changes(
+        {"salon d'annonce": ident(old.get("announce_channel_id")), "catégorie": ident(old.get("category_id")),
+         "durée maximale (min)": old.get("max_minutes"), "création par les membres": old.get("member_creation"),
+         "maximum par semaine et par membre": old.get("member_weekly_max"),
+         "maximum par jour et par membre": old.get("member_day_max"), "maximum par jour": old.get("day_max")},
+        {"salon d'annonce": body.announce_channel_id or None, "catégorie": body.category_id or None,
+         "durée maximale (min)": body.max_minutes, "création par les membres": body.member_creation,
+         "maximum par semaine et par membre": body.member_weekly_max,
+         "maximum par jour et par membre": body.member_day_max, "maximum par jour": body.day_max})
+    if details:
+        await _log("event_config_update", int(user["sub"]), details=details)
     return {"ok": True}
 
 
@@ -134,10 +152,16 @@ async def set_config(request: Request, body: ConfigIn, user: dict = Depends(get_
 async def create_announce_channel(request: Request, user: dict = Depends(get_current_user)):
     """Crée le salon d'annonces des animations (le bot pose les droits) et le règle comme salon d'annonce."""
     require_permission(user, "settings.manage")
-    result = await _relay("/community-events/announce-channel", {})
-    if result.get("status") != "ok":
-        raise HTTPException(status_code=_WRITE_REFUSALS.get(result.get("status"), 502),
-                            detail=result.get("error") or "Réponse inattendue du bot.")
+    actor_id = int(user["sub"])
+    try:
+        result = await _relay("/community-events/announce-channel", {})
+        if result.get("status") != "ok":
+            raise HTTPException(status_code=_WRITE_REFUSALS.get(result.get("status"), 502),
+                                detail=result.get("error") or "Réponse inattendue du bot.")
+    except HTTPException as exc:
+        await _log_failure("event_announce_channel", actor_id, exc)
+        raise
+    await _log("event_announce_channel", actor_id, details={"salon": result["name"], "id": str(result["id"])})
     return {"id": result["id"], "name": result["name"]}
 
 

@@ -96,6 +96,16 @@ async def _relay(path: str, payload: Optional[dict] = None) -> dict:
     return result
 
 
+async def _relay_keys(action: str, actor_id: int, path: str, payload: Optional[dict] = None) -> None:
+    """Relaie au bot et journalise sans jamais écrire de valeur de clé (``details`` vide ; l'erreur est un texte fixe)."""
+    try:
+        await _relay(path, payload)
+    except HTTPException as exc:
+        await admin._log_failure(action, actor_id, exc)
+        raise
+    await admin._log(action, actor_id)
+
+
 @router.get("/admin/stream-alerts")
 async def overview(user: dict = Depends(get_current_user)):
     require_permission(user, "streamers.manage")
@@ -160,7 +170,7 @@ async def remove(alert_id: int, user: dict = Depends(get_current_user)):
 async def put_twitch(body: TwitchKeys, user: dict = Depends(get_current_user)):
     """Le secret ne fait que passer : le bot le vérifie, le chiffre et le garde."""
     _admins_only(user)
-    await _relay("/integrations/twitch", {
+    await _relay_keys("twitch_keys_set", int(user["sub"]), "/integrations/twitch", {
         "client_id": body.client_id, "client_secret": body.client_secret, "actor_id": int(user["sub"])})
     return {"ok": True}
 
@@ -168,19 +178,20 @@ async def put_twitch(body: TwitchKeys, user: dict = Depends(get_current_user)):
 @router.delete("/admin/integrations/twitch")
 async def delete_twitch(user: dict = Depends(get_current_user)):
     _admins_only(user)
-    await _relay("/integrations/twitch/clear")
+    await _relay_keys("twitch_keys_clear", int(user["sub"]), "/integrations/twitch/clear")
     return {"ok": True}
 
 
 @router.put("/admin/integrations/youtube")
 async def put_youtube(body: YoutubeKey, user: dict = Depends(get_current_user)):
     _admins_only(user)
-    await _relay("/integrations/youtube", {"api_key": body.api_key, "actor_id": int(user["sub"])})
+    await _relay_keys("youtube_key_set", int(user["sub"]), "/integrations/youtube",
+                      {"api_key": body.api_key, "actor_id": int(user["sub"])})
     return {"ok": True}
 
 
 @router.delete("/admin/integrations/youtube")
 async def delete_youtube(user: dict = Depends(get_current_user)):
     _admins_only(user)
-    await _relay("/integrations/youtube/clear")
+    await _relay_keys("youtube_key_clear", int(user["sub"]), "/integrations/youtube/clear")
     return {"ok": True}
