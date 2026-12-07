@@ -420,6 +420,7 @@ export const api = {
       request<TicketList>(`/tickets${query({ status, page, limit })}`),
     messages: (id: number, after?: string) =>
       request<TicketConversation>(`/tickets/${seg(id)}/messages${query({ after })}`),
+    close: (id: number) => request<{ ok: boolean }>(`/tickets/${seg(id)}/close`, send("POST")),
     send: (id: number, content: string) =>
       request<{ id: string }>(`/tickets/${seg(id)}/messages`, send("POST", { content })),
     sendImage: async (id: number, file: File, content: string) => {

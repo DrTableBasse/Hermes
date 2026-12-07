@@ -27,6 +27,54 @@ function sendError(e: unknown): string {
   return e.message
 }
 
+/** « Fermer le ticket » avec confirmation dans la page (jamais de boîte du navigateur). */
+function CloseTicket({ ticketId, onClosed }: { ticketId: number; onClosed: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function close() {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.tickets.close(ticketId)
+      onClosed()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Le site ne répond pas : vérifie ta connexion.")
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="grid gap-3">
+      {confirming ? (
+        <>
+          <p className="m-0 text-sm">Fermer ce ticket ? La discussion passera en lecture seule, sans retour possible.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" size="sm" disabled={busy} onClick={close}>
+              Confirmer la fermeture
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+              Annuler
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+            Fermer le ticket
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-sm text-orange">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Discussion d'un ticket : relevé toutes les 5 s tant que l'onglet est visible et le ticket ouvert. */
 export function TicketConversation({ ticketId }: { ticketId: number }) {
   const [data, setData] = useState<Conversation["ticket"] | null>(null)
@@ -37,6 +85,8 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
   const [busy, setBusy] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [pickerKey, setPickerKey] = useState(0)
+  const [closed, setClosed] = useState(false)
+  const [denied, setDenied] = useState(false)
   const last = useRef<string | undefined>(undefined)
   const end = useRef<HTMLDivElement>(null)
 
@@ -54,6 +104,7 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
       }
     } catch (e) {
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
+        setDenied(true)
         setLoadError("Ce ticket est introuvable ou ne t’appartient pas.")
       } else if (last.current === undefined) {
         setLoadError("La discussion est injoignable pour l’instant. Réessaie dans un moment.")
@@ -114,11 +165,28 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
     }
   }
 
+  function onClosed() {
+    setClosed(true)
+    setData(d => d && { ...d, status: "closed", awaiting: null })
+    void load()
+  }
+
   if (loadError && !data) {
+    if (closed) {
+      return (
+        <p role="status" className="m-0 text-sm text-muted">
+          Ticket fermé.
+        </p>
+      )
+    }
+    // Salon supprimé à la main : la discussion ne charge plus, mais le ticket doit pouvoir se fermer.
     return (
-      <p role="alert" className="m-0 text-sm text-orange">
-        {loadError}
-      </p>
+      <div className="grid gap-5">
+        <p role="alert" className="m-0 text-sm text-orange">
+          {loadError}
+        </p>
+        {!denied && <CloseTicket ticketId={ticketId} onClosed={onClosed} />}
+      </div>
     )
   }
 
@@ -215,6 +283,7 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
           </div>
         </form>
       )}
+      {open && <CloseTicket ticketId={ticketId} onClosed={onClosed} />}
     </div>
   )
 }

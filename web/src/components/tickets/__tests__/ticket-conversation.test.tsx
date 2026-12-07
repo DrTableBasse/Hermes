@@ -11,7 +11,7 @@ const client = vi.hoisted(() => {
       super(message)
     }
   }
-  return { api: { tickets: { messages: vi.fn(), send: vi.fn(), sendImage: vi.fn() } }, ApiError }
+  return { api: { tickets: { messages: vi.fn(), send: vi.fn(), sendImage: vi.fn(), close: vi.fn() } }, ApiError }
 })
 vi.mock("@/lib/api/client", () => client)
 
@@ -34,6 +34,8 @@ beforeEach(() => {
   t.messages.mockReset()
   t.send.mockReset()
   t.sendImage.mockReset()
+  t.close.mockReset()
+  t.close.mockResolvedValue({ ok: true })
   t.sendImage.mockResolvedValue({ id: "11" })
   t.messages.mockResolvedValue(conv([msg("1"), msg("2", { mine: true, author_name: "Moi", from_site: true })]))
   t.send.mockResolvedValue({ id: "9" })
@@ -209,5 +211,65 @@ describe("TicketConversation", () => {
     expect(img).toBeTruthy()
     expect(img.getAttribute("alt")).toBe("i.png")
     expect(img.closest("a")!.getAttribute("href")).toBe("https://cdn.discordapp.com/i.png")
+  })
+})
+
+describe("TicketConversation : fermeture", () => {
+  const button = (name: string) => screen.getByRole("button", { name })
+  const click = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(button(name))
+    })
+  }
+  const show = async () => {
+    render(<TicketConversation ticketId={3} />)
+    await flush()
+  }
+
+  it("demande confirmation avant d'appeler l'API, et se laisse annuler", async () => {
+    await show()
+    await click("Fermer le ticket")
+    expect(t.close).not.toHaveBeenCalled()
+    await click("Annuler")
+    expect(screen.queryByRole("button", { name: "Confirmer la fermeture" })).toBeNull()
+  })
+
+  it("ferme le ticket et passe en lecture seule", async () => {
+    await show()
+    t.messages.mockResolvedValue(conv([], "closed"))
+    await click("Fermer le ticket")
+    await click("Confirmer la fermeture")
+    expect(t.close).toHaveBeenCalledWith(3)
+    expect(screen.getByText(/Ce ticket est fermé/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Fermer le ticket" })).toBeNull()
+  })
+
+  it("affiche le refus du serveur", async () => {
+    t.close.mockRejectedValue(new client.ApiError(409, "La publicité attend."))
+    await show()
+    await click("Fermer le ticket")
+    await click("Confirmer la fermeture")
+    expect(screen.getByRole("alert").textContent).toBe("La publicité attend.")
+  })
+
+  it("n'offre rien sur un ticket fermé", async () => {
+    t.messages.mockResolvedValue(conv([msg("1")], "closed"))
+    await show()
+    expect(screen.queryByRole("button", { name: "Fermer le ticket" })).toBeNull()
+  })
+
+  it("permet de fermer quand la discussion est injoignable (salon supprimé)", async () => {
+    t.messages.mockRejectedValue(new client.ApiError(502, "x"))
+    await show()
+    await click("Fermer le ticket")
+    await click("Confirmer la fermeture")
+    expect(t.close).toHaveBeenCalledWith(3)
+    expect(screen.getByRole("status").textContent).toMatch(/Ticket fermé/)
+  })
+
+  it("n'offre pas la fermeture d'un ticket qui n'est pas le sien", async () => {
+    t.messages.mockRejectedValue(new client.ApiError(403, "x"))
+    await show()
+    expect(screen.queryByRole("button", { name: "Fermer le ticket" })).toBeNull()
   })
 })
