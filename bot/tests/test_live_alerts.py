@@ -141,9 +141,10 @@ def world(monkeypatch):
     return s
 
 
-def source(i, platform, external, role=None, seeded=False, channel=10):
+def source(i, platform, external, role=None, seeded=False, channel=10, message=None, enabled=True):
     return {"id": i, "platform": platform, "external_id": external, "display_name": f"Nom{i}",
-            "discord_channel_id": channel, "ping_role_id": role, "seeded": seeded}
+            "discord_channel_id": channel, "ping_role_id": role, "seeded": seeded, "message": message,
+            "enabled": enabled}
 
 
 STREAM = {"id": "9001", "user_login": "zerator", "type": "live", "title": "Soirée DBD", "game_name": "Dead by Daylight",
@@ -159,7 +160,8 @@ def test_twitch_live_is_announced_once_with_a_role_mention_only(world):
     run(live.check_twitch(guild))  # même diffusion : rien de plus
     assert len(channel.sent) == 1
     content, kwargs = channel.sent[0]
-    assert content == "<@&77>" and kwargs["allowed_mentions"].everyone is False and kwargs["allowed_mentions"].users is False
+    assert content == "<@&77> 🔴 **Nom1** est en live sur Twitch !"
+    assert kwargs["allowed_mentions"].everyone is False and kwargs["allowed_mentions"].users is False
     embed = kwargs["embed"]
     assert embed.url == "https://twitch.tv/zerator" and embed.title == "Soirée DBD"
     assert "1280x720" in embed.image.url and [f.value for f in embed.fields] == ["Dead by Daylight", "42"]
@@ -313,7 +315,7 @@ def test_adding_an_alert_checks_channel_role_keys_and_duplicates(monkeypatch, fa
     assert add(raw="inconnu") == "not_found" and add(platform="youtube", raw="@pseudo") == "handle_needs_key"
     assert added == []
     assert run(live.add_alert(guild, "twitch", "zerator", 10, 7, 42)) == {"status": "ok", "id": 5, "name": "ZeratoR"}
-    assert added == [(1, "twitch", "zerator", "ZeratoR", 10, 7, 42)]
+    assert added == [(1, "twitch", "zerator", "ZeratoR", 10, 7, 42, None)]
     assert add() == "duplicate"
     fake_keys.twitch = None
     assert add() == "no_keys"
@@ -351,3 +353,114 @@ def test_a_response_received_in_several_pieces_is_read_whole(monkeypatch):
     session = N(request=lambda method, url, **kw: Context(N(status=200, content=Content())))
     monkeypatch.setattr(live.aiohttp, "ClientSession", lambda **kw: Context(session))
     assert run(live._request("GET", "https://example.test")) == (200, "<feed>suite</feed>")
+
+
+def test_dedicated_message_replaces_variables_without_markdown_or_a_second_preview(world):
+    world.sources = [source(1, "twitch", "zerator", message="{streamer} lance « {titre} » sur {jeu} : {lien} {inconnu}")]
+    world.sources[0]["display_name"] = "le_vrai_zera"
+    world.twitch = [STREAM]
+    channel = Channel()
+    run(live.check_twitch(Guild(channel)))
+    content, kwargs = channel.sent[0]
+    assert content == ("le\_vrai\_zera lance « Soirée DBD » sur Dead by Daylight : <https://twitch.tv/zerator> "
+                       "{inconnu}")
+    assert kwargs["embed"].description is None and kwargs["embed"].author.name == "le_vrai_zera"
+
+
+def test_a_typed_mention_never_pings_anyone(world):
+    world.sources = [source(1, "twitch", "zerator", message="@everyone <@&5> <@1> regardez !")]
+    world.twitch = [STREAM]
+    channel = Channel()
+    run(live.check_twitch(Guild(channel)))
+    content, kwargs = channel.sent[0]
+    mentions = kwargs["allowed_mentions"]
+    assert content.startswith("@everyone") and mentions.everyone is False and mentions.users is False
+    assert mentions.roles is False  # aucun rôle réglé : aucun rôle ne peut sonner
+
+
+def test_youtube_message_has_no_game_and_defaults_without_link(world):
+    world.sources = [source(1, "youtube", UC, seeded=True, message="{streamer} : {titre} {jeu}!")]
+    world.feeds[UC] = feed(("v2", "Deuxième", "2026-12-10T11:30:00+00:00"))
+    channel = Channel()
+    run(live.check_youtube(Guild(channel), NOW))
+    assert channel.sent[0][0] == "Nom1 : Deuxième !"
+    assert live.render_message(None, "youtube", streamer="X") == "📺 **X** a publié une vidéo ou un live sur YouTube."
+
+
+def test_a_paused_card_is_not_announced_then_resumes(world):
+    world.sources = [source(1, "twitch", "zerator", enabled=False), source(2, "youtube", UC, enabled=False)]
+    world.twitch = [STREAM]
+    world.feeds[UC] = feed(("v1", "Une", "2026-12-10T10:00:00+00:00"))
+    channel = Channel()
+    run(live.check_twitch(Guild(channel)))
+    run(live.check_youtube(Guild(channel), NOW))
+    assert channel.sent == [] and world.claimed == set() and world.seeded == set()
+    world.sources[0]["enabled"] = True
+    run(live.check_twitch(Guild(channel)))
+    assert len(channel.sent) == 1  # le live en cours est annoncé à la reprise
+
+
+def test_content_is_cut_to_discord_limit(world):
+    world.sources = [source(1, "twitch", "zerator", role=77, message="{titre}" * 200)]
+    world.twitch = [{**STREAM, "title": "x" * 100}]
+    channel = Channel()
+    run(live.check_twitch(Guild(channel, Role(77))))
+    assert len(channel.sent[0][0]) == 2000
+
+
+def test_adding_reports_a_platform_outage_and_a_too_long_message(monkeypatch, fake_keys):
+    async def down(login):
+        raise live.PlatformDown
+
+    monkeypatch.setattr(live, "twitch_user", down)
+    guild = N(id=1, me=None, get_channel={10: TextChannel()}.get, get_role={}.get)
+    assert run(live.add_alert(guild, "twitch", "zerator", 10, None, 42))["status"] == "unreachable"
+    assert run(live.add_alert(guild, "twitch", "zerator", 10, None, 42, "x" * 1001))["status"] == "bad_message"
+
+
+def test_twitch_user_distinguishes_missing_from_outage(monkeypatch):
+    answers = iter([{"data": []}, None])
+
+    async def get(path, params):
+        return next(answers)
+
+    monkeypatch.setattr(live, "twitch_get", get)
+    assert run(live.twitch_user("personne")) is None
+    with pytest.raises(live.PlatformDown):
+        run(live.twitch_user("zerator"))
+
+
+def test_youtube_resolve_distinguishes_missing_from_outage(monkeypatch):
+    answers = iter([(404, ""), (0, ""), (503, "")])
+
+    async def request(method, url, **kw):
+        return next(answers)
+
+    monkeypatch.setattr(live, "_request", request)
+    assert run(live.youtube_resolve("id", UC)) is None
+    for _ in range(2):
+        with pytest.raises(live.PlatformDown):
+            run(live.youtube_resolve("id", UC))
+
+
+def test_updating_a_card_checks_everything_and_rewrites_it(monkeypatch):
+    calls = []
+
+    async def update_source(*args):
+        calls.append(args)
+        return "ok" if args[0] == 3 else "not_found"
+
+    monkeypatch.setattr(live, "update_source", update_source)
+    roles = {7: N(is_default=lambda: False, permissions=N(administrator=False)),
+             8: N(is_default=lambda: False, permissions=N(administrator=True))}
+    guild = N(id=1, me=None, get_channel={10: TextChannel(), 11: TextChannel(writable=False)}.get, get_role=roles.get)
+
+    def update(source_id=3, channel=10, role=None, message=None, enabled=True):
+        return run(live.update_alert(guild, source_id, channel, role, message, enabled, 42))["status"]
+
+    assert update(channel=11) == "bad_channel" and update(role=8) == "bad_role"
+    assert update(message="x" * 1001) == "bad_message" and calls == []
+    assert update(role=7, message="  Coucou  ", enabled=False) == "ok"
+    assert calls == [(3, 10, 7, "Coucou", False, 42)]
+    assert update(message="   ") == "ok" and calls[-1][3] is None  # vide : message par défaut
+    assert update(source_id=9) == "not_found"

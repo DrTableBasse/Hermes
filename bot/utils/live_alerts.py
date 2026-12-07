@@ -1,13 +1,15 @@
 """Alertes live : un salon Discord est prévenu quand une chaîne Twitch passe en direct ou qu'une chaîne YouTube
 publie une vidéo (ou un live).
 
-Twitch : API officielle (clés saisies sur le site : ``utils.live_keys``). Alertes ajoutées et retirées sur le site. YouTube : flux
+Twitch : API officielle (clés saisies sur le site : ``utils.live_keys``). Fiches de streamers réglées sur le site
+(droit ``streamers.manage``) : salon, rôle, message dédié, pause. YouTube : flux
 RSS public de la chaîne, sans clé (un @pseudo demande une clé YouTube, facultative) ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
 annoncée qu'une fois (``live_announced``, réservée avant l'envoi et rendue si l'envoi échoue). Seul le rôle choisi pour
 la source peut être mentionné.
 """
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -16,6 +18,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 import aiohttp
+import asyncpg
 import discord
 
 from utils import live_keys
@@ -31,6 +34,15 @@ _TWITCH_LOGIN = re.compile(r"^[a-z0-9_]{3,25}$")
 _YT_ID = re.compile(r"^UC[\w-]{22}$")
 _YT_HANDLE = re.compile(r"^@?([\w.\-]{3,30})$")
 _NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+MAX_MESSAGE = 1000
+DEFAULT_MESSAGES = {
+    "twitch": "🔴 **{streamer}** est en live sur Twitch !",
+    "youtube": "📺 **{streamer}** a publié une vidéo ou un live sur YouTube.",
+}
+
+
+class PlatformDown(Exception):
+    """La plateforme n'a pas répondu (panne, jeton refusé) : rien ne permet de dire que la chaîne n'existe pas."""
 
 
 # ── Saisie ───────────────────────────────────────────────────────────────────
@@ -115,24 +127,32 @@ async def twitch_get(path: str, params: list[tuple[str, str]]) -> dict | None:
 
 
 async def twitch_user(login: str) -> dict | None:
+    """Compte Twitch ; ``None`` s'il n'existe pas ; ``PlatformDown`` si Twitch n'a pas répondu."""
     data = await twitch_get("users", [("login", login)])
-    users = (data or {}).get("data") or []
+    if data is None:
+        raise PlatformDown
+    users = data.get("data") or []
     return users[0] if users else None
 
 
 async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
-    """``(identifiant UC…, nom)`` d'une chaîne YouTube ; ``None`` si elle n'existe pas."""
+    """``(identifiant UC…, nom)`` d'une chaîne YouTube ; ``None`` si elle n'existe pas ; ``PlatformDown`` si YouTube
+    n'a pas répondu (panne réseau ou erreur 5xx)."""
     if kind == "id":
         status, body = await _request("GET", "https://www.youtube.com/feeds/videos.xml", params={"channel_id": value})
+        if status == 0 or status >= 500:
+            raise PlatformDown
         if status != 200:
             return None
         title = re.search(r"<title>(.*?)</title>", body)
-        return value, (title.group(1) if title else value)
+        return value, (html.unescape(title.group(1)) if title else value)
     key = await live_keys.youtube()
     if not key:  # YouTube ne sert pas la page d'une chaîne à un serveur : un @pseudo ne se résout qu'avec une clé
         return None
     status, body = await _request("GET", "https://www.googleapis.com/youtube/v3/channels",
                                   params={"part": "snippet", "forHandle": f"@{value}"}, headers={"X-Goog-Api-Key": key})
+    if status == 0 or status >= 500:
+        raise PlatformDown
     items = json.loads(body).get("items") if status == 200 else None
     return (items[0]["id"], items[0]["snippet"]["title"]) if items else None
 
@@ -164,10 +184,31 @@ def parse_youtube_feed(xml_text: str) -> list[dict] | None:
     return sorted(items, key=lambda i: i["published"], reverse=True)
 
 
+def render_message(template: str | None, platform: str, *, streamer: str, title: str = "", game: str = "",
+                   url: str = "") -> str:
+    """Message d'annonce : modèle de la fiche (ou celui par défaut) avec ses variables remplacées.
+
+    Remplacement littéral (jamais ``str.format``) : une accolade inconnue reste telle quelle. Les textes venus de la
+    plateforme sont échappés (un pseudo ``a_b_c`` ne passe pas en italique) ; le lien est entre chevrons pour que
+    Discord n'ajoute pas un second aperçu sous celui de l'embed."""
+    text = (template or "").strip() or DEFAULT_MESSAGES[platform]
+    values = {"{streamer}": discord.utils.escape_markdown(streamer), "{titre}": discord.utils.escape_markdown(title),
+              "{jeu}": discord.utils.escape_markdown(game), "{lien}": f"<{url}>" if url else ""}
+    pattern = re.compile("|".join(re.escape(k) for k in values))
+    return pattern.sub(lambda m: values[m.group(0)], text)
+
+
+def twitch_url(stream: dict) -> str:
+    return f"https://twitch.tv/{stream['user_login']}"
+
+
+def youtube_url(video: dict) -> str:
+    return f"https://www.youtube.com/watch?v={video['id']}"
+
+
 def twitch_embed(stream: dict, display_name: str) -> discord.Embed:
-    login = stream["user_login"]
-    embed = discord.Embed(title=stream.get("title") or "En direct", url=f"https://twitch.tv/{login}",
-                          color=TWITCH_COLOR, description=f"🔴 **{display_name}** est en live sur Twitch !")
+    embed = discord.Embed(title=stream.get("title") or "En direct", url=twitch_url(stream), color=TWITCH_COLOR)
+    embed.set_author(name=display_name)
     if stream.get("game_name"):
         embed.add_field(name="Jeu", value=stream["game_name"])
     embed.add_field(name="Spectateurs", value=str(stream.get("viewer_count", 0)))
@@ -178,8 +219,8 @@ def twitch_embed(stream: dict, display_name: str) -> discord.Embed:
 
 
 def youtube_embed(video: dict, display_name: str) -> discord.Embed:
-    embed = discord.Embed(title=video["title"][:256], url=f"https://www.youtube.com/watch?v={video['id']}",
-                          color=YOUTUBE_COLOR, description=f"📺 **{display_name}** a publié une vidéo ou un live sur YouTube.")
+    embed = discord.Embed(title=video["title"][:256], url=youtube_url(video), color=YOUTUBE_COLOR)
+    embed.set_author(name=display_name)
     embed.set_image(url=f"https://i.ytimg.com/vi/{video['id']}/hqdefault.jpg")
     return embed
 
@@ -192,11 +233,23 @@ async def sources(platform: str | None = None) -> list:
     return await db_manager.fetch("SELECT * FROM live_sources ORDER BY id")
 
 
-async def add_source(guild_id, platform, external_id, display_name, channel_id, role_id, user_id):
+async def add_source(guild_id, platform, external_id, display_name, channel_id, role_id, user_id, message=None):
     return await db_manager.fetchval(
         "INSERT INTO live_sources (guild_id, platform, external_id, display_name, discord_channel_id, ping_role_id, "
-        "created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING id",
-        guild_id, platform, external_id, display_name, channel_id, role_id, user_id)
+        "created_by, message) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id",
+        guild_id, platform, external_id, display_name, channel_id, role_id, user_id, message)
+
+
+async def update_source(source_id, channel_id, role_id, message, enabled, user_id) -> str:
+    """``ok``, ``not_found`` ou ``duplicate`` (le salon suit déjà cette chaîne)."""
+    try:
+        done = await db_manager.fetchval(
+            "UPDATE live_sources SET discord_channel_id = $2, ping_role_id = $3, message = $4, enabled = $5, "
+            "updated_by = $6, updated_at = now() WHERE id = $1 RETURNING TRUE",
+            source_id, channel_id, role_id, message, enabled, user_id)
+    except asyncpg.UniqueViolationError:
+        return "duplicate"
+    return "ok" if done else "not_found"
 
 
 async def remove_source(source_id: int) -> bool:
@@ -223,51 +276,84 @@ async def purge_old() -> None:
 
 # ── Réglage depuis le site ───────────────────────────────────────────────────
 
-async def add_alert(guild, platform: str, raw: str, channel_id: int, role_id: int | None, user_id: int) -> dict:
-    """``{"status": "ok", "id", "name"}`` ou le motif du refus."""
+def _target_refusal(guild, channel_id: int, role_id: int | None) -> str | None:
+    """Motif de refus du salon ou du rôle d'une fiche ; ``None`` s'ils conviennent."""
     channel = guild.get_channel(channel_id)
     if not isinstance(channel, discord.TextChannel):
-        return {"status": "bad_channel"}
+        return "bad_channel"
     rights = channel.permissions_for(guild.me)
     if not (rights.view_channel and rights.send_messages and rights.embed_links):
-        return {"status": "bad_channel"}
+        return "bad_channel"
     role = guild.get_role(role_id) if role_id else None
     if role_id and (role is None or role.is_default() or role.permissions.administrator):
-        return {"status": "bad_role"}
-    if platform == "twitch":
-        if not await twitch_configured():
-            return {"status": "no_keys"}
-        login = parse_twitch(raw)
-        user = await twitch_user(login) if login else None
-        if user is None:
+        return "bad_role"
+    return None
+
+
+def clean_message(message: str | None) -> str | None:
+    """Message tel qu'il est gardé : ``None`` pour le message par défaut."""
+    return (message or "").strip() or None
+
+
+async def add_alert(guild, platform: str, raw: str, channel_id: int, role_id: int | None, user_id: int,
+                    message: str | None = None) -> dict:
+    """``{"status": "ok", "id", "name"}`` ou le motif du refus."""
+    message = clean_message(message)
+    if message and len(message) > MAX_MESSAGE:
+        return {"status": "bad_message"}
+    refusal = _target_refusal(guild, channel_id, role_id)
+    if refusal:
+        return {"status": refusal}
+    try:
+        if platform == "twitch":
+            if not await twitch_configured():
+                return {"status": "no_keys"}
+            login = parse_twitch(raw)
+            user = await twitch_user(login) if login else None
+            if user is None:
+                return {"status": "not_found"}
+            external_id, name = user["login"].lower(), user["display_name"]
+        elif platform == "youtube":
+            parsed = parse_youtube(raw)
+            if parsed and parsed[0] == "handle" and await live_keys.youtube() is None:
+                return {"status": "handle_needs_key"}
+            found = await youtube_resolve(*parsed) if parsed else None
+            if found is None:
+                return {"status": "not_found"}
+            external_id, name = found
+        else:
             return {"status": "not_found"}
-        external_id, name = user["login"].lower(), user["display_name"]
-    elif platform == "youtube":
-        parsed = parse_youtube(raw)
-        if parsed and parsed[0] == "handle" and await live_keys.youtube() is None:
-            return {"status": "handle_needs_key"}
-        found = await youtube_resolve(*parsed) if parsed else None
-        if found is None:
-            return {"status": "not_found"}
-        external_id, name = found
-    else:
-        return {"status": "not_found"}
-    source_id = await add_source(guild.id, platform, external_id, name, channel_id, role_id, user_id)
+    except PlatformDown:
+        return {"status": "unreachable"}
+    source_id = await add_source(guild.id, platform, external_id, name, channel_id, role_id, user_id, message)
     if source_id is None:
         return {"status": "duplicate"}
     return {"status": "ok", "id": source_id, "name": name}
 
 
+async def update_alert(guild, source_id: int, channel_id: int, role_id: int | None, message: str | None,
+                       enabled: bool, user_id: int) -> dict:
+    """Modifie une fiche (corps complet : salon, rôle, message, pause). La chaîne suivie ne change pas."""
+    message = clean_message(message)
+    if message and len(message) > MAX_MESSAGE:
+        return {"status": "bad_message"}
+    refusal = _target_refusal(guild, channel_id, role_id)
+    if refusal:
+        return {"status": refusal}
+    return {"status": await update_source(source_id, channel_id, role_id, message, enabled, user_id)}
+
+
 async def listing() -> list[dict]:
-    """Alertes en place ; les identifiants Discord en texte (trop grands pour un nombre JavaScript)."""
+    """Fiches en place ; les identifiants Discord en texte (trop grands pour un nombre JavaScript)."""
     return [{"id": r["id"], "platform": r["platform"], "name": r["display_name"],
              "channel_id": str(r["discord_channel_id"]),
-             "role_id": str(r["ping_role_id"]) if r["ping_role_id"] else None} for r in await sources()]
+             "role_id": str(r["ping_role_id"]) if r["ping_role_id"] else None,
+             "message": r["message"], "enabled": r["enabled"]} for r in await sources()]
 
 
 # ── Passages ─────────────────────────────────────────────────────────────────
 
-async def _send(guild, source, embed: discord.Embed, item_id: str) -> None:
+async def _send(guild, source, embed: discord.Embed, item_id: str, text: str) -> None:
     """Annonce une seule fois : réservée avant l'envoi, rendue si Discord refuse (nouvel essai au passage suivant)."""
     if not await claim(source["id"], item_id):
         return
@@ -278,7 +364,8 @@ async def _send(guild, source, embed: discord.Embed, item_id: str) -> None:
         return
     role = guild.get_role(source["ping_role_id"]) if source["ping_role_id"] else None
     try:
-        await channel.send(content=role.mention if role else None, embed=embed,
+        content = f"{role.mention} {text}" if role else text
+        await channel.send(content=content[:2000], embed=embed,
                            allowed_mentions=discord.AllowedMentions(roles=[role] if role else False, users=False,
                                                                     everyone=False))
     except discord.HTTPException as e:
@@ -287,7 +374,7 @@ async def _send(guild, source, embed: discord.Embed, item_id: str) -> None:
 
 
 async def check_twitch(guild) -> None:
-    rows = await sources("twitch")
+    rows = [r for r in await sources("twitch") if r["enabled"]]  # une fiche en pause n'est pas annoncée
     if not rows or not await twitch_configured():
         return
     by_login = {r["external_id"]: [] for r in rows}
@@ -302,13 +389,16 @@ async def check_twitch(guild) -> None:
             if stream.get("type") != "live":
                 continue
             for source in by_login.get(stream["user_login"].lower(), []):
-                await _send(guild, source, twitch_embed(stream, source["display_name"]), stream["id"])
+                text = render_message(source["message"], "twitch", streamer=source["display_name"],
+                                      title=stream.get("title") or "", game=stream.get("game_name") or "",
+                                      url=twitch_url(stream))
+                await _send(guild, source, twitch_embed(stream, source["display_name"]), stream["id"], text)
 
 
 async def check_youtube(guild, now: datetime | None = None) -> None:
     now = now or datetime.now(timezone.utc)
     feeds: dict[str, list[dict] | None] = {}
-    for source in await sources("youtube"):
+    for source in [r for r in await sources("youtube") if r["enabled"]]:  # une fiche en pause n'est pas annoncée
         channel_id = source["external_id"]
         if channel_id not in feeds:
             status, body = await _request("GET", "https://www.youtube.com/feeds/videos.xml",
@@ -328,4 +418,6 @@ async def check_youtube(guild, now: datetime | None = None) -> None:
             continue
         for video in reversed(videos):  # de la plus ancienne à la plus récente
             if now - video["published"] <= RECENT:
-                await _send(guild, source, youtube_embed(video, source["display_name"]), video["id"])
+                text = render_message(source["message"], "youtube", streamer=source["display_name"],
+                                      title=video["title"], url=youtube_url(video))
+                await _send(guild, source, youtube_embed(video, source["display_name"]), video["id"], text)

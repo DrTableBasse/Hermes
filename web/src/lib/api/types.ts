@@ -1029,11 +1029,33 @@ export interface StreamAlertInput {
   channel: string
   discord_channel_id: Snowflake
   role_id: Snowflake | null
+  /** `null` ou vide : message par défaut. */
+  message: string | null
 }
 
-/** `GET /admin/stream-alerts` (administrateurs) : aucun secret n'est renvoyé. */
+/** `PATCH /admin/stream-alerts/{id}` : corps complet, la fiche est réécrite telle quelle. */
+export interface StreamAlertUpdate {
+  discord_channel_id: Snowflake
+  role_id: Snowflake | null
+  message: string | null
+  enabled: boolean
+}
+
+export interface StreamAlert {
+  id: number
+  platform: "twitch" | "youtube"
+  name: string
+  channel_id: Snowflake
+  role_id: Snowflake | null
+  /** `null` : message par défaut. */
+  message: string | null
+  /** `false` : en pause, rien n'est annoncé. */
+  enabled: boolean
+}
+
+/** `GET /admin/stream-alerts` (`streamers.manage`) : aucun secret ; `client_id` pour les administrateurs seulement. */
 export interface StreamAlerts {
-  alerts: Array<{ id: number; platform: "twitch" | "youtube"; name: string; channel_id: Snowflake; role_id: Snowflake | null }>
+  alerts: StreamAlert[]
   twitch: { configured: boolean; client_id: string | null; updated_at: string | null }
   youtube: { configured: boolean; updated_at: string | null }
 }

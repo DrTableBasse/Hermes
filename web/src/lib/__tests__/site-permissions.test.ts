@@ -6,8 +6,8 @@ const ALL = Object.keys(PERMISSIONS).sort()
 
 describe("computePermissions", () => {
   it("propriétaire ou rôle admin : tous les droits", () => {
-    expect(computePermissions({ isOwner: true, isAdminRole: false, roleIds: [], grants: [] })).toHaveLength(18)
-    expect(computePermissions({ isOwner: false, isAdminRole: true, roleIds: [], grants: [] })).toHaveLength(18)
+    expect(computePermissions({ isOwner: true, isAdminRole: false, roleIds: [], grants: [] })).toHaveLength(19)
+    expect(computePermissions({ isOwner: false, isAdminRole: true, roleIds: [], grants: [] })).toHaveLength(19)
     expect(computePermissions({ isOwner: true, isAdminRole: true, roleIds: [], grants: [] })).toEqual(ALL)
   })
 

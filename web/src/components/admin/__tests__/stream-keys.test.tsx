@@ -12,8 +12,6 @@ const client = vi.hoisted(() => {
   }
   const admin = {
     streamAlerts: vi.fn(),
-    addStreamAlert: vi.fn(),
-    removeStreamAlert: vi.fn(),
     putTwitchKeys: vi.fn(),
     clearTwitchKeys: vi.fn(),
     putYoutubeKey: vi.fn(),
@@ -23,14 +21,13 @@ const client = vi.hoisted(() => {
 })
 vi.mock("@/lib/api/client", () => client)
 
-import { StreamAlerts } from "@/components/admin/stream-alerts"
+import { StreamKeys } from "@/components/admin/stream-keys"
 
 const EMPTY = {
   alerts: [],
   twitch: { configured: false, client_id: null, updated_at: null },
   youtube: { configured: false, updated_at: null },
 }
-const CHANNELS = [{ id: "11", name: "annonces", type: "text", category: null }] as const
 
 afterEach(() => {
   cleanup()
@@ -42,32 +39,17 @@ const click = (name: string) =>
   act(async () => {
     fireEvent.click(screen.getByRole("button", { name }))
   })
-const show = () => render(<StreamAlerts initial={EMPTY} channels={[...CHANNELS]} roles={[]} />)
 
-describe("StreamAlerts", () => {
-  it("ajoute une alerte puis relit la liste", async () => {
-    client.api.admin.addStreamAlert.mockResolvedValue({ id: 3, name: "ZeratoR" })
-    client.api.admin.streamAlerts.mockResolvedValue({
-      ...EMPTY,
-      alerts: [{ id: 3, platform: "twitch", name: "ZeratoR", channel_id: "11", role_id: null }],
-    })
-    show()
-    type("Chaîne", " zerator ")
-    type("Salon de l’annonce", "11")
-    await click("Ajouter l’alerte")
-    expect(client.api.admin.addStreamAlert).toHaveBeenCalledWith({
-      platform: "twitch",
-      channel: "zerator",
-      discord_channel_id: "11",
-      role_id: null,
-    })
-    expect(screen.getByRole("listitem").textContent).toContain("ZeratoR → #annonces")
+describe("StreamKeys", () => {
+  it("renvoie vers la page Streamers", () => {
+    render(<StreamKeys initial={EMPTY} />)
+    expect(screen.getByRole("link", { name: "page Streamers" }).getAttribute("href")).toBe("/admin/streamers")
   })
 
   it("envoie les clés Twitch puis vide le secret", async () => {
     client.api.admin.putTwitchKeys.mockResolvedValue({ ok: true })
     client.api.admin.streamAlerts.mockResolvedValue(EMPTY)
-    show()
+    render(<StreamKeys initial={EMPTY} />)
     type("ID client", " monid ")
     type("Secret", "monsecret")
     await click("Enregistrer les clés Twitch")
@@ -78,7 +60,7 @@ describe("StreamAlerts", () => {
   it("une relecture ratée ne fait pas passer l’action pour un échec", async () => {
     client.api.admin.putYoutubeKey.mockResolvedValue({ ok: true })
     client.api.admin.streamAlerts.mockRejectedValue(new client.ApiError(502, "Bot injoignable"))
-    show()
+    render(<StreamKeys initial={EMPTY} />)
     type("Clé d’API", "macle")
     await click("Enregistrer la clé YouTube")
     expect(screen.getByRole("status").textContent).toContain("enregistrée. Recharge la page")
@@ -86,7 +68,7 @@ describe("StreamAlerts", () => {
 
   it("affiche le refus de l’API et garde la saisie", async () => {
     client.api.admin.putYoutubeKey.mockRejectedValue(new client.ApiError(422, "La plateforme refuse cette clé"))
-    show()
+    render(<StreamKeys initial={EMPTY} />)
     type("Clé d’API", "macle")
     await click("Enregistrer la clé YouTube")
     expect(screen.getByRole("status").textContent).toContain("refuse cette clé")

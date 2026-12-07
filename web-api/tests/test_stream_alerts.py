@@ -1,18 +1,25 @@
-"""Alertes live et clés depuis le site : administrateurs seulement, relais vers le bot, refus expliqués."""
+"""Streamers (droit streamers.manage) et clés (administrateurs) depuis le site : relais vers le bot, refus expliqués."""
 import pytest
 
 import bot_client
+from routes import admin as admin_routes
 
 ADMIN = {"discordId": "42", "isAdmin": True, "isRedacteur": False, "sitePermissions": []}
 STAFF = {"discordId": "43", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["admin.view", "settings.manage"]}
+STREAMERS = {"discordId": "44", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["streamers.manage"]}
 ALERT = {"platform": "twitch", "channel": "zerator", "discord_channel_id": "1542735251468591144", "role_id": None}
-ROUTES = [
+UPDATE = {"discord_channel_id": "1542735251468591144", "role_id": None, "message": "Live !", "enabled": False}
+ALERT_ROUTES = [
     ("get", "/admin/stream-alerts", None), ("post", "/admin/stream-alerts", ALERT),
-    ("delete", "/admin/stream-alerts/3", None),
+    ("patch", "/admin/stream-alerts/3", UPDATE), ("delete", "/admin/stream-alerts/3", None),
+]
+KEY_ROUTES = [
     ("put", "/admin/integrations/twitch", {"client_id": "a", "client_secret": "b"}),
     ("delete", "/admin/integrations/twitch", None),
     ("put", "/admin/integrations/youtube", {"api_key": "k"}), ("delete", "/admin/integrations/youtube", None),
 ]
+OVERVIEW = {"alerts": [], "twitch": {"configured": True, "client_id": "monid", "updated_at": None},
+            "youtube": {"configured": False, "updated_at": None}}
 
 
 def _login(client, fake_db, row):
@@ -36,23 +43,98 @@ def _bot(monkeypatch, answer):
     return sent
 
 
-@pytest.mark.parametrize("method, path, body", ROUTES)
-def test_no_site_right_is_enough(client, fake_db, monkeypatch, method, path, body):
+@pytest.mark.parametrize("method, path, body", ALERT_ROUTES + KEY_ROUTES)
+def test_settings_right_is_not_enough(client, fake_db, monkeypatch, method, path, body):
     _login(client, fake_db, STAFF)
     sent = _bot(monkeypatch, {"status": "ok"})
     r = client.request(method.upper(), path, json=body)
     assert r.status_code == 403 and sent == []
 
 
+@pytest.mark.parametrize("method, path, body", KEY_ROUTES)
+def test_keys_stay_for_administrators(client, fake_db, monkeypatch, method, path, body):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, {"status": "ok"})
+    assert client.request(method.upper(), path, json=body).status_code == 403 and sent == []
+
+
+def test_streamers_right_reads_the_list_without_the_client_id(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    _bot(monkeypatch, OVERVIEW)
+    body = client.get("/admin/stream-alerts").json()
+    assert body["twitch"] == {"configured": True, "client_id": None, "updated_at": None}
+
+
+def test_an_admin_sees_the_client_id(client, fake_db, monkeypatch):
+    _login(client, fake_db, ADMIN)
+    _bot(monkeypatch, OVERVIEW)
+    assert client.get("/admin/stream-alerts").json()["twitch"]["client_id"] == "monid"
+
+
+def test_update_relays_the_whole_card_and_explains_refusals(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, {"status": "ok"})
+    assert client.patch("/admin/stream-alerts/3", json=UPDATE).json() == {"ok": True}
+    assert sent == [("/live-alerts/3/update", {"discord_channel_id": 1542735251468591144, "role_id": None,
+                                               "message": "Live !", "enabled": False, "actor_id": 44})]
+    for answer, code in (({"status": "not_found"}, 404), ({"status": "duplicate"}, 409),
+                         ({"status": "bad_message"}, 422), ({"status": "bad_channel"}, 422), (None, 502)):
+        _bot(monkeypatch, answer)
+        assert client.patch("/admin/stream-alerts/3", json=UPDATE).status_code == code
+
+
+def test_update_needs_the_whole_card(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, {"status": "ok"})
+    assert client.patch("/admin/stream-alerts/3", json={"enabled": False}).status_code == 422
+    too_long = {**UPDATE, "message": "x" * 1001}
+    assert client.patch("/admin/stream-alerts/3", json=too_long).status_code == 422 and sent == []
+
+
+ROLES = [{"id": "900", "name": "Membre", "position": 20}, {"id": "77", "name": "Notif live", "position": 5}]
+
+
+def _ranks(monkeypatch, top_position):
+    async def fake_bot(method, path, **kw):
+        if path == "/discord/roles":
+            return {"roles": ROLES}
+        if path.endswith("/rank"):
+            return {"top_position": top_position, "is_owner": False}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(admin_routes, "_bot", fake_bot)
+
+
+def test_a_non_admin_only_pings_a_role_below_his_own(client, fake_db, monkeypatch):
+    _login(client, fake_db, STREAMERS)
+    sent = _bot(monkeypatch, {"status": "ok", "id": 3, "name": "ZeratoR"})
+    _ranks(monkeypatch, 10)
+    r = client.post("/admin/stream-alerts", json={**ALERT, "role_id": "900"})
+    assert r.status_code == 403 and sent == []
+    assert client.patch("/admin/stream-alerts/3", json={**UPDATE, "role_id": "900"}).status_code == 403 and sent == []
+    assert client.post("/admin/stream-alerts", json={**ALERT, "role_id": "77"}).status_code == 200
+    assert client.post("/admin/stream-alerts", json={**ALERT, "role_id": "1"}).status_code == 422
+
+
+def test_an_admin_picks_any_role_the_bot_accepts(client, fake_db, monkeypatch):
+    _login(client, fake_db, ADMIN)
+    sent = _bot(monkeypatch, {"status": "ok", "id": 3, "name": "ZeratoR"})
+    _ranks(monkeypatch, 0)
+    assert client.post("/admin/stream-alerts", json={**ALERT, "role_id": "900"}).status_code == 200
+    assert sent[0][1]["role_id"] == 900
+
+
 def test_admin_adds_and_removes_with_the_session_identity(client, fake_db, monkeypatch):
     _login(client, fake_db, ADMIN)
     sent = _bot(monkeypatch, {"status": "ok", "id": 3, "name": "ZeratoR"})
     assert client.post("/admin/stream-alerts", json=ALERT).json() == {"id": 3, "name": "ZeratoR"}
-    assert sent[0] == ("/live-alerts", {"platform": "twitch", "channel": "zerator",
+    assert sent[0] == ("/live-alerts", {"platform": "twitch", "channel": "zerator", "message": None,
                                         "discord_channel_id": 1542735251468591144, "role_id": None, "actor_id": 42})
     assert client.delete("/admin/stream-alerts/3").status_code == 200
     assert sent[1][0] == "/live-alerts/3/remove"
     assert not [c for c in fake_db.calls if "live_sources" in c[1] or "bot_settings" in c[1]]
+    actions = [c for c in fake_db.calls if "audit_events" in c[1]]
+    assert len(actions) == 2  # ajout et retrait notés au journal
 
 
 @pytest.mark.parametrize("answer, code", [

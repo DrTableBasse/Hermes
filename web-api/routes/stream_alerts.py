@@ -1,11 +1,14 @@
-"""Alertes Twitch et YouTube et leurs clés : administrateurs seulement, tout est relayé au bot qui valide et écrit."""
+"""Streamers (fiches d'alerte Twitch et YouTube) : droit ``streamers.manage`` ; clés des plateformes : administrateurs
+seulement. Tout est relayé au bot, qui valide et écrit."""
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 import bot_client
-from middleware.auth_middleware import get_current_user
+from actor_rank import actor_rank, outranks
+from middleware.auth_middleware import get_current_user, require_permission
+from routes import admin
 
 router = APIRouter(tags=["stream-alerts"])
 
@@ -19,7 +22,9 @@ REFUSALS = {
     "not_found": (422, "Chaîne introuvable"),
     "handle_needs_key": (422, "Un @pseudo demande la clé YouTube : colle sinon l'adresse youtube.com/channel/UC…"),
     "duplicate": (409, "Cette chaîne est déjà suivie dans ce salon"),
+    "bad_message": (422, "Message trop long (1000 caractères au plus)"),
 }
+MAX_MESSAGE = 1000
 
 
 def _admins_only(user: Optional[dict]) -> None:
@@ -47,6 +52,28 @@ class Alert(BaseModel):
     channel: str = Field(min_length=1, max_length=200)
     discord_channel_id: str = Field(pattern=r"^\d{1,20}$")
     role_id: Optional[str] = Field(default=None, pattern=r"^\d{1,20}$")
+    message: Optional[str] = Field(default=None, max_length=MAX_MESSAGE)
+
+
+class AlertUpdate(BaseModel):
+    """Corps complet : la fiche est réécrite telle quelle (rôle ``None`` : aucun ; message ``None`` ou vide : défaut)."""
+    discord_channel_id: str = Field(pattern=r"^\d{1,20}$")
+    role_id: Optional[str] = Field(pattern=r"^\d{1,20}$")
+    message: Optional[str] = Field(max_length=MAX_MESSAGE)
+    enabled: bool
+
+
+async def _check_role(user: dict, role_id: Optional[str]) -> None:
+    """Un administrateur choisit tout rôle (le bot refuse @everyone et les rôles administrateurs) ; sinon, seulement
+    un rôle strictement sous son rôle le plus haut : pas de ping d'un rôle large au-dessus de lui."""
+    if not role_id or user.get("is_admin"):
+        return
+    roles = (await admin._bot("get", "/discord/roles"))["roles"]
+    role = next((r for r in roles if r["id"] == role_id), None)
+    if role is None:
+        raise HTTPException(status_code=422, detail="Ce rôle ne peut pas être mentionné par une alerte")
+    if not outranks(await actor_rank(user), int(role["position"])):
+        raise HTTPException(status_code=403, detail="Ce rôle est au niveau du vôtre ou au-dessus : choisis-en un plus bas")
 
 
 async def _relay(path: str, payload: Optional[dict] = None) -> dict:
@@ -61,31 +88,61 @@ async def _relay(path: str, payload: Optional[dict] = None) -> dict:
 
 @router.get("/admin/stream-alerts")
 async def overview(user: dict = Depends(get_current_user)):
-    _admins_only(user)
+    require_permission(user, "streamers.manage")
     data = await bot_client.bot_get("/live-alerts")
     if data is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
+    if not user.get("is_admin"):  # l'identifiant client ne sert qu'au formulaire des clés, réservé aux administrateurs
+        data = {**data, "twitch": {**data["twitch"], "client_id": None}}
     return data
 
 
 @router.post("/admin/stream-alerts")
 async def add(body: Alert, user: dict = Depends(get_current_user)):
-    _admins_only(user)
+    require_permission(user, "streamers.manage")
+    await _check_role(user, body.role_id)
     result = await _relay("/live-alerts", {
         "platform": body.platform, "channel": body.channel,
         "discord_channel_id": int(body.discord_channel_id),
-        "role_id": int(body.role_id) if body.role_id else None, "actor_id": int(user["sub"])})
+        "role_id": int(body.role_id) if body.role_id else None, "message": body.message,
+        "actor_id": int(user["sub"])})
+    await admin._log("stream_alert_create", int(user["sub"]), None,
+                     {"platform": body.platform, "channel_id": body.discord_channel_id, "role_id": body.role_id},
+                     target_name=result["name"])
     return {"id": result["id"], "name": result["name"]}
+
+
+@router.patch("/admin/stream-alerts/{alert_id}")
+async def update(alert_id: int, body: AlertUpdate, user: dict = Depends(get_current_user)):
+    require_permission(user, "streamers.manage")
+    await _check_role(user, body.role_id)
+    result = await bot_client.bot_post(f"/live-alerts/{alert_id}/update", json={
+        "discord_channel_id": int(body.discord_channel_id),
+        "role_id": int(body.role_id) if body.role_id else None, "message": body.message,
+        "enabled": body.enabled, "actor_id": int(user["sub"])}, timeout=10)
+    if result is None:
+        raise HTTPException(status_code=502, detail="Bot injoignable")
+    if result.get("status") == "not_found":
+        raise HTTPException(status_code=404, detail="Fiche introuvable")
+    if result.get("status") != "ok":
+        code, detail = REFUSALS.get(result.get("status"), (502, "Action impossible"))
+        raise HTTPException(status_code=code, detail=detail)
+    await admin._log("stream_alert_update", int(user["sub"]), None,
+                     {"id": alert_id, "channel_id": body.discord_channel_id, "role_id": body.role_id,
+                      "enabled": body.enabled, "message_set": bool((body.message or "").strip())},
+                     target_name=f"fiche {alert_id}")
+    return {"ok": True}
 
 
 @router.delete("/admin/stream-alerts/{alert_id}")
 async def remove(alert_id: int, user: dict = Depends(get_current_user)):
-    _admins_only(user)
+    require_permission(user, "streamers.manage")
     result = await bot_client.bot_post(f"/live-alerts/{alert_id}/remove")
     if result is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
     if result.get("status") != "ok":
-        raise HTTPException(status_code=404, detail="Alerte introuvable")
+        raise HTTPException(status_code=404, detail="Fiche introuvable")
+    await admin._log("stream_alert_delete", int(user["sub"]), None, {"id": alert_id}, target_name=f"fiche {alert_id}")
     return {"ok": True}
 
 

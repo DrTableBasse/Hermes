@@ -1764,6 +1764,16 @@ class LiveAlertIn(BaseModel):
     channel: str = Field(max_length=200)
     discord_channel_id: int
     role_id: int | None = None
+    message: str | None = Field(default=None, max_length=2000)  # la limite réelle (1000) est vérifiée par live_alerts
+    actor_id: int
+
+
+class LiveAlertUpdate(BaseModel):
+    """Corps complet : chaque champ est réécrit (``role_id`` ou ``message`` à ``None`` : aucun rôle, message par défaut)."""
+    discord_channel_id: int
+    role_id: int | None
+    message: str | None = Field(max_length=2000)
+    enabled: bool
     actor_id: int
 
 
@@ -1778,7 +1788,14 @@ async def live_alerts_overview():
 async def live_alerts_add(req: LiveAlertIn):
     from utils import live_alerts
     return await live_alerts.add_alert(_get_guild(), req.platform, req.channel, req.discord_channel_id,
-                                       req.role_id, req.actor_id)
+                                       req.role_id, req.actor_id, req.message)
+
+
+@app.post("/live-alerts/{source_id}/update", dependencies=[Depends(_require_token)])
+async def live_alerts_update(source_id: int, req: LiveAlertUpdate):
+    from utils import live_alerts
+    return await live_alerts.update_alert(_get_guild(), source_id, req.discord_channel_id, req.role_id, req.message,
+                                          req.enabled, req.actor_id)
 
 
 @app.post("/live-alerts/{source_id}/remove", dependencies=[Depends(_require_token)])

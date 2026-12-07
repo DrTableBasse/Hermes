@@ -47,6 +47,7 @@ import type {
   SettingPutResult,
   StreamAlertInput,
   StreamAlerts,
+  StreamAlertUpdate,
   AdminStats,
   AdminWarn,
   ActivityDay,
@@ -325,6 +326,8 @@ export const api = {
     streamAlerts: () => request<StreamAlerts>("/admin/stream-alerts"),
     addStreamAlert: (data: StreamAlertInput) =>
       request<{ id: number; name: string }>("/admin/stream-alerts", send("POST", data)),
+    updateStreamAlert: (id: number, data: StreamAlertUpdate) =>
+      request<{ ok: boolean }>(`/admin/stream-alerts/${seg(id)}`, send("PATCH", data)),
     removeStreamAlert: (id: number) => request<{ ok: boolean }>(`/admin/stream-alerts/${seg(id)}`, send("DELETE")),
     putTwitchKeys: (client_id: string, client_secret: string) =>
       request<{ ok: boolean }>("/admin/integrations/twitch", send("PUT", { client_id, client_secret })),

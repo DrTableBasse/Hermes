@@ -62,7 +62,7 @@ Bot (interne, jeton) :
 - `GET /live-alerts` : `alerts[]` = `{id, platform, name, channel_id, role_id, message, enabled}` (ids Discord en
   texte) + statut des clés (inchangé).
 - `POST /live-alerts` : + `message: str | null` (≤ 1000).
-- `PATCH /live-alerts/{id}` (nouveau) : corps **complet** à chaque fois `{discord_channel_id, role_id (null =
+- `POST /live-alerts/{id}/update` (nouveau, même style que `/remove`) : corps **complet** à chaque fois `{discord_channel_id, role_id (null =
   aucun), message (null ou "" = défaut), enabled, actor_id}` (pas de champ partiel) ; mêmes contrôles de salon et
   de rôle qu'à l'ajout ; renvoie `{"status": "ok"}`, `not_found`, `bad_channel`, `bad_role`, `bad_message`,
   `duplicate` (le nouveau salon suit déjà cette chaîne : contrainte d'unicité).

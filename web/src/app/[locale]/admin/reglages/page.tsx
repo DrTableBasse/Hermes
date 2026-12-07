@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { SettingsPanel } from "@/components/admin/settings-panel"
-import { StreamAlerts } from "@/components/admin/stream-alerts"
+import { StreamKeys } from "@/components/admin/stream-keys"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { getAdminSettings, getDiscordChannels, getDiscordRoles, getStreamAlerts } from "@/lib/api/server"
@@ -54,9 +54,9 @@ export default async function AdminSettingsPage() {
           <SettingsPanel groups={settings.groups} channels={channels} roles={roles} isAdmin={gate.isAdmin} />
           {gate.isAdmin &&
             (streams ? (
-              <StreamAlerts initial={streams} channels={channels} roles={roles} />
+              <StreamKeys initial={streams} />
             ) : (
-              <AdminNote>Alertes Twitch et YouTube illisibles pour l’instant. Réessaie dans un moment.</AdminNote>
+              <AdminNote>Clés Twitch et YouTube illisibles pour l’instant. Réessaie dans un moment.</AdminNote>
             ))}
         </>
       )}

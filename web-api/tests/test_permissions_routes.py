@@ -124,7 +124,7 @@ def test_admin_passes_everywhere(api, session_with, method, path, perm, body):
 # ── Listes Discord (lecture seule, plusieurs droits) ─────────────────────────
 
 DISCORD_LISTS = ["/admin/discord/channels", "/admin/discord/roles"]
-DISCORD_RIGHTS = ["admin.view", "games.manage", "settings.manage", "permissions.manage"]
+DISCORD_RIGHTS = ["admin.view", "games.manage", "settings.manage", "permissions.manage", "streamers.manage"]
 
 
 @pytest.mark.parametrize("path", DISCORD_LISTS)

@@ -11,7 +11,7 @@ from middleware.auth_middleware import get_current_user, require_any_permission,
 from settings_registry import G_ROLES, ID_KINDS, SETTINGS, validate
 
 # Listes Discord en lecture seule : lues par la vue d'ensemble, Jeux, Réglages et Accès.
-DISCORD_LIST_RIGHTS = ("admin.view", "games.manage", "settings.manage", "permissions.manage")
+DISCORD_LIST_RIGHTS = ("admin.view", "games.manage", "settings.manage", "permissions.manage", "streamers.manage")
 
 # Réglages qui désignent un rôle donnant des droits : admin_role (tous les droits du site),
 # mod_role/authorized_roles (commandes du bot), rôles que le bot attribue seul (niveaux, bump).

@@ -29,7 +29,7 @@ const group = (label: string) => PERMISSION_GROUPS.find(g => g.label === label)?
 /** Préréglages composés à partir du catalogue (groupes d'affichage) ; l'utilisateur ajuste ensuite. */
 export const PRESETS: ReadonlyArray<{ label: string; permissions: readonly SitePermission[] }> = [
   { label: "Modération", permissions: group("Modération") },
-  { label: "Animation", permissions: ["events.manage", "quests.manage", "games.manage"] },
+  { label: "Animation", permissions: ["events.manage", "quests.manage", "games.manage", "streamers.manage"] },
   { label: "Contenu", permissions: ["articles.write", "articles.publish", "gallery.manage", "content.edit"] },
   { label: "Tout décocher", permissions: [] },
 ]
