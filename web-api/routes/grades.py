@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 import database as db
 from grades import clear_grades_cache, get_grades
+import journal
 from limiter import limiter
+from routes.admin import _log
 from middleware.auth_middleware import get_current_user, require_permission
 
 router = APIRouter(tags=["grades"])
@@ -40,6 +42,7 @@ async def update_grade(body: dict, slug: str = Path(pattern=r"^[a-z0-9-]{1,32}$"
         raise HTTPException(422, "Le grade « recrue » commence au niveau 1")
     if await db.fetchval("SELECT 1 FROM grades WHERE level_min = $1 AND slug <> $2", level_min, slug):
         raise HTTPException(409, "Un autre grade commence déjà à ce niveau")
+    before = await db.fetchrow("SELECT name, color, level_min FROM grades WHERE slug = $1", slug)
     try:
         updated = await db.fetchval(
             "UPDATE grades SET name = $2, color = $3, level_min = $4 WHERE slug = $1 RETURNING 1",
@@ -49,4 +52,9 @@ async def update_grade(body: dict, slug: str = Path(pattern=r"^[a-z0-9-]{1,32}$"
     if not updated:
         raise HTTPException(404, "Grade inconnu")
     clear_grades_cache()
+    pick = lambda g: {"nom": g["name"], "couleur": g["color"].upper(), "niveau minimum": g["level_min"]}
+    after = {"name": name.strip(), "color": color.upper(), "level_min": level_min}
+    details = journal.changes(pick(before) if before else {}, pick(after))
+    if details:
+        await _log("grade_update", int(user["sub"]), details=details, target_name=name.strip())
     return {"ok": True}

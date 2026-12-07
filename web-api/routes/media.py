@@ -8,6 +8,7 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser, parse_options_header
 from middleware.auth_middleware import get_current_user, require_permission
 import database as db
+from routes.admin import _log
 
 router    = APIRouter(prefix="/media", tags=["media"])
 MEDIA_DIR = Path(os.getenv('MEDIA_DIR', '/app/media'))
@@ -133,6 +134,8 @@ async def upload(request: Request, user: dict = Depends(get_current_user)):
         VALUES ($1, $2, $3, $4, $5)
     """, int(user['sub']), filename, original_name, url, len(content))
 
+    await _log("media_upload", int(user['sub']), target_name=original_name,
+               details={"nom": original_name, "type": detected_mime, "taille": len(content)})
     return {"url": url, "filename": filename}
 
 

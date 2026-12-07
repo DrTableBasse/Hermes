@@ -9,7 +9,9 @@ import bot_client
 import database as db
 from bot_client import bot_get, cached
 from grades import get_grades, public_grade
+import journal
 from limiter import limiter
+from routes.admin import _log
 from middleware.auth_middleware import get_current_user, require_permission
 
 log = logging.getLogger(__name__)
@@ -196,5 +198,11 @@ async def put_staff_profile(body: dict, user_id: int = Path(gt=0, lt=2**63),
         raise HTTPException(503, "Liste du staff indisponible")
     if user_id not in {int(m["id"]) for m in raw}:
         raise HTTPException(404, "Membre absent de l'état-major")
+    before = await db.fetchrow("SELECT motto, games FROM staff_profiles WHERE user_id = $1", user_id)
     await _save(user_id, motto, games)
+    pick = lambda motto, games: {"phrase": motto or None, "jeux": list(games or [])}
+    details = journal.changes(pick(before.get("motto"), before.get("games")) if before else pick(None, []),
+                              pick(motto, games))
+    if details:
+        await _log("staff_update", int(user["sub"]), user_id, details)
     return {"ok": True}

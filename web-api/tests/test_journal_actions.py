@@ -8,7 +8,7 @@ import pytest
 
 from journal_registry import CLASSES
 
-from tests import journal_cases_moderation, journal_cases_settings
+from tests import journal_cases_content, journal_cases_moderation, journal_cases_settings
 
 # Routes journalisées avant le chantier (relevé par différence avec l'inventaire de la spec).
 ALREADY_LOGGED: set[tuple[str, str]] = {
@@ -52,25 +52,13 @@ ALREADY_LOGGED: set[tuple[str, str]] = {
     ("PUT", "/admin/quest-templates/{template_id}"),
 }
 
-# Routes du lot 4c (contenu), pas encore faites.
-PENDING: set[tuple[str, str]] = {
-    ("DELETE", "/admin/gallery/{item_id}"),
-    ("DELETE", "/articles/{article_id}"),
-    ("DELETE", "/tags/{tag_id}"),
-    ("PATCH", "/admin/gallery/{item_id}"),
-    ("POST", "/articles"),
-    ("POST", "/media/upload"),
-    ("POST", "/tags"),
-    ("PUT", "/admin/grades/{slug}"),
-    ("PUT", "/admin/pages/{slug}"),
-    ("PUT", "/admin/staff/{user_id}"),
-    ("PUT", "/articles/{article_id}"),
-    ("PUT", "/tags/{tag_id}"),
-}
+# Tous les lots sont faits : plus aucune route en attente.
+PENDING: set[tuple[str, str]] = set()
 
 CASES: dict[tuple[str, str], object] = {
     **journal_cases_moderation.CASES,
     **journal_cases_settings.CASES,
+    **journal_cases_content.CASES,
 }
 
 
@@ -88,3 +76,4 @@ def test_gestion_routes_covered():
 @pytest.mark.parametrize("route", sorted(CASES), ids=lambda r: f"{r[0]} {r[1]}")
 def test_route_writes_audit_line(route, client, fake_db, monkeypatch):
     CASES[route](client, fake_db, monkeypatch)
+

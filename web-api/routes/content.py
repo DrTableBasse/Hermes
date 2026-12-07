@@ -569,8 +569,14 @@ async def update_page(body: dict, slug: str = Path(pattern=SLUG_PATTERN),
         _bad(f"Titre requis ({TITLE_MAX} caractères maximum, sur une ligne)")
     if not isinstance(body_md, str) or len(body_md) > BODY_MAX:
         _bad(f"Contenu requis ({BODY_MAX} caractères maximum)")
+    before = await db.fetchrow("SELECT title, body_md FROM site_pages WHERE slug = $1", slug)
     if not await db.fetchval(
             "UPDATE site_pages SET title = $2, body_md = $3, updated_by = $4, updated_at = NOW() "
             "WHERE slug = $1 RETURNING 1", slug, title.strip(), body_md, int(user["sub"])):
         raise HTTPException(404, "Page inconnue")
+    details = admin.journal.changes({"titre": before["title"] if before else None}, {"titre": title.strip()})
+    if before and (before["body_md"] or "") != body_md:
+        details = {**(details or {}), "contenu modifié": True}
+    if details:
+        await admin._log("page_update", int(user["sub"]), details=details, target_name=slug)
     return {"ok": True}

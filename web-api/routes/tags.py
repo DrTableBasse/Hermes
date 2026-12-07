@@ -4,6 +4,8 @@ from pydantic import BaseModel
 from slugify import slugify
 from middleware.auth_middleware import get_current_user, require_permission
 import database as db
+import journal
+from routes.admin import _log
 
 router = APIRouter(prefix="/tags", tags=["tags"])
 
@@ -32,7 +34,9 @@ async def create_tag(body: TagCreate, user: dict = Depends(get_current_user)):
         "INSERT INTO tags (name, slug, color) VALUES ($1, $2, $3) RETURNING id",
         body.name, slug, body.color
     )
-    return await db.fetchrow("SELECT * FROM tags WHERE id = $1", tag_id)
+    tag = await db.fetchrow("SELECT * FROM tags WHERE id = $1", tag_id)
+    await _log("tag_create", int(user['sub']), target_name=body.name, details={"nom": body.name, "couleur": body.color})
+    return tag
 
 
 @router.put("/{tag_id}")
@@ -50,10 +54,19 @@ async def update_tag(tag_id: int, body: TagUpdate, user: dict = Depends(get_curr
     if fields:
         values.append(tag_id)
         await db.execute(f"UPDATE tags SET {', '.join(fields)} WHERE id = ${i}", *values)
-    return await db.fetchrow("SELECT * FROM tags WHERE id = $1", tag_id)
+    updated = await db.fetchrow("SELECT * FROM tags WHERE id = $1", tag_id)
+    if updated:
+        pick = lambda t: {"nom": t["name"], "slug": t["slug"], "couleur": t["color"]}
+        details = journal.changes(pick(tag), pick(updated))
+        if details:
+            await _log("tag_update", int(user['sub']), details=details, target_name=updated["name"])
+    return updated
 
 
 @router.delete("/{tag_id}", status_code=204)
 async def delete_tag(tag_id: int, user: dict = Depends(get_current_user)):
     require_permission(user, "articles.publish")
+    tag = await db.fetchrow("SELECT * FROM tags WHERE id = $1", tag_id)
     await db.execute("DELETE FROM tags WHERE id = $1", tag_id)
+    if tag:
+        await _log("tag_delete", int(user['sub']), target_name=tag["name"], details={"nom": tag["name"]})

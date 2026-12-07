@@ -4,6 +4,8 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException
 from pydantic import BaseModel
 from slugify import slugify
 from middleware.auth_middleware import get_current_user, get_optional_user, require_permission
+import journal
+from routes.admin import _log
 
 router = APIRouter(prefix="/articles", tags=["articles"])
 
@@ -22,6 +24,14 @@ class ArticleUpdate(BaseModel):
     cover_image_url: Optional[str] = None
     published:       Optional[bool] = None
     tag_ids:         Optional[list[int]] = None
+
+
+def _status(published: bool) -> str:
+    return "publié" if published else "brouillon"
+
+
+def _summary(article) -> dict:
+    return {"titre": article['title'], "statut": _status(article['published'])}
 
 
 async def _enrich_articles(rows: list) -> list:
@@ -168,6 +178,8 @@ async def create_article(body: ArticleCreate,
             [(article_id, tid) for tid in body.tag_ids]
         )
     article = await db.fetchrow("SELECT * FROM articles WHERE id = $1", article_id)
+    await _log("article_create", int(user['sub']), target_name=article['title'],
+               details={"titre": article['title'], "statut": _status(article['published']), "slug": article['slug']})
     return await _article_with_tags(article)
 
 
@@ -209,6 +221,11 @@ async def update_article(article_id: int, body: ArticleUpdate,
             )
 
     updated = await db.fetchrow("SELECT * FROM articles WHERE id = $1", article_id)
+    details = journal.changes(_summary(article), _summary(updated))
+    if updated['content'] != article['content']:
+        details = {**(details or {}), "contenu modifié": True}
+    if details:
+        await _log("article_update", int(user['sub']), details=details, target_name=updated['title'])
     return await _article_with_tags(updated)
 
 
@@ -222,3 +239,5 @@ async def delete_article(article_id: int, user: dict = Depends(get_current_user)
     if str(article['author_id']) != user['sub'] and not user.get('is_admin'):
         raise HTTPException(status_code=403, detail="Accès interdit")
     await db.execute("DELETE FROM articles WHERE id = $1", article_id)
+    await _log("article_delete", int(user['sub']), target_name=article['title'],
+               details={**_summary(article), "slug": article['slug']})

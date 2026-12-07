@@ -257,7 +257,8 @@ def test_page_update(client, fake_db, as_user):
     fake_db.on("UPDATE site_pages", 1)
     r = client.put("/admin/pages/reglement", json={"title": " Règlement ", "body_md": "<b>x</b>"})
     assert r.status_code == 200
-    assert fake_db.calls[-1][2] == ("reglement", "Règlement", "<b>x</b>", 42)  # stocké brut
+    update = next(c for c in fake_db.calls if "UPDATE site_pages" in c[1])
+    assert update[2] == ("reglement", "Règlement", "<b>x</b>", 42)  # stocké brut
 
 
 def test_page_update_unknown_404(client, fake_db, as_user):
@@ -295,7 +296,8 @@ def test_grade_update(client, fake_db, as_user):
     grades._cache = (1e12, [])  # un cache présent doit être vidé
     r = client.put("/admin/grades/caporal", json={"name": " Caporal ", "color": "#3bd16f", "level_min": 4})
     assert r.status_code == 200 and grades._cache is None
-    assert fake_db.calls[-1][2] == ("caporal", "Caporal", "#3BD16F", 4)
+    update = next(c for c in fake_db.calls if "UPDATE grades" in c[1])
+    assert update[2] == ("caporal", "Caporal", "#3BD16F", 4)
 
 
 def _levels(fake_db):

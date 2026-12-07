@@ -111,6 +111,19 @@ KIND_OF_ACTION: dict[str, str] = {
     "twitch_keys_clear": "setting",
     "youtube_key_set": "setting",
     "youtube_key_clear": "setting",
+    # Contenu (articles.py, tags.py, media.py, content.py pages, grades.py, staff.py, galerie)
+    "article_create": "content",
+    "article_update": "content",
+    "article_delete": "content",
+    "tag_create": "content",
+    "tag_update": "content",
+    "tag_delete": "content",
+    "media_upload": "content",
+    "page_update": "content",
+    "grade_update": "content",
+    "staff_update": "content",
+    "gallery_update": "content",
+    "gallery_delete": "content",
 }
 
 
@@ -597,15 +610,23 @@ async def list_gallery_admin(user: dict = Depends(get_current_user),
     return {"items": [{**gallery._item(r), "hidden": bool(r["hidden"])} for r in rows]}
 
 
+def _gallery_name(row, item_id: int) -> str:
+    return (row.get("caption") if row else None) or f"élément {item_id}"
+
+
 @router.patch("/gallery/{item_id}")
 async def set_gallery_hidden(item_id: int, body: GalleryVisibility,
                              user: dict = Depends(get_current_user)):
     require_permission(user, "gallery.manage")
+    before = await db.fetchrow("SELECT caption, hidden FROM gallery_items WHERE id = $1", item_id)
     row = await db.fetchrow(
         "UPDATE gallery_items SET hidden = $1 WHERE id = $2 RETURNING id", body.hidden, item_id)
     if not row:
         raise HTTPException(status_code=404, detail="Élément introuvable")
     invalidate_hidden_gallery()
+    details = journal.changes({"masqué": bool(before.get("hidden")) if before else None}, {"masqué": body.hidden})
+    if details:
+        await _log("gallery_update", int(user["sub"]), details=details, target_name=_gallery_name(before, item_id))
     return {"id": item_id, "hidden": body.hidden}
 
 
@@ -613,10 +634,12 @@ async def set_gallery_hidden(item_id: int, body: GalleryVisibility,
 async def delete_gallery_item(item_id: int, user: dict = Depends(get_current_user)):
     require_permission(user, "gallery.manage")
     row = await db.fetchrow(
-        "DELETE FROM gallery_items WHERE id = $1 RETURNING file_name", item_id)
+        "DELETE FROM gallery_items WHERE id = $1 RETURNING file_name, caption", item_id)
     if not row:
         raise HTTPException(status_code=404, detail="Élément introuvable")
     invalidate_hidden_gallery()
+    await _log("gallery_delete", int(user["sub"]), details={"titre": _gallery_name(row, item_id)},
+               target_name=_gallery_name(row, item_id))
     if row["file_name"]:
         try:
             # .name : le nom vient de la base, jamais un chemin hors du dossier.
