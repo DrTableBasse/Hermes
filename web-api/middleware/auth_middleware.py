@@ -1,6 +1,7 @@
 from typing import Optional
 from fastapi import Cookie, HTTPException
 import database as db
+import journal
 from permissions import PERMISSIONS
 
 _SESSION_QUERY = """
@@ -9,6 +10,16 @@ _SESSION_QUERY = """
     JOIN "user" u ON u.id = s."userId"
     WHERE s.token = $1 AND s."expiresAt" > NOW()
 """
+
+
+def _note_identity(discord_id) -> None:
+    """Pose l'identité dans le porteur du journal (lu par le middleware en fin de requête)."""
+    holder = journal.current.get()
+    if holder is not None:
+        try:
+            holder["user_id"] = int(discord_id)
+        except (TypeError, ValueError):
+            pass
 
 
 async def _fetch_session(session_token: str) -> Optional[dict]:
@@ -34,6 +45,7 @@ async def get_current_user(
     user = await _fetch_session(session_token)
     if not user:
         raise HTTPException(status_code=401, detail="Session invalide ou expirée")
+    _note_identity(user["sub"])
     return user
 
 
@@ -42,7 +54,10 @@ async def get_optional_user(
 ) -> Optional[dict]:
     if not session_token:
         return None
-    return await _fetch_session(session_token)
+    user = await _fetch_session(session_token)
+    if user:
+        _note_identity(user["sub"])
+    return user
 
 
 def has_permission(user: Optional[dict], perm: str) -> bool:

@@ -20,6 +20,8 @@ setup_file_logging("web-api")
 import database as db
 import health_watch
 import push_jobs
+import journal
+from journal_middleware import RequestJournal
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
 from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod, modsuite, shop, voice_rooms, birthdays, community_events, stream_alerts
 
@@ -30,10 +32,15 @@ async def lifespan(app: FastAPI):
     # Tâches de fond (surveillance du bot, notifications de la cloche) ; coupées par les tests.
     tasks = []
     if os.getenv("HERMES_BACKGROUND_TASKS", "1") != "0":
-        tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop())]
+        tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop()),
+                 asyncio.create_task(journal.journal_loop())]
     yield
     for task in tasks:
         task.cancel()
+    try:  # dernier vidage du journal : ne doit jamais empêcher l'arrêt
+        await journal.flush_once()
+    except Exception:
+        pass
     await db.close_pool()
 
 
@@ -100,6 +107,9 @@ app.include_router(push.router)
 app.include_router(birthdays.router)
 app.include_router(community_events.router)
 app.mount("/media", MediaFiles(directory="/app/media"), name="media")
+
+# Ajouté en dernier : le plus externe, il voit aussi les 429 et les 500.
+app.add_middleware(RequestJournal)
 
 
 @app.get("/health")

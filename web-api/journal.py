@@ -58,6 +58,11 @@ def queue_size() -> int:
     return len(_queue)
 
 
+def pending() -> list[dict]:
+    """Lignes en attente d'écriture (tests)."""
+    return list(_queue)
+
+
 def dropped_count() -> int:
     return _dropped
 
