@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   'permissions.manage': 'Gérer les accès',
   'settings.manage': 'Modifier les réglages et les commandes',
   'analytics.view': "Voir l'analytique",
+  'journal.view': 'Voir le journal du site',
 } as const satisfies Record<string, string>
 
 export type SitePermission = keyof typeof PERMISSIONS
@@ -61,5 +62,5 @@ export const PERMISSION_GROUPS: ReadonlyArray<{ label: string; permissions: read
     permissions: ['articles.write', 'articles.publish', 'gallery.manage', 'content.edit', 'quests.manage', 'games.manage', 'events.manage', 'streamers.manage'],
   },
   { label: 'Serveur', permissions: ['roles.manage', 'members.roles', 'channels.manage'] },
-  { label: 'Administration', permissions: ['admin.view', 'permissions.manage', 'settings.manage', 'analytics.view'] },
+  { label: 'Administration', permissions: ['admin.view', 'permissions.manage', 'settings.manage', 'analytics.view', 'journal.view'] },
 ]

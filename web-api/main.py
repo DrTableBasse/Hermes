@@ -23,6 +23,7 @@ import push_jobs
 import journal
 from journal_middleware import RequestJournal
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
+from routes import journal as journal_routes
 from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod, modsuite, shop, voice_rooms, birthdays, community_events, stream_alerts
 
 
@@ -77,6 +78,7 @@ app.include_router(tags.router)
 app.include_router(media.router)
 app.include_router(admin.router)
 app.include_router(audit.router)
+app.include_router(journal_routes.router)
 app.include_router(access.router)
 app.include_router(roles.router)
 app.include_router(xp.router)

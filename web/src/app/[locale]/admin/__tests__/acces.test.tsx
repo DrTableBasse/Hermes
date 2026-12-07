@@ -140,7 +140,7 @@ describe("page /admin/acces", () => {
     render(await AdminAccessPage())
     const r = region("Rédacteur")
     for (const g of ["Modération", "Contenu", "Serveur", "Administration"]) expect(r.getByRole("group", { name: g })).toBeTruthy()
-    expect(r.getAllByRole("checkbox")).toHaveLength(19)
+    expect(r.getAllByRole("checkbox")).toHaveLength(20)
     const write = r.getByRole("checkbox", { name: "Écrire des articles" }) as HTMLInputElement
     expect(write.checked).toBe(true)
     expect(write.disabled).toBe(false)

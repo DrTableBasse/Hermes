@@ -1,0 +1,107 @@
+"""Lecture du journal du site : droit journal.view, requêtes réservées aux administrateurs."""
+import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+PARIS = ZoneInfo("Europe/Paris")
+RID = uuid.uuid4()
+
+
+def _action(**over):
+    row = {
+        "id": 1, "occurred_at": datetime(2026, 12, 7, 10, 0, tzinfo=PARIS), "kind": "sanction",
+        "action": "ban", "source": "site", "actor_id": 42, "actor_name": "Kéfir", "target_id": 7,
+        "target_name": "Troll", "channel_id": None, "channel_name": None, "success": True,
+        "details": {"reason": "spam"}, "request_id": RID,
+    }
+    row.update(over)
+    return row
+
+
+def _req(**over):
+    row = {
+        "id": RID, "occurred_at": datetime(2026, 12, 7, 10, 0, tzinfo=PARIS), "method": "POST",
+        "path": "/admin/x", "route": "/admin/x", "query": None, "status": 200, "duration_ms": 12,
+        "user_id": 42, "user_name": "Kéfir", "ip": "1.2.3.4", "user_agent": "UA", "body": {"a": 1},
+    }
+    row.update(over)
+    return row
+
+
+def test_actions_requires_journal_view(client, fake_db, session_with):
+    session_with({"moderation.view"})
+    assert client.get("/admin/journal/actions").status_code == 403
+    assert client.get("/admin/journal/actions/facets").status_code == 403
+    assert client.get("/admin/journal/actions.csv").status_code == 403
+
+
+def test_actions_hide_request_id_for_non_admin(client, fake_db, session_with):
+    session_with({"journal.view"})
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_action()])
+    r = client.get("/admin/journal/actions")
+    assert r.status_code == 200
+    ev = r.json()["events"][0]
+    assert "request_id" not in ev and ev["action"] == "ban"
+    assert r.json()["total"] == 1 and r.json()["pages"] == 1
+    sql, args = [(c[1], c[2]) for c in fake_db.calls if c[0] == "fetch"][0]
+    assert "source = ANY" in sql and ["site"] in args
+
+
+def test_actions_request_id_for_admin_and_source_forced(client, fake_db, admin_session):
+    fake_db.on("count(*)", 1)
+    fake_db.on("from audit_events", [_action()])
+    r = client.get("/admin/journal/actions?source=hermes")
+    assert r.json()["events"][0]["request_id"] == str(RID)
+    args = [c[2] for c in fake_db.calls if c[0] == "fetch"][0]
+    assert ["site"] in args and ["hermes"] not in args
+
+
+def test_requests_admin_only(client, fake_db, session_with):
+    session_with({"journal.view"})
+    assert client.get("/admin/journal/requests").status_code == 403
+    assert client.get("/admin/journal/requests.csv").status_code == 403
+
+
+def test_requests_shape(client, fake_db, admin_session):
+    fake_db.on("count(*)", 1)
+    fake_db.on("from site_requests", [_req()])
+    j = client.get("/admin/journal/requests").json()
+    assert j["requests"][0]["id"] == str(RID) and j["requests"][0]["user_id"] == "42"
+    assert j["requests"][0]["ip"] == "1.2.3.4" and j["total"] == 1
+
+
+def test_requests_filters_in_params(client, fake_db, admin_session):
+    r = client.get(f"/admin/journal/requests?method=post&status=4xx&user=Ké'fir&route=/a'b&q=x'y&request_id={RID}&from=2026-12-01")
+    assert r.status_code == 200
+    sql, args = [(c[1], c[2]) for c in fake_db.calls if c[0] == "fetch"][0]
+    for value in ("POST", "/a'b", "%Ké'fir%", "%x'y%", RID):
+        assert value in args
+    assert "'" not in sql and "Ké" not in sql and "4xx" not in sql
+
+
+def test_requests_status_class_validated(client, fake_db, admin_session):
+    assert client.get("/admin/journal/requests?status=6xx").status_code == 422
+    assert client.get("/admin/journal/requests?method=TRACE").status_code == 422
+    assert client.get("/admin/journal/requests?request_id=nope").status_code == 422
+
+
+def test_csv_formula_escaped(client, fake_db, admin_session):
+    fake_db.on("from audit_events", [_action(actor_name="=cmd()")])
+    fake_db.on("from site_requests", [_req(path="=HYPERLINK(1)")])
+    assert "'=cmd()" in client.get("/admin/journal/actions.csv").text
+    assert "'=HYPERLINK(1)" in client.get("/admin/journal/requests.csv").text
+
+
+def test_facets_shape(client, fake_db, admin_session):
+    import routes.journal as jr
+    jr._facets_cache.update(at=0.0, value=None)
+    fake_db.on("select distinct action", [{"action": "ban"}])
+    fake_db.on("distinct on (actor_id)", [{"id": 42, "name": "Kéfir"}])
+    assert client.get("/admin/journal/actions/facets").json() == {
+        "actions": ["ban"], "actors": [{"id": "42", "name": "Kéfir"}]}
+
+
+def test_catalog_has_journal_view_last():
+    from permissions import PERMISSIONS
+    assert list(PERMISSIONS)[-1] == "journal.view"

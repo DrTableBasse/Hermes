@@ -24,4 +24,5 @@ PERMISSIONS: dict[str, str] = {
     "permissions.manage": "Gérer les accès",
     "settings.manage": "Modifier les réglages et les commandes",
     "analytics.view": "Voir l'analytique",
+    "journal.view": "Voir le journal du site",
 }
