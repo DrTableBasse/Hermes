@@ -247,6 +247,8 @@ async def on_app_command_completion(interaction: discord.Interaction, command: d
     if interaction.user.bot:
         return
     await record_command(interaction, command, success=True)
+    if command.name == 'confess':
+        return  # anonymat : ni compteur (/audit montre la dernière commande), ni succès
     try:
         await command_stats_manager.increment(interaction.user.id, command.name)
         notifier = bot.get_cog('AchievementsNotifier')
@@ -256,7 +258,7 @@ async def on_app_command_completion(interaction: discord.Interaction, command: d
                 interaction.user.id,
             ) or 0
             to_check = [('commands_used', int(total_cmds))]
-            if command.name in ('blague', 'confess'):
+            if command.name == 'blague':
                 cmd_count = await db_manager.fetchval(
                     "SELECT COALESCE(usage_count, 0) FROM user_command_stats"
                     " WHERE user_id = $1 AND command_name = $2",

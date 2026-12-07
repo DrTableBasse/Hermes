@@ -81,16 +81,9 @@ def _is_id(value: str) -> bool:
     return value.isascii() and value.isdigit() and int(value) <= MAX_BIGINT
 
 
-# Confessions (/confess) : anonymes pour tous sauf les administrateurs (choix du propriétaire,
-# 2026-12-07). Pour les autres, auteur, salon et texte sont retirés, et les confessions sont
-# exclues de toute recherche par auteur, salon ou texte (sinon le filtre trahirait l'auteur).
+# Confessions (/confess) : visibles des seuls administrateurs (choix du propriétaire, 2026-12-07).
+# Pour les autres elles n'existent pas : même anonymisée, une ligne datée permettrait un recoupement.
 CONFESSION_SQL = "(kind = 'command' AND action = '/confess')"
-ANONYMOUS = "Anonyme"
-MASK = "[masqué]"
-
-
-def is_confession(r: Mapping[str, Any]) -> bool:
-    return r["kind"] == "command" and r["action"] == "/confess"
 
 
 def build_audit_filters(
@@ -99,14 +92,12 @@ def build_audit_filters(
     """Construit la clause ``WHERE`` (vide si aucun filtre) et ses arguments positionnels.
 
     ``search_details=False`` : la recherche ``q`` ignore ``details`` (texte des messages).
-    ``confessions_visible=False`` : une recherche par auteur, salon ou texte exclut les confessions.
+    ``confessions_visible=False`` : les confessions sont exclues.
     """
     clauses: list[str] = []
     args: list[Any] = []
 
-    if not confessions_visible and any(
-        (params.get(name) or "").strip() for name in ("actor", "channel_id", "q")
-    ):
+    if not confessions_visible:
         clauses.append(f"NOT {CONFESSION_SQL}")
 
     def add(template: str, value: Any) -> None:
@@ -186,33 +177,11 @@ CONTENT_KEYS_BY_KIND: dict[str, frozenset] = {
 }
 
 
-def _event(r: Mapping[str, Any], *, with_content: bool = True, is_admin: bool = True) -> dict:
+def _event(r: Mapping[str, Any], *, with_content: bool = True) -> dict:
     details = _details(r["details"])
     hidden = None if with_content else CONTENT_KEYS_BY_KIND.get(r["kind"])
     if hidden:
         details = {k: v for k, v in details.items() if k not in hidden}
-    if not is_admin and is_confession(r):
-        # Liste blanche : rien d'autre que les noms d'options (masquées) et le refus.
-        options = details.get("options")
-        safe: dict = {"options": {k: MASK for k in options}} if isinstance(options, dict) else {}
-        if isinstance(details.get("refus"), str):
-            safe["refus"] = details["refus"]
-        details = safe
-        return {
-            "id": r["id"],
-            "occurred_at": r["occurred_at"].isoformat(),
-            "kind": r["kind"],
-            "action": r["action"],
-            "source": r["source"],
-            "actor_id": None,
-            "actor_name": ANONYMOUS,
-            "target_id": None,
-            "target_name": None,
-            "channel_id": None,
-            "channel_name": None,
-            "success": bool(r["success"]),
-            "details": details,
-        }
     return {
         "id": r["id"],
         "occurred_at": r["occurred_at"].isoformat(),
@@ -252,7 +221,7 @@ async def list_audit(request: Request, page: int = Query(1, ge=1), user: dict = 
         *args, PAGE_SIZE, (page - 1) * PAGE_SIZE,
     )
     return {
-        "events": [_event(r, with_content=with_content, is_admin=is_admin) for r in rows],
+        "events": [_event(r, with_content=with_content) for r in rows],
         "total": total,
         "page": page,
         "pages": max(1, -(-total // PAGE_SIZE)),
@@ -276,7 +245,7 @@ async def export_audit_csv(request: Request, user: dict = Depends(get_current_us
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(CSV_HEADER)
     for r in rows:
-        e = _event(r, with_content=with_content, is_admin=is_admin)
+        e = _event(r, with_content=with_content)
         writer.writerow([
             r["occurred_at"].astimezone(PARIS).strftime("%Y-%m-%d %H:%M:%S"),
             csv_cell(e["kind"]),

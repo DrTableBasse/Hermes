@@ -1,4 +1,5 @@
 """Lecture du journal du site : droit journal.view, requêtes réservées aux administrateurs."""
+import pytest
 import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -166,16 +167,27 @@ def _confession(**over):
     return _action(**row)
 
 
-def test_confession_anonymous_for_non_admin(client, fake_db, session_with):
+NOT_CONFESSION = "NOT (kind = 'command' AND action = '/confess')"
+
+
+@pytest.mark.parametrize("url", [
+    "/admin/journal/actions?origine=discord", "/admin/journal/actions.csv?origine=discord",
+    "/admin/journal/actions?origine=discord&actor=42",
+])
+def test_confessions_do_not_exist_for_non_admin(client, fake_db, session_with, url):
+    """Aucune ligne, même anonyme : son heure suffirait à recouper l'auteur."""
     session_with({"journal.view"})
-    fake_db.on("count(*)", 1)
-    fake_db.on("from audit_events", [_confession()])
-    ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
-    assert ev["actor_id"] is None and ev["actor_name"] == "Anonyme"
-    assert ev["channel_id"] is None and ev["channel_name"] is None
-    assert ev["details"] == {"options": {"message": "[masqué]"}}
-    csv_text = client.get("/admin/journal/actions.csv?origine=discord").text
-    assert "Kéfir" not in csv_text and "aveu" not in csv_text and "Anonyme" in csv_text
+    assert client.get(url).status_code == 200
+    queries = [c[1] for c in fake_db.calls if "from audit_events" in c[1].lower()]
+    assert queries and all(NOT_CONFESSION in q for q in queries)
+
+
+@pytest.mark.parametrize("url", ["/admin/audit", "/admin/audit.csv"])
+def test_confessions_do_not_exist_on_admin_audit_for_non_admin(client, fake_db, session_with, url):
+    session_with({"moderation.view", "moderation.content"})
+    assert client.get(url).status_code == 200
+    queries = [c[1] for c in fake_db.calls if "from audit_events" in c[1].lower()]
+    assert queries and all(NOT_CONFESSION in q for q in queries)
 
 
 def test_confession_visible_to_admin(client, fake_db, admin_session):
@@ -184,42 +196,7 @@ def test_confession_visible_to_admin(client, fake_db, admin_session):
     ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
     assert ev["actor_id"] == "42" and ev["actor_name"] == "Kéfir"
     assert ev["details"] == {"options": {"message": "aveu"}}
-
-
-def test_confession_excluded_from_author_search_for_non_admin(client, fake_db, session_with):
-    session_with({"journal.view"})
-    for query in ("actor=42", "q=K%C3%A9fir", "channel_id=300"):
-        fake_db.calls.clear()
-        assert client.get(f"/admin/journal/actions?origine=discord&{query}").status_code == 200
-        sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
-        assert "NOT (kind = 'command' AND action = '/confess')" in sql
-    fake_db.calls.clear()
-    client.get("/admin/journal/actions?origine=discord")
-    sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
-    assert "/confess" not in sql
-
-
-def test_confession_search_open_to_admin(client, fake_db, admin_session):
-    client.get("/admin/journal/actions?origine=discord&actor=42")
-    sql = [c[1] for c in fake_db.calls if c[0] == "fetch"][0]
-    assert "/confess" not in sql
-
-
-def test_confession_anonymous_on_admin_audit(client, fake_db, session_with):
-    session_with({"moderation.view", "moderation.content"})
-    fake_db.on("count(*)", 1)
-    fake_db.on("from audit_events", [_confession()])
-    ev = client.get("/admin/audit").json()["events"][0]
-    assert ev["actor_name"] == "Anonyme" and ev["details"]["options"]["message"] == "[masqué]"
-    assert "Kéfir" not in client.get("/admin/audit.csv").text
-
-
-def test_confession_details_whitelisted_for_non_admin(client, fake_db, session_with):
-    session_with({"journal.view"})
-    fake_db.on("count(*)", 1)
-    fake_db.on("from audit_events", [_confession(details={"options": "aveu", "refus": "droits insuffisants", "x": "Kéfir"})])
-    ev = client.get("/admin/journal/actions?origine=discord").json()["events"][0]
-    assert ev["details"] == {"refus": "droits insuffisants"}
+    assert not any("/confess" in c[1] for c in fake_db.calls)
 
 
 def test_audit_facets_exclude_confession_channels(client, fake_db, session_with):
@@ -228,4 +205,4 @@ def test_audit_facets_exclude_confession_channels(client, fake_db, session_with)
     session_with({"moderation.view"})
     assert client.get("/admin/audit/facets").status_code == 200
     channel_sql = [c[1] for c in fake_db.calls if c[0] == "fetch" and "distinct on (channel_id)" in c[1].lower()][0]
-    assert "NOT (kind = 'command' AND action = '/confess')" in channel_sql
+    assert NOT_CONFESSION in channel_sql

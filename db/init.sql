@@ -467,10 +467,9 @@ INSERT INTO achievements (name, description, icon, condition_type, condition_val
 ('Citoyen Exemplaire',     'Passer 90 jours sans avertissement',               '✨', 'warn_free_days',         90,    30),
 ('Champion de Discipline', 'Passer 180 jours sans avertissement',              '🛡️', 'warn_free_days',         180,   60),
 ('Rédemption',             'Avoir tous ses avertissements supprimés',          '🌟', 'warns_cleared',          1,     40),
--- Easter Eggs (3)
+-- Easter Eggs (2)
 ('Passionné Anime',        'Utiliser /blague 25 fois',                        '🎌', 'blague_count',           25,    15),
-('Blagueur du Serveur',    'Utiliser /blague 50 fois',                        '😂', 'blague_count',           50,    15),
-('Confesseur Secret',      'Utiliser /confess 5 fois',                        '🤐', 'confess_count',          5,     20)
+('Blagueur du Serveur',    'Utiliser /blague 50 fois',                        '😂', 'blague_count',           50,    15)
 ON CONFLICT DO NOTHING;
 
 -- ─── Bump stats ──────────────────────────────────────────────────

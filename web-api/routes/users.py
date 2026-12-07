@@ -36,9 +36,6 @@ async def _check_achievements(user_id: int, total_messages: int, voice_hours: fl
     blague_count = await db.fetchval(
         "SELECT COALESCE(usage_count, 0) FROM user_command_stats WHERE user_id = $1 AND command_name = 'blague'", user_id
     ) or 0
-    confess_count = await db.fetchval(
-        "SELECT COALESCE(usage_count, 0) FROM user_command_stats WHERE user_id = $1 AND command_name = 'confess'", user_id
-    ) or 0
     bump_count = await db.fetchval(
         "SELECT COALESCE(bump_count, 0) FROM user_bump_stats WHERE user_id = $1", user_id
     ) or 0
@@ -116,8 +113,6 @@ async def _check_achievements(user_id: int, total_messages: int, voice_hours: fl
             earned = commands_used >= val
         elif ct == 'blague_count':
             earned = blague_count >= val
-        elif ct == 'confess_count':
-            earned = confess_count >= val
         elif ct == 'bumps':
             earned = bump_count >= val
         elif ct == 'invites':

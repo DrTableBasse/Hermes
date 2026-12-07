@@ -77,7 +77,7 @@ def _action_filters(request: Request, is_admin: bool) -> tuple[str, list]:
 
 
 def _action_row(r: Any, is_admin: bool) -> dict:
-    e = _event(r, is_admin=is_admin)
+    e = _event(r)
     if is_admin:
         e["request_id"] = None if r["request_id"] is None else str(r["request_id"])
     return e
@@ -149,7 +149,7 @@ async def export_actions_csv(request: Request, user: dict = Depends(get_current_
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
     writer.writerow(CSV_HEADER)
     for r in rows:
-        e = _event(r, is_admin=is_admin)
+        e = _event(r)
         writer.writerow([
             r["occurred_at"].astimezone(PARIS).strftime("%Y-%m-%d %H:%M:%S"),
             csv_cell(e["kind"]), csv_cell(e["action"]), csv_cell(e["source"]),

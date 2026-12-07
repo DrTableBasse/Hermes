@@ -130,14 +130,6 @@ JOIN achievements a ON a.condition_type = 'blague_count' AND cs.usage_count >= a
 WHERE cs.command_name = 'blague'
 ON CONFLICT DO NOTHING;
 
--- 19. confess_count
-INSERT INTO user_achievements (user_id, achievement_id)
-SELECT cs.user_id, a.id
-FROM user_command_stats cs
-JOIN achievements a ON a.condition_type = 'confess_count' AND cs.usage_count >= a.condition_value
-WHERE cs.command_name = 'confess'
-ON CONFLICT DO NOTHING;
-
 -- 20. bumps
 INSERT INTO user_achievements (user_id, achievement_id)
 SELECT b.user_id, a.id
