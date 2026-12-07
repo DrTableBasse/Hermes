@@ -201,7 +201,7 @@ function ActionsTab({
   }
 
   const actionValue = filters.action?.length === 1 ? filters.action[0] : ""
-  const title = discord ? "Actions sur Discord" : "Actions"
+  const title = discord ? "Actions sur Discord" : "Actions du site"
   const actionOptions = section ? knownActions.filter(a => sectionOf(a) === section) : [...knownActions]
   if (actionValue && !actionOptions.includes(actionValue)) actionOptions.push(actionValue)
 

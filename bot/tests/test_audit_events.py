@@ -260,3 +260,18 @@ def test_dm_interaction_has_no_channel(monkeypatch):
     asyncio.run(audit_events.record_interaction(
         _inter(discord.InteractionType.component, {"custom_id": "b", "component_type": 2}, guild=False)))
     assert calls[0]["channel_id"] is None
+
+
+def test_modal_masks_french_secret_labels_and_reads_ui_label():
+    modal = NS(title="Clés", children=[
+        NS(custom_id="p", label="Mot de passe"),
+        NS(custom_id=None, label=None, text="Ta clé", component=NS(custom_id="k")),
+        NS(custom_id=None, label=None, text="Pseudo", component=NS(custom_id="n")),
+    ])
+    data = {"custom_id": "keys", "components": [
+        {"type": 1, "components": [{"type": 4, "custom_id": "p", "value": "hunter2"}]},
+        {"type": 18, "component": {"type": 4, "custom_id": "k", "value": "abc"}},
+        {"type": 18, "component": {"type": 4, "custom_id": "n", "value": "Bob"}},
+    ]}
+    _, details = audit_events.describe_interaction(_inter(discord.InteractionType.modal_submit, data, modal=modal))
+    assert details["champs"] == {"Mot de passe": "[masqué]", "Ta clé": "[masqué]", "Pseudo": "Bob"}

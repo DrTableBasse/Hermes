@@ -269,6 +269,10 @@ def _message_rows(sql, *args):
          "details": {"count": 2, "messages": [{"content": "motsecret"}]}},
         {**base, "id": 4, "kind": "sanction", "action": "kick",
          "details": {"reason": "spam"}},
+        {**base, "id": 5, "kind": "content", "action": "comment_delete", "source": "site",
+         "details": {"article": 12, "texte": "motsecret"}},
+        {**base, "id": 6, "kind": "interaction", "action": "formulaire", "source": "hermes",
+         "details": {"custom_id": "ticket:open", "champs": {"Sujet": "motsecret"}}},
     ]
 
 
@@ -284,6 +288,8 @@ def test_audit_hides_message_text_without_content_right(api, session_with, fake_
     assert events[2] == {"message_id": 9}
     assert events[3] == {"count": 2}
     assert events[4] == {"reason": "spam"}
+    assert events[5] == {"article": 12}
+    assert events[6] == {"custom_id": "ticket:open"}
     csv = api.get("/admin/audit.csv")
     assert csv.status_code == 200 and "motsecret" not in csv.text
 

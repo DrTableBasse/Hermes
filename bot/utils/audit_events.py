@@ -14,7 +14,7 @@ MASKED_COMMANDS: frozenset = frozenset({"confess"})
 # Tout est gardé (choix du propriétaire) : 4000 = taille d'un champ de formulaire Discord.
 MAX_VALUE_LEN = 4000
 MASK = "[masqué]"
-SENSITIVE_WORDS = ("secret", "password", "token", "key")
+SENSITIVE_WORDS = ("secret", "password", "token", "key", "mot de passe", "mdp", "jeton", "clé")
 # Types de composants Discord : 2 = bouton, 3 et 5 à 8 = menus de choix.
 COMPONENT_BUTTON = 2
 
@@ -293,9 +293,12 @@ def modal_fields(interaction, data: dict) -> tuple[Optional[str], dict]:
     labels: dict = {}
     if modal is not None:
         for child in _walk(getattr(modal, "children", None)):
-            cid, label = getattr(child, "custom_id", None), getattr(child, "label", None)
-            if cid and label:
-                labels[cid] = str(label)
+            # TextInput porte label ; ui.Label (discord.py 2.6+) porte text et son composant.
+            inner = getattr(child, "component", None)
+            cid = getattr(child, "custom_id", None) or getattr(inner, "custom_id", None)
+            label = getattr(child, "label", None) or getattr(child, "text", None)
+            if cid and isinstance(label, str) and label and cid not in labels:
+                labels[cid] = label
     fields: dict = {}
     for comp in _walk(data.get("components")):
         if not isinstance(comp, dict) or not comp.get("custom_id"):

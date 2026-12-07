@@ -158,10 +158,19 @@ def _opt_str(value: Any) -> Optional[str]:
     return None if value is None else str(value)
 
 
+# Contenus de membres réservés à ``moderation.content`` sur /admin/audit, par kind.
+CONTENT_KEYS_BY_KIND: dict[str, frozenset] = {
+    "message": MESSAGE_TEXT_KEYS,
+    "content": frozenset({"texte"}),  # texte d'un commentaire supprimé par le staff
+    "interaction": frozenset({"champs"}),  # réponses aux formulaires Discord
+}
+
+
 def _event(r: Mapping[str, Any], *, with_content: bool = True) -> dict:
     details = _details(r["details"])
-    if not with_content and r["kind"] == "message":
-        details = {k: v for k, v in details.items() if k not in MESSAGE_TEXT_KEYS}
+    hidden = None if with_content else CONTENT_KEYS_BY_KIND.get(r["kind"])
+    if hidden:
+        details = {k: v for k, v in details.items() if k not in hidden}
     return {
         "id": r["id"],
         "occurred_at": r["occurred_at"].isoformat(),
