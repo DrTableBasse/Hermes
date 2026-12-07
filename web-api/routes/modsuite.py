@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 import bot_client
 import database as db
 from middleware.auth_middleware import get_current_user, require_permission
+from routes.admin import _log
 from routes.automod import _actor_name, _guild_id
 
 router = APIRouter(prefix="/modsuite", tags=["modsuite"])
@@ -72,19 +73,27 @@ async def list_checks(status: Literal["pending", "all"] = Query("pending"), user
     } for r in rows]}
 
 
-async def _relay(path: str, user: dict) -> dict:
+async def _relay(path: str, user: dict, table: str, item_id: int, label: str, action_type: str) -> dict:
     require_permission(user, "moderation.act")
+    row = await db.fetchrow(f"SELECT user_id FROM {table} WHERE id = $1", item_id)  # table : constante
+    target = row["user_id"] if row else None
+    actor_id = int(user["sub"])
     result = await bot_client.bot_post(path, json={"actor_name": await _actor_name(user)}, timeout=15)
     if result is None:
+        await _log(action_type, actor_id, target, {label: item_id, "error": "Le bot est injoignable"},
+                   success=False)
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    await _log(action_type, actor_id, target, {label: item_id})
     return result
 
 
 @router.post("/appeals/{appeal_id}/{action}")
 async def decide_appeal(appeal_id: int, action: Literal["accept", "reject"], user: dict = Depends(get_current_user)):
-    return await _relay(f"/moderation/appeals/{appeal_id}/{action}", user)
+    return await _relay(f"/moderation/appeals/{appeal_id}/{action}", user, "appeals", appeal_id,
+                        "contestation", f"appeal_{action}")
 
 
 @router.post("/checks/{check_id}/{action}")
 async def decide_check(check_id: int, action: Literal["approve", "kick"], user: dict = Depends(get_current_user)):
-    return await _relay(f"/moderation/checks/{check_id}/{action}", user)
+    return await _relay(f"/moderation/checks/{check_id}/{action}", user, "member_checks", check_id,
+                        "vérification", f"member_check_{action}")

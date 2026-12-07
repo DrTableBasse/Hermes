@@ -12,7 +12,9 @@ from pydantic import BaseModel, Field
 
 import bot_client
 import database as db
+import journal
 from middleware.auth_middleware import get_current_user, require_permission
+from routes.admin import _log
 
 router = APIRouter(prefix="/automod", tags=["automod"])
 
@@ -100,6 +102,10 @@ async def put_config(body: ConfigUpdate, user: dict = Depends(get_current_user))
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k in _NULLABLE}
     if changes:
         names = list(changes)  # noms issus du modèle, jamais de la requête
+        row = await db.fetchrow("SELECT * FROM automod_config WHERE guild_id = $1", _guild_id())
+        before = dict(DEFAULTS)
+        if row:
+            before.update({k: row[k] for k in DEFAULTS if k in row and row[k] is not None})
         values = [
             (int(v) if v is not None else None) if k in _ID_FIELDS else [int(i) for i in v] if k in _ID_LIST_FIELDS else v
             for k, v in changes.items()
@@ -111,6 +117,11 @@ async def put_config(body: ConfigUpdate, user: dict = Depends(get_current_user))
             f"ON CONFLICT (guild_id) DO UPDATE SET {updates}, updated_at = NOW()",
             _guild_id(), *values,
         )
+        after = _serialize_config({**before, **dict(zip(names, values))})
+        before = _serialize_config(before)
+        details = journal.changes({k: before[k] for k in names}, {k: after[k] for k in names})
+        if details:
+            await _log("automod_config_update", int(user["sub"]), details=details)
     reloaded = await bot_client.bot_post("/automod/reload") is not None
     return {"ok": True, "reloaded": reloaded}
 
@@ -178,15 +189,24 @@ async def list_cases(status: str = Query("open", pattern="^(open|all)$"),
 
 async def _decide(case_id: int, action: str, user: dict) -> dict:
     require_permission(user, "moderation.act")
-    case = await db.fetchrow("SELECT id, status FROM automod_cases WHERE id = $1", case_id)
+    case = await db.fetchrow("SELECT id, status, user_id FROM automod_cases WHERE id = $1", case_id)
     if not case:
         raise HTTPException(status_code=404, detail="Cas introuvable")
+    name = f"automod_case_{action}"
+    target = case.get("user_id")
     result = await bot_client.bot_post(
         f"/automod/cases/{case_id}/{action}", json={"actor_name": await _actor_name(user)}, timeout=10,
     )
     if result is None:
+        await _log(name, int(user["sub"]), target, {"cas": case_id, "error": "Le bot est injoignable"},
+                   success=False)
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
-    return {"ok": bool(result.get("ok"))}
+    ok = bool(result.get("ok"))
+    if ok:
+        await _log(name, int(user["sub"]), target, {"cas": case_id})
+    else:
+        await _log(name, int(user["sub"]), target, {"cas": case_id, "error": "Refusé par le bot"}, success=False)
+    return {"ok": ok}
 
 
 @router.post("/cases/{case_id}/lift")
@@ -215,5 +235,9 @@ async def audit_fix(user: dict = Depends(get_current_user)):
         "/automod/audit/fix", json={"actor_name": await _actor_name(user)}, timeout=60,
     )
     if result is None:
+        await _log("automod_audit_fix", int(user["sub"]), details={"error": "Le bot est injoignable"},
+                   success=False)
         raise HTTPException(status_code=502, detail="Le bot est injoignable")
+    await _log("automod_audit_fix", int(user["sub"]),
+               details={"salons corrigés": len(result.get("fixed") or [])})
     return result

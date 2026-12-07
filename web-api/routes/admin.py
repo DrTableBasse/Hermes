@@ -80,6 +80,15 @@ KIND_OF_ACTION: dict[str, str] = {
     # Permissions des rôles et accès aux commandes (routes/permissions_admin.py)
     "role_permissions_update": "permission",
     "command_permissions_update": "permission",
+    # Modération (routes/automod.py, routes/modsuite.py)
+    "automod_config_update": "setting",
+    "automod_case_lift": "sanction",
+    "automod_case_kick": "sanction",
+    "automod_audit_fix": "permission",
+    "appeal_accept": "sanction",
+    "appeal_reject": "sanction",
+    "member_check_approve": "member",
+    "member_check_kick": "sanction",
 }
 
 
