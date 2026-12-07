@@ -5,11 +5,8 @@ Contrôle staff : /ticket close | /ticket add | /ticket remove | /ticket list
 """
 
 import io
-import html
 import json
 import logging
-import unicodedata
-import re
 import discord
 from discord import app_commands
 from discord.ext import commands, tasks
@@ -19,11 +16,12 @@ from typing import Optional, Sequence
 from utils import ads
 from utils import automod_actions
 from utils import ticket_chat
+from utils import ticket_close
+from utils.ticket_close import TICKET_TRANSCRIPT_ID, slug as _slug
 from utils import settings
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
 from utils.database import db_manager
-from utils.transcript import message_block
 
 logger = logging.getLogger(__name__)
 
@@ -32,19 +30,8 @@ logger = logging.getLogger(__name__)
 # Catégorie des tickets : réglage ``ticket_category`` ; cette valeur historique
 # s'applique tant que le réglage est vide.
 DEFAULT_TICKET_CATEGORY_ID = 777139814599491584
-TICKET_TRANSCRIPT_ID  = 777140940053151774
 
 # ─────────────────────────────────────────────────────────────────────────────
-
-
-def _slug(text: str, max_len: int = 20) -> str:
-    text = unicodedata.normalize("NFD", text)
-    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    text = text.lower().strip()
-    text = re.sub(r"[^a-z0-9\s-]", "", text)
-    text = re.sub(r"\s+", "-", text)
-    text = re.sub(r"-+", "-", text).strip("-")
-    return text[:max_len] or "ticket"
 
 
 # ── Vue de contrôle (persistante – survit au restart) ─────────────────────────
@@ -274,51 +261,13 @@ class Tickets(commands.Cog):
         if not view.confirmed:
             return
 
-        transcript_bytes = await self._html_transcript(interaction.channel, ticket["ticket_number"])
-        filename = f"ticket-{ticket['ticket_number']:04d}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.html"
-
-        user = interaction.guild.get_member(ticket["user_id"])
-
-        trans_ch = interaction.guild.get_channel(TICKET_TRANSCRIPT_ID)
-        if trans_ch:
-            t_embed = discord.Embed(
-                title=f"📄 Transcript — {ticket['subject']}",
-                color=discord.Color.blue(),
-                timestamp=discord.utils.utcnow(),
-            )
-            t_embed.add_field(name="Salon", value=interaction.channel.name)
-            t_embed.add_field(name="Ouvert par", value=user.mention if user else f"`{ticket['user_id']}`")
-            t_embed.add_field(name="Fermé par", value=interaction.user.mention)
-            t_embed.set_footer(text=f"Ticket #{ticket['ticket_number']:04d}")
-            await trans_ch.send(
-                embed=t_embed,
-                file=discord.File(io.BytesIO(transcript_bytes), filename=filename),
-            )
-
-        await db_manager.execute(
-            "UPDATE tickets SET status = 'closed', closed_at = NOW(), transcript_html = $2 WHERE id = $1",
-            ticket["id"], transcript_bytes.decode("utf-8"),
-        )
-        ticket_chat.invalidate_cache()
-
-        # Renommer le salon : ticket-pseudo✅
-        try:
-            display = user.display_name if user else str(ticket["user_id"])
-            await interaction.channel.edit(name=f"ticket-{_slug(display)}✅")
-        except (discord.Forbidden, discord.HTTPException):
-            pass
-
-        close_e = discord.Embed(
-            title="🔒 Ticket fermé",
-            description=(
-                "Ce ticket a été fermé et le transcript a été sauvegardé.\n"
-                "**Ce salon sera supprimé automatiquement dans 48h.**"
-            ),
-            color=discord.Color.red(),
-            timestamp=discord.utils.utcnow(),
-        )
-        close_e.set_footer(text=f"Fermé par {interaction.user}")
-        await interaction.channel.send(embed=close_e)
+        result = await ticket_close.close(
+            interaction.guild, interaction.channel.id,
+            closed_by=interaction.user.mention, footer=f"Fermé par {interaction.user}")
+        if result != "closed":
+            await interaction.followup.send(
+                "❌ La publicité de ce ticket attend la décision du staff." if result == "ad_pending"
+                else "❌ Ce ticket est déjà fermé ou en cours de fermeture.", ephemeral=True)
 
     # ── Tâche de suppression différée (48h après fermeture) ───────────────────
 
@@ -366,46 +315,6 @@ class Tickets(commands.Cog):
     @_cleanup_closed_tickets.before_loop
     async def _before_cleanup(self):
         await self.bot.wait_until_ready()
-
-    # ── HTML transcript ───────────────────────────────────────────────────────
-
-    async def _html_transcript(self, channel: discord.TextChannel, ticket_num: int) -> bytes:
-        messages_html = ""
-        async for msg in channel.history(limit=500, oldest_first=True):
-            messages_html += message_block(
-                author=str(msg.author),
-                display_name=msg.author.display_name,
-                is_bot=msg.author.bot,
-                timestamp=msg.created_at.strftime("%d/%m/%Y %H:%M:%S"),
-                content=msg.content or "",
-                embeds=[(e.title, e.description, [(f.name, f.value) for f in e.fields])
-                        for e in msg.embeds],
-                attachments=[(a.url, a.filename) for a in msg.attachments],
-            )
-        doc = (
-            f'<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">'
-            f'<title>Ticket #{ticket_num:04d}</title>'
-            f'<style>*{{box-sizing:border-box;margin:0;padding:0}}'
-            f'body{{background:#36393f;color:#dcddde;font-family:Arial,sans-serif;line-height:1.4}}'
-            f'.hd{{background:#2f3136;padding:20px;border-bottom:2px solid #202225}}'
-            f'.hd h1{{color:#fff}}.hd p{{color:#8e9297;font-size:.85em;margin-top:4px}}'
-            f'.mg{{display:flex;align-items:flex-start;padding:8px 16px}}.mg:hover{{background:#32353b}}'
-            f'.av{{width:40px;height:40px;border-radius:50%;background:#5865f2;margin-right:14px;'
-            f'flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}}'
-            f'.mc{{flex:1;min-width:0}}.mh{{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}}'
-            f'.un{{font-weight:700;color:#fff}}.bt{{background:#5865f2;color:#fff;font-size:.6em;padding:1px 5px;border-radius:3px}}'
-            f'.ts{{color:#72767d;font-size:.72em}}.mt{{margin-top:3px;white-space:pre-wrap;word-break:break-word}}'
-            f'.emb{{border-left:4px solid #5865f2;background:#2f3136;border-radius:0 4px 4px 0;'
-            f'padding:10px 14px;margin-top:6px;max-width:520px}}'
-            f'.att{{margin-top:4px;font-size:.85em}}.att a{{color:#00b0f4}}'
-            f'.ft{{background:#2f3136;padding:14px;text-align:center;color:#72767d;font-size:.78em;'
-            f'border-top:1px solid #202225}}</style></head>'
-            f'<body><div class="hd">'
-            f'<h1>🎫 Transcript — Ticket #{ticket_num:04d} ({html.escape(channel.name)})</h1>'
-            f'<p>Généré le {datetime.now().strftime("%d/%m/%Y à %H:%M:%S")} • {html.escape(channel.guild.name)}</p></div>'
-            f'{messages_html}<div class="ft">Hermes — Système de tickets</div></body></html>'
-        )
-        return doc.encode("utf-8")
 
     # ── Slash commands de gestion ─────────────────────────────────────────────
 

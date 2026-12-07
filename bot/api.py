@@ -1398,6 +1398,25 @@ async def ticket_post_message(channel_id: int, req: TicketMessageIn):
     return result
 
 
+class TicketCloseIn(BaseModel):
+    author_id: int
+    author_name: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/tickets/channel/{channel_id}/close", dependencies=[Depends(_require_token)])
+async def ticket_close_from_site(channel_id: int, req: TicketCloseIn):
+    """Ferme un ticket à la demande du site (droits vérifiés par web-api)."""
+    from utils import ticket_close
+    try:
+        status = await ticket_close.close(
+            _get_guild(), channel_id, closed_by=f"<@{req.author_id}> (via le site)",
+            footer=f"Fermé par {req.author_name} (via le site)")
+    except discord.HTTPException:
+        logging.getLogger(__name__).exception("Fermeture du ticket %s impossible", channel_id)
+        raise HTTPException(status_code=502, detail="Discord injoignable")
+    return {"status": status}
+
+
 @app.post("/tickets/panel/refresh", dependencies=[Depends(_require_token)])
 async def tickets_panel_refresh():
     """Met à jour le message du panneau (types modifiés depuis le site)."""

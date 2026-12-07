@@ -132,4 +132,6 @@ def test_the_ticket_cog_listens_to_messages_and_invalidates_the_cache():
     from cogs.system import ticket_manager as tm
     src = open(tm.__file__, encoding="utf-8").read()
     assert "async def on_message" in src and "ticket_chat.on_ticket_message" in src
-    assert src.count("ticket_chat.invalidate_cache()") >= 2  # ouverture et fermeture
+    assert "ticket_chat.invalidate_cache()" in src  # ouverture
+    from utils import ticket_close
+    assert "ticket_chat.invalidate_cache()" in open(ticket_close.__file__, encoding="utf-8").read()  # fermeture
