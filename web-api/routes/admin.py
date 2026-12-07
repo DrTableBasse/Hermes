@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from middleware.auth_middleware import get_current_user, require_permission
 import database as db
+import journal
 from media_files import invalidate_hidden_gallery
 from routes import gallery
 
@@ -105,14 +106,15 @@ async def _log(action_type: str, actor_id: int,
         await db.execute(
             """INSERT INTO audit_events
                    (kind, action, source, actor_id, actor_name,
-                    target_id, target_name, details, success)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)""",
+                    target_id, target_name, details, request_id, success)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)""",
             KIND_OF_ACTION.get(action_type, "setting"), action_type, "site",
             actor_id, actor_name, target_id, target_name,
-            json.dumps(details or {}), success,
+            json.dumps(details or {}), (journal.current.get() or {}).get("request_id"), success,
         )
     except Exception as e:
         logger.warning(f"audit_events insert failed: {e}")
+        await journal.report_failure("actions")
 
 
 async def _sanction(action_type: str, path: str, payload: dict,

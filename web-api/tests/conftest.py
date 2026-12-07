@@ -53,11 +53,14 @@ class FakeDB:
     async def execute(self, sql, *args):
         return self._answer("execute", sql, args, "OK")
 
+    async def executemany(self, sql, rows):
+        return self._answer("executemany", sql, (rows,), None)
+
 
 @pytest.fixture
 def fake_db(monkeypatch):
     fake = FakeDB()
-    for name in ("fetch", "fetchrow", "fetchval", "execute"):
+    for name in ("fetch", "fetchrow", "fetchval", "execute", "executemany"):
         monkeypatch.setattr(database, name, getattr(fake, name))
     return fake
 

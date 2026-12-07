@@ -211,7 +211,7 @@ def test_put_replaces_rights_and_journals(client, fake_db, bot, session_with):
 
     audits = _audit(fake_db)
     assert len(audits) == 1
-    _, _, (kind, action, source, actor_id, _actor_name, target_id, target_name, details, success) = audits[0]
+    _, _, (kind, action, source, actor_id, _actor_name, target_id, target_name, details, _request_id, success) = audits[0]
     assert (kind, action, source, actor_id, target_id, success) == ("site_access", "update", "site", 1, 200, True)
     assert target_name == "Membre"
     assert json.loads(details) == {"role": "Membre",

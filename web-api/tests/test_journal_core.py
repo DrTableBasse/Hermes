@@ -1,0 +1,182 @@
+import asyncio
+import json
+import uuid
+
+import pytest
+
+import journal
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    journal.reset()
+    yield
+    journal.reset()
+
+
+def test_mask_nested():
+    assert journal.mask({"a": 1, "Client_Secret": "x", "l": [{"api_key": "k"}]}) == \
+        {"a": 1, "Client_Secret": "***", "l": [{"api_key": "***"}]}
+
+
+def test_mask_does_not_mutate():
+    src = {"password": "p", "n": {"token": "t"}}
+    journal.mask(src)
+    assert src == {"password": "p", "n": {"token": "t"}}
+
+
+def test_mask_query():
+    assert journal.mask_query("page=2&token=abc") == "page=2&token=***"
+    assert journal.mask_query("") == ""
+
+
+def test_body_truncated():
+    b = journal.body_for_log("application/json", json.dumps({"t": "x" * 10000}).encode(), None)
+    assert b["_tronque"] is True and len(json.dumps(b)) <= 4200
+
+
+def test_body_truncated_quotes_still_bounded():
+    b = journal.body_for_log("application/json", json.dumps({"t": '"' * 10000}).encode(), None)
+    assert b["_tronque"] is True and len(json.dumps(b)) <= 4200
+
+
+def test_body_json_masked():
+    b = journal.body_for_log("application/json; charset=utf-8", b'{"a": 1, "password": "x"}', None)
+    assert b == {"a": 1, "password": "***"}
+
+
+def test_body_multipart():
+    assert journal.body_for_log("multipart/form-data; boundary=z", b"...", 1234) == \
+        {"_fichier": True, "content_type": "multipart/form-data", "taille": 1234}
+
+
+def test_body_invalid_json():
+    assert journal.body_for_log("application/json", b"\xff{", None) == {"_brut": "<illisible>"}
+    assert journal.body_for_log("application/json", b"{nope", None) == {"_brut": "<illisible>"}
+
+
+def test_changes_only_changed():
+    assert journal.changes({"p": 1, "n": "a"}, {"p": 2, "n": "a"}) == {"avant": {"p": 1}, "après": {"p": 2}}
+    assert journal.changes({"p": 1}, {"p": 1}) is None
+    assert journal.changes({"token": "a"}, {"token": "b"}) == {"avant": {"token": "***"}, "après": {"token": "***"}}
+
+
+def _row(i=0):
+    return {"id": uuid.uuid4(), "method": "GET", "path": f"/p{i}", "route": "/p", "query": None,
+            "status": 200, "duration_ms": 3, "user_id": None, "ip": "1.2.3.4",
+            "user_agent": "ua", "body": None}
+
+
+def test_queue_bounded():
+    for i in range(10_001):
+        journal.enqueue(_row(i))
+    assert journal.queue_size() == 10_000
+    assert journal.dropped_count() == 1
+
+
+def test_flush_batches(fake_db):
+    for i in range(5):
+        journal.enqueue(_row(i))
+    n = asyncio.run(journal.flush_once())
+    assert n == 5
+    calls = [c for c in fake_db.calls if c[0] == "executemany"]
+    assert len(calls) == 1
+    method, sql, (rows,) = calls[0]
+    assert "INSERT INTO site_requests" in sql
+    assert len(rows[0]) == 12
+    assert journal.queue_size() == 0
+
+
+def test_flush_empty_does_nothing(fake_db):
+    assert asyncio.run(journal.flush_once()) == 0
+    assert not fake_db.calls
+
+
+def test_flush_failure_alerts_once(fake_db, monkeypatch):
+    import health_watch
+    sent = []
+
+    async def emit(text, *a, **kw):
+        sent.append(text)
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+
+    def boom(sql, *a):
+        raise RuntimeError("db down")
+
+    fake_db.on("INSERT INTO site_requests", boom)
+    for _ in range(2):
+        journal.enqueue(_row())
+        assert asyncio.run(journal.flush_once()) == 0
+    assert len(sent) == 1
+
+
+def test_alert_again_after_15_min_with_count(monkeypatch):
+    import health_watch
+    sent = []
+
+    async def emit(text, *a, **kw):
+        sent.append(text)
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    t = [1000.0]
+    monkeypatch.setattr(journal, "_now", lambda: t[0])
+    for _ in range(3):
+        asyncio.run(journal.report_failure("requêtes"))
+    t[0] += 901
+    asyncio.run(journal.report_failure("requêtes"))
+    assert len(sent) == 2
+    assert " 3 " in sent[1]  # échecs depuis la dernière alerte
+
+
+def test_report_failure_never_raises(monkeypatch):
+    import health_watch
+
+    async def emit(*a, **kw):
+        raise RuntimeError("webhook")
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    asyncio.run(journal.report_failure("requêtes"))
+
+
+def test_purge_once(fake_db):
+    fake_db.on("DELETE FROM site_requests", "DELETE 7")
+    assert asyncio.run(journal.purge_once()) == 7
+    sql = [c for c in fake_db.calls if "DELETE FROM site_requests" in c[1]][0][1]
+    assert "90 days" in sql
+
+
+def test_log_carries_request_id(fake_db):
+    from routes.admin import _log
+    rid = uuid.uuid4()
+    tok = journal.current.set({"request_id": rid, "user_id": 1})
+    try:
+        asyncio.run(_log("kick", 1, 2))
+    finally:
+        journal.current.reset(tok)
+    args = [c for c in fake_db.calls if c[0] == "execute" and "INSERT INTO audit_events" in c[1]][0][2]
+    assert rid in args and args[-1] is True
+
+
+def test_log_without_holder_has_null_request_id(fake_db):
+    from routes.admin import _log
+    asyncio.run(_log("kick", 1, 2))
+    sql, args = [(c[1], c[2]) for c in fake_db.calls if "INSERT INTO audit_events" in c[1]][0]
+    assert "request_id" in sql and None in args[8:9]
+
+
+def test_log_failure_reports(fake_db, monkeypatch):
+    from routes.admin import _log
+    seen = []
+
+    async def rep(source):
+        seen.append(source)
+
+    monkeypatch.setattr(journal, "report_failure", rep)
+
+    def boom(*a):
+        raise RuntimeError("db down")
+
+    fake_db.on("INSERT INTO audit_events", boom)
+    asyncio.run(_log("ban", 1, 2))
+    assert seen == ["actions"]

@@ -122,7 +122,7 @@ def _audit(fake_db):
     rows = []
     for method, sql, args in fake_db.calls:
         if method == "execute" and "insert into audit_events" in sql.lower():
-            kind, action, source, actor_id, _name, target_id, target_name, details, success = args
+            kind, action, source, actor_id, _name, target_id, target_name, details, _request_id, success = args
             assert source == "site"
             rows.append({"kind": kind, "action": action, "actor_id": actor_id, "target_id": target_id,
                          "target_name": target_name, "details": json.loads(details), "success": success})
