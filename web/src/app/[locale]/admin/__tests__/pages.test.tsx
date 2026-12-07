@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams()
 
 const api = vi.hoisted(() => {
   const names = [
-    "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getTwitchStatus", "getDiscordChannels",
+    "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getStreamAlerts", "getDiscordChannels",
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
     "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getAdminTicketTypes", "getStaff", "getGames",
   ]

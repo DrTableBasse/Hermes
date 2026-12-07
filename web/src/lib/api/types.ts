@@ -1024,11 +1024,18 @@ export interface CommandPermissionsUpdateResult {
 }
 
 /** `PUT /admin/settings/{key}` ; `value` vide : réglage effacé, le défaut s'applique. */
-/** `GET /admin/integrations/twitch` : le secret n'est jamais renvoyé. */
-export interface TwitchStatus {
-  source: "site" | "env" | null
-  client_id: string | null
-  updated_at: string | null
+export interface StreamAlertInput {
+  platform: "twitch" | "youtube"
+  channel: string
+  discord_channel_id: Snowflake
+  role_id: Snowflake | null
+}
+
+/** `GET /admin/stream-alerts` (administrateurs) : aucun secret n'est renvoyé. */
+export interface StreamAlerts {
+  alerts: Array<{ id: number; platform: "twitch" | "youtube"; name: string; channel_id: Snowflake; role_id: Snowflake | null }>
+  twitch: { configured: boolean; client_id: string | null; updated_at: string | null }
+  youtube: { configured: boolean; updated_at: string | null }
 }
 
 export interface SettingPutResult {

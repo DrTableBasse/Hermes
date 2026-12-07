@@ -1754,22 +1754,62 @@ class TwitchKeysIn(BaseModel):
     actor_id: int
 
 
-@app.get("/integrations/twitch", dependencies=[Depends(_require_token)])
-async def twitch_keys_status():
-    from utils import twitch_credentials
-    return await twitch_credentials.status()
+class YoutubeKeyIn(BaseModel):
+    api_key: str
+    actor_id: int
+
+
+class LiveAlertIn(BaseModel):
+    platform: Literal["twitch", "youtube"]
+    channel: str = Field(max_length=200)
+    discord_channel_id: int
+    role_id: int | None = None
+    actor_id: int
+
+
+@app.get("/live-alerts", dependencies=[Depends(_require_token)])
+async def live_alerts_overview():
+    from utils import live_alerts, live_keys
+    return {"alerts": await live_alerts.listing(), "twitch": await live_keys.twitch_status(),
+            "youtube": await live_keys.youtube_status()}
+
+
+@app.post("/live-alerts", dependencies=[Depends(_require_token)])
+async def live_alerts_add(req: LiveAlertIn):
+    from utils import live_alerts
+    return await live_alerts.add_alert(_get_guild(), req.platform, req.channel, req.discord_channel_id,
+                                       req.role_id, req.actor_id)
+
+
+@app.post("/live-alerts/{source_id}/remove", dependencies=[Depends(_require_token)])
+async def live_alerts_remove(source_id: int):
+    from utils import live_alerts
+    return {"status": "ok" if await live_alerts.remove_source(source_id) else "not_found"}
 
 
 @app.post("/integrations/twitch", dependencies=[Depends(_require_token)])
 async def twitch_keys_save(req: TwitchKeysIn):
-    from utils import twitch_credentials
-    return {"status": await twitch_credentials.save(req.client_id, req.client_secret, req.actor_id)}
+    from utils import live_keys
+    return {"status": await live_keys.save_twitch(req.client_id, req.client_secret, req.actor_id)}
 
 
 @app.post("/integrations/twitch/clear", dependencies=[Depends(_require_token)])
 async def twitch_keys_clear():
-    from utils import twitch_credentials
-    await twitch_credentials.clear()
+    from utils import live_keys
+    await live_keys.clear_twitch()
+    return {"status": "ok"}
+
+
+@app.post("/integrations/youtube", dependencies=[Depends(_require_token)])
+async def youtube_key_save(req: YoutubeKeyIn):
+    from utils import live_keys
+    return {"status": await live_keys.save_youtube(req.api_key, req.actor_id)}
+
+
+@app.post("/integrations/youtube/clear", dependencies=[Depends(_require_token)])
+async def youtube_key_clear():
+    from utils import live_keys
+    await live_keys.clear_youtube()
     return {"status": "ok"}
 
 

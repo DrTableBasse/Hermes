@@ -8,16 +8,24 @@ import discord
 import pytest
 
 from utils import live_alerts as live
-from utils import twitch_credentials
+from utils import live_keys
 
 
 @pytest.fixture(autouse=True)
-def env_credentials_only(monkeypatch):
-    """Pas de base ici : les clés viennent de l'environnement."""
-    async def nothing():
-        return None
+def fake_keys(monkeypatch):
+    """Pas de base ici : clés Twitch présentes, aucune clé YouTube."""
+    keys = N(twitch=("id", "secret"), youtube=None)
 
-    monkeypatch.setattr(twitch_credentials, "_stored", nothing)
+    async def twitch():
+        return keys.twitch
+
+    async def youtube():
+        return keys.youtube
+
+    monkeypatch.setattr(live_keys, "twitch", twitch)
+    monkeypatch.setattr(live_keys, "youtube", youtube)
+    return keys
+
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
 UC = "UC" + "a" * 22
@@ -130,8 +138,6 @@ def world(monkeypatch):
     monkeypatch.setattr(live, "mark_seeded", mark_seeded)
     monkeypatch.setattr(live, "twitch_get", twitch_get)
     monkeypatch.setattr(live, "_request", request)
-    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
-    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
     return s
 
 
@@ -162,7 +168,7 @@ def test_twitch_live_is_announced_once_with_a_role_mention_only(world):
     assert len(channel.sent) == 2
 
 
-def test_twitch_ignores_reruns_outages_and_missing_credentials(world, monkeypatch):
+def test_twitch_ignores_reruns_outages_and_missing_credentials(world, fake_keys):
     world.sources = [source(1, "twitch", "zerator")]
     channel = Channel()
     guild = Guild(channel)
@@ -172,7 +178,7 @@ def test_twitch_ignores_reruns_outages_and_missing_credentials(world, monkeypatc
     run(live.check_twitch(guild))
     assert channel.sent == []
     world.twitch = [STREAM]
-    monkeypatch.delenv("TWITCH_CLIENT_ID")
+    fake_keys.twitch = None
     run(live.check_twitch(guild))
     assert channel.sent == []
 
@@ -234,8 +240,6 @@ def test_youtube_outage_keeps_the_source_unseeded_and_is_shared_between_alerts(w
 
 
 def test_expired_twitch_token_is_renewed_once(monkeypatch):
-    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
-    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
     monkeypatch.setitem(live._token, "value", "vieux")
     monkeypatch.setitem(live._token, "expires", 9e12)
     calls = []
@@ -254,8 +258,6 @@ def test_expired_twitch_token_is_renewed_once(monkeypatch):
 
 def test_twitch_refused_credentials_give_nothing(monkeypatch):
     monkeypatch.setitem(live._token, "value", None)
-    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
-    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
 
     async def request(method, url, **kw):
         return 400, ""
@@ -264,18 +266,57 @@ def test_twitch_refused_credentials_give_nothing(monkeypatch):
     assert run(live.twitch_get("streams", [])) is None
 
 
-def test_youtube_handle_needs_an_api_key_but_ids_do_not(monkeypatch):
-    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
-    assert live.youtube_handle_supported() is False and run(live.youtube_resolve("handle", "Squeezie")) is None
-    monkeypatch.setenv("YOUTUBE_API_KEY", "k")
+def test_youtube_handle_needs_an_api_key(monkeypatch, fake_keys):
+    assert run(live.youtube_resolve("handle", "Squeezie")) is None
+    fake_keys.youtube = "k"
     seen = []
 
     async def request(method, url, **kw):
-        seen.append(kw["params"])
+        seen.append((kw["params"], kw["headers"]))
         return 200, json.dumps({"items": [{"id": UC, "snippet": {"title": "Squeezie"}}]})
 
     monkeypatch.setattr(live, "_request", request)
-    assert run(live.youtube_resolve("handle", "Squeezie")) == (UC, "Squeezie") and seen[0]["forHandle"] == "@Squeezie"
+    assert run(live.youtube_resolve("handle", "Squeezie")) == (UC, "Squeezie")
+    assert seen[0][0]["forHandle"] == "@Squeezie" and seen[0][1] == {"X-Goog-Api-Key": "k"}
+
+
+class TextChannel(discord.TextChannel):
+    def __init__(self, writable=True):
+        self.writable = writable
+
+    def permissions_for(self, member):
+        return N(view_channel=True, send_messages=self.writable, embed_links=True)
+
+
+def test_adding_an_alert_checks_channel_role_keys_and_duplicates(monkeypatch, fake_keys):
+    added = []
+
+    async def add_source(*args):
+        added.append(args)
+        return None if len(added) > 1 else 5
+
+    async def twitch_user(login):
+        return {"login": login, "display_name": "ZeratoR"} if login == "zerator" else None
+
+    monkeypatch.setattr(live, "add_source", add_source)
+    monkeypatch.setattr(live, "twitch_user", twitch_user)
+    roles = {7: N(is_default=lambda: False, permissions=N(administrator=False)),
+             8: N(is_default=lambda: False, permissions=N(administrator=True))}
+    channels = {10: TextChannel(), 11: TextChannel(writable=False), 12: N()}
+    guild = N(id=1, me=None, get_channel=channels.get, get_role=roles.get)
+
+    def add(platform="twitch", raw="zerator", channel=10, role=None):
+        return run(live.add_alert(guild, platform, raw, channel, role, 42))["status"]
+
+    assert [add(channel=c) for c in (11, 12, 99)] == ["bad_channel"] * 3
+    assert [add(role=r) for r in (8, 99)] == ["bad_role"] * 2
+    assert add(raw="inconnu") == "not_found" and add(platform="youtube", raw="@pseudo") == "handle_needs_key"
+    assert added == []
+    assert run(live.add_alert(guild, "twitch", "zerator", 10, 7, 42)) == {"status": "ok", "id": 5, "name": "ZeratoR"}
+    assert added == [(1, "twitch", "zerator", "ZeratoR", 10, 7, 42)]
+    assert add() == "duplicate"
+    fake_keys.twitch = None
+    assert add() == "no_keys"
 
 
 def test_unreadable_or_empty_feed_never_seeds_the_source(world):
@@ -289,3 +330,24 @@ def test_unreadable_or_empty_feed_never_seeds_the_source(world):
     world.feeds[UC] = feed(("v1", "Une", "2026-12-10T10:00:00+00:00"))
     run(live.check_youtube(guild, NOW))
     assert world.seeded == {1} and channel.sent == []
+
+
+def test_a_response_received_in_several_pieces_is_read_whole(monkeypatch):
+    class Content:
+        async def iter_chunked(self, size):
+            for piece in (b"<feed>", b"suite", b"</feed>"):
+                yield piece
+
+    class Context:
+        def __init__(self, value):
+            self.value = value
+
+        async def __aenter__(self):
+            return self.value
+
+        async def __aexit__(self, *exc):
+            return False
+
+    session = N(request=lambda method, url, **kw: Context(N(status=200, content=Content())))
+    monkeypatch.setattr(live.aiohttp, "ClientSession", lambda **kw: Context(session))
+    assert run(live._request("GET", "https://example.test")) == (200, "<feed>suite</feed>")

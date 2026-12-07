@@ -45,7 +45,8 @@ import type {
   CreatedChannel,
   QuestDeployResult,
   SettingPutResult,
-  TwitchStatus,
+  StreamAlertInput,
+  StreamAlerts,
   AdminStats,
   AdminWarn,
   ActivityDay,
@@ -321,10 +322,16 @@ export const api = {
       request<SettingPutResult>(`/admin/settings/${seg(key)}`, send("PUT", { value })),
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),
-    twitchStatus: () => request<TwitchStatus>("/admin/integrations/twitch"),
+    streamAlerts: () => request<StreamAlerts>("/admin/stream-alerts"),
+    addStreamAlert: (data: StreamAlertInput) =>
+      request<{ id: number; name: string }>("/admin/stream-alerts", send("POST", data)),
+    removeStreamAlert: (id: number) => request<{ ok: boolean }>(`/admin/stream-alerts/${seg(id)}`, send("DELETE")),
     putTwitchKeys: (client_id: string, client_secret: string) =>
       request<{ ok: boolean }>("/admin/integrations/twitch", send("PUT", { client_id, client_secret })),
     clearTwitchKeys: () => request<{ ok: boolean }>("/admin/integrations/twitch", send("DELETE")),
+    putYoutubeKey: (api_key: string) =>
+      request<{ ok: boolean }>("/admin/integrations/youtube", send("PUT", { api_key })),
+    clearYoutubeKey: () => request<{ ok: boolean }>("/admin/integrations/youtube", send("DELETE")),
     activeQuests: () => request<{ quests: ActiveQuest[] }>("/admin/quests/active"),
     deployQuests: (count: number) => request<QuestDeployResult>("/admin/quests/deploy", send("POST", { count })),
     questTemplates: () => request<{ templates: QuestTemplate[] }>("/admin/quest-templates"),

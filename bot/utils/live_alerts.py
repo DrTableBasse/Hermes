@@ -1,8 +1,8 @@
 """Alertes live : un salon Discord est prévenu quand une chaîne Twitch passe en direct ou qu'une chaîne YouTube
 publie une vidéo (ou un live).
 
-Twitch : API officielle (clés saisies sur le site, sinon dans le .env : ``utils.twitch_credentials``). YouTube : flux
-RSS public de la chaîne, sans clé (un @pseudo demande ``YOUTUBE_API_KEY``, facultative) ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
+Twitch : API officielle (clés saisies sur le site : ``utils.live_keys``). Alertes ajoutées et retirées sur le site. YouTube : flux
+RSS public de la chaîne, sans clé (un @pseudo demande une clé YouTube, facultative) ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
 annoncée qu'une fois (``live_announced``, réservée avant l'envoi et rendue si l'envoi échoue). Seul le rôle choisi pour
 la source peut être mentionné.
 """
@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -19,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 import discord
 
-from utils import twitch_credentials
+from utils import live_keys
 from utils.database import db_manager
 
 logger = logging.getLogger(__name__)
@@ -64,7 +63,11 @@ async def _request(method: str, url: str, **kwargs) -> tuple[int, str]:
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
             async with session.request(method, url, **kwargs) as response:
-                body = await response.content.read(MAX_BODY)
+                body = bytearray()
+                async for chunk in response.content.iter_chunked(65536):  # read(n) ne rend que ce qui est arrivé
+                    body += chunk
+                    if len(body) > MAX_BODY:  # un octet de trop au plus un bloc : le lecteur de flux le refuse
+                        break
                 return response.status, body.decode("utf-8", "replace")
     except (aiohttp.ClientError, TimeoutError) as e:
         logger.warning("Alertes live : %s %s impossible : %s", method, url.split("?")[0], e)
@@ -75,7 +78,7 @@ _token = {"value": None, "expires": 0.0}
 
 
 async def twitch_configured() -> bool:
-    return await twitch_credentials.current() is not None
+    return await live_keys.twitch() is not None
 
 
 def forget_token() -> None:
@@ -96,7 +99,7 @@ async def _twitch_token(credentials: tuple[str, str], force: bool = False) -> st
 
 
 async def twitch_get(path: str, params: list[tuple[str, str]]) -> dict | None:
-    credentials = await twitch_credentials.current()
+    credentials = await live_keys.twitch()
     if credentials is None:
         return None
     for attempt in (0, 1):
@@ -125,17 +128,13 @@ async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
             return None
         title = re.search(r"<title>(.*?)</title>", body)
         return value, (title.group(1) if title else value)
-    key = os.getenv("YOUTUBE_API_KEY")
+    key = await live_keys.youtube()
     if not key:  # YouTube ne sert pas la page d'une chaîne à un serveur : un @pseudo ne se résout qu'avec une clé
         return None
     status, body = await _request("GET", "https://www.googleapis.com/youtube/v3/channels",
-                                  params={"part": "snippet", "forHandle": f"@{value}", "key": key})
+                                  params={"part": "snippet", "forHandle": f"@{value}"}, headers={"X-Goog-Api-Key": key})
     items = json.loads(body).get("items") if status == 200 else None
     return (items[0]["id"], items[0]["snippet"]["title"]) if items else None
-
-
-def youtube_handle_supported() -> bool:
-    return bool(os.getenv("YOUTUBE_API_KEY"))
 
 
 # ── Lecture des flux ─────────────────────────────────────────────────────────
@@ -220,6 +219,50 @@ async def mark_seeded(source_id: int) -> None:
 
 async def purge_old() -> None:
     await db_manager.execute("DELETE FROM live_announced WHERE announced_at < now() - INTERVAL '90 days'")
+
+
+# ── Réglage depuis le site ───────────────────────────────────────────────────
+
+async def add_alert(guild, platform: str, raw: str, channel_id: int, role_id: int | None, user_id: int) -> dict:
+    """``{"status": "ok", "id", "name"}`` ou le motif du refus."""
+    channel = guild.get_channel(channel_id)
+    if not isinstance(channel, discord.TextChannel):
+        return {"status": "bad_channel"}
+    rights = channel.permissions_for(guild.me)
+    if not (rights.view_channel and rights.send_messages and rights.embed_links):
+        return {"status": "bad_channel"}
+    role = guild.get_role(role_id) if role_id else None
+    if role_id and (role is None or role.is_default() or role.permissions.administrator):
+        return {"status": "bad_role"}
+    if platform == "twitch":
+        if not await twitch_configured():
+            return {"status": "no_keys"}
+        login = parse_twitch(raw)
+        user = await twitch_user(login) if login else None
+        if user is None:
+            return {"status": "not_found"}
+        external_id, name = user["login"].lower(), user["display_name"]
+    elif platform == "youtube":
+        parsed = parse_youtube(raw)
+        if parsed and parsed[0] == "handle" and await live_keys.youtube() is None:
+            return {"status": "handle_needs_key"}
+        found = await youtube_resolve(*parsed) if parsed else None
+        if found is None:
+            return {"status": "not_found"}
+        external_id, name = found
+    else:
+        return {"status": "not_found"}
+    source_id = await add_source(guild.id, platform, external_id, name, channel_id, role_id, user_id)
+    if source_id is None:
+        return {"status": "duplicate"}
+    return {"status": "ok", "id": source_id, "name": name}
+
+
+async def listing() -> list[dict]:
+    """Alertes en place ; les identifiants Discord en texte (trop grands pour un nombre JavaScript)."""
+    return [{"id": r["id"], "platform": r["platform"], "name": r["display_name"],
+             "channel_id": str(r["discord_channel_id"]),
+             "role_id": str(r["ping_role_id"]) if r["ping_role_id"] else None} for r in await sources()]
 
 
 # ── Passages ─────────────────────────────────────────────────────────────────

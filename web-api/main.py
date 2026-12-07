@@ -21,7 +21,7 @@ import database as db
 import health_watch
 import push_jobs
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
-from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod, modsuite, shop, voice_rooms, birthdays, community_events
+from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod, modsuite, shop, voice_rooms, birthdays, community_events, stream_alerts
 
 
 @asynccontextmanager
@@ -80,6 +80,7 @@ app.include_router(quests.router)
 app.include_router(comments.router)
 app.include_router(tickets.router)
 app.include_router(settings.router)
+app.include_router(stream_alerts.router)
 app.include_router(grades.router)
 app.include_router(live.router)
 app.include_router(events.router)

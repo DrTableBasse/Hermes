@@ -27,7 +27,7 @@ import type {
   QuestTemplate,
   RoleRule,
   RolesOverview,
-  TwitchStatus,
+  StreamAlerts,
   SettingsResponse,
   AchievementEntry,
   AchievementWithStatus,
@@ -330,7 +330,7 @@ export const getAdminStats = (token: string) => apiGetOrNull<AdminStats>("/admin
 
 export const getAdminCommands = (token: string) => apiGetOrNull<CommandsResponse>("/admin/commands", { token })
 
-export const getTwitchStatus = (token: string) => apiGetOrNull<TwitchStatus>("/admin/integrations/twitch", { token })
+export const getStreamAlerts = (token: string) => apiGetOrNull<StreamAlerts>("/admin/stream-alerts", { token })
 
 export const getAdminSettings = (token: string) => apiGetOrNull<SettingsResponse>("/admin/settings", { token })
 

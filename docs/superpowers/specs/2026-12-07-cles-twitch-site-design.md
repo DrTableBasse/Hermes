@@ -11,3 +11,9 @@
 - Chiffrement `nacl.secret.SecretBox`, clé dérivée de `BOT_API_TOKEN` (s'il change : ressaisir les clés).
 - Prise en compte immédiate. Le `.env` (`TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET`) reste un secours ; le site l'emporte.
 - Hors sujet : clé YouTube.
+
+## Suite le même jour (demande du propriétaire)
+
+Alertes Twitch et YouTube et leurs clés : **administrateurs seulement** (`is_admin`), **uniquement sur le site**
+(`/admin/reglages`). `/alerte-live` est supprimée, le secours par le `.env` aussi ; la clé YouTube se saisit au même
+endroit. Ce qui précède sur `settings.manage` et le `.env` est remplacé.
