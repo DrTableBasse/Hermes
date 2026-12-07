@@ -19,6 +19,10 @@ describe("proxyTimeoutFor", () => {
     expect(proxyTimeoutFor("application/json", "admin/games", "POST")).toBe(GAMES_TIMEOUT_MS)
     expect(proxyTimeoutFor(null, "admin/games/dbd", "DELETE")).toBe(GAMES_TIMEOUT_MS)
   })
+  it("tickets : la fermeture (transcription par le bot) → délai long, les messages restent courts", () => {
+    expect(proxyTimeoutFor(null, "tickets/7/close", "POST")).toBe(GAMES_TIMEOUT_MS)
+    expect(proxyTimeoutFor("application/json", "tickets/7/messages", "POST")).toBe(PROXY_TIMEOUT_MS)
+  })
   it("jeux : lectures et édition simple → délai court", () => {
     expect(proxyTimeoutFor(null, "admin/games", "GET")).toBe(PROXY_TIMEOUT_MS)
     expect(proxyTimeoutFor(null, "admin/games/resync-permissions", "GET")).toBe(PROXY_TIMEOUT_MS)

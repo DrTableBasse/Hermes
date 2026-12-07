@@ -83,6 +83,8 @@ function isSlowEventRoute(path: string, method: string): boolean {
 function isSlowBotRoute(path: string, method: string): boolean {
   const m = method.toUpperCase()
   if (isSlowEventRoute(path, m)) return true
+  // Fermer un ticket : le bot relit le salon et envoie la transcription (60 s côté web-api).
+  if (m === "POST" && /^tickets\/\d+\/close\/?$/.test(path)) return true
   if (m === "POST" && /^admin\/games\/?$/.test(path)) return true
   if (m === "DELETE" && /^admin\/games\/[^/]+\/?$/.test(path)) return true
   return m === "POST" && (GAMES_SLOW_PATH.test(path) || CHANNELS_SLOW_PATH.test(path))
