@@ -51,7 +51,7 @@ import type {
   QuestDeployResult,
   SettingPutResult,
   StreamAlertInput,
-  StreamAlerts,
+  StreamAlerts, TwitchChannel,
   StreamAlertUpdate,
   AdminStats,
   AdminWarn,
@@ -347,6 +347,8 @@ export const api = {
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),
     streamAlerts: () => request<StreamAlerts>("/admin/stream-alerts"),
+    searchTwitch: (q: string) =>
+      request<{ results: TwitchChannel[] }>(`/admin/stream-alerts/twitch-search${query({ q })}`),
     addStreamAlert: (data: StreamAlertInput) =>
       request<{ id: number; name: string }>("/admin/stream-alerts", send("POST", data)),
     updateStreamAlert: (id: number, data: StreamAlertUpdate) =>

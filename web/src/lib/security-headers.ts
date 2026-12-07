@@ -6,7 +6,7 @@ export const SITE_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://cdn.discordapp.com https://i.ytimg.com",
+  "img-src 'self' data: https://cdn.discordapp.com https://i.ytimg.com https://static-cdn.jtvnw.net",
   "connect-src 'self'",
   "font-src 'self'",
   // Lecteurs de la galerie (src/lib/gallery.ts, clipEmbedUrl), et eux seuls.

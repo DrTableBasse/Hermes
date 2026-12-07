@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const client = vi.hoisted(() => {
   class ApiError extends Error {
@@ -15,6 +15,7 @@ const client = vi.hoisted(() => {
     addStreamAlert: vi.fn(),
     updateStreamAlert: vi.fn(),
     removeStreamAlert: vi.fn(),
+    searchTwitch: vi.fn(),
   }
   return { api: { admin }, ApiError }
 })
@@ -146,5 +147,63 @@ describe("StreamersAdmin", () => {
       />,
     )
     expect(screen.getByText(/aucun live Twitch n’est annoncé/)).toBeTruthy()
+  })
+})
+
+describe("StreamersAdmin : recherche d'une chaîne Twitch", () => {
+  const LOGO = "https://static-cdn.jtvnw.net/a.png"
+  const FOUND = { results: [{ login: "zerator", name: "ZeratoR", avatar: LOGO, live: true }] }
+  const type = async (value: string) => {
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Chaîne"), { target: { value } })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500)
+    })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    client.api.admin.searchTwitch.mockResolvedValue(FOUND)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("cherche après la frappe, montre logo et direct, et choisit au clic", async () => {
+    show()
+    await type("zera")
+    expect(client.api.admin.searchTwitch).toHaveBeenCalledWith("zera")
+    const list = screen.getByRole("list", { name: "Chaînes trouvées" })
+    expect(list.querySelector("img")!.getAttribute("src")).toBe(LOGO)
+    expect(list.textContent).toMatch(/ZeratoR.*@zerator.*En direct/)
+    await act(async () => {
+      fireEvent.click(within(list).getByRole("button"))
+    })
+    expect((screen.getByLabelText("Chaîne") as HTMLInputElement).value).toBe("zerator")
+    expect(screen.queryByRole("list", { name: "Chaînes trouvées" })).toBeNull()
+    expect(screen.getByTestId("twitch-selected").textContent).toMatch(/ZeratoR/)
+    await type("zerator")
+    expect(client.api.admin.searchTwitch).toHaveBeenCalledTimes(1)
+  })
+
+  it("ne cherche pas sous deux caractères ni pour YouTube", async () => {
+    show()
+    await type("z")
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Plateforme"), { target: { value: "youtube" } })
+    })
+    await type("zerator")
+    expect(client.api.admin.searchTwitch).not.toHaveBeenCalled()
+  })
+
+  it("signale une recherche indisponible sans bloquer la saisie", async () => {
+    client.api.admin.searchTwitch.mockRejectedValue(new client.ApiError(502, "x"))
+    show()
+    await type("zerator")
+    expect(screen.getByText(/Recherche indisponible/)).toBeTruthy()
+  })
+
+  it("affiche le logo d'une fiche existante", () => {
+    show({ alerts: [{ ...ZERATOR, avatar: LOGO }], ...KEYS })
+    expect(document.querySelector("img")!.getAttribute("src")).toBe(LOGO)
   })
 })

@@ -17,6 +17,7 @@ import type {
   DiscordRole,
   StreamAlert,
   StreamAlerts as Data,
+  TwitchChannel,
 } from "@/lib/api/types";
 import {
   MAX_MESSAGE,
@@ -157,6 +158,59 @@ function Field({
   );
 }
 
+function Logo({ src }: { src?: string | null }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- logo du CDN Twitch
+    <img src={src} alt="" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-full" />
+  ) : (
+    <span aria-hidden="true" className="size-8 shrink-0 rounded-full bg-white/10" />
+  );
+}
+
+/** Résultats de la recherche Twitch pendant la saisie ; `onPick` reçoit la chaîne choisie. */
+function TwitchResults({ query, onPick }: { query: string; onPick: (c: TwitchChannel) => void }) {
+  const [state, setState] = useState<{ query: string; results: TwitchChannel[] | null } | null>(null);
+
+  useEffect(() => {
+    if (query.length < 2) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      api.admin.searchTwitch(query).then(
+        (r) => !stale && setState({ query, results: r.results }),
+        () => !stale && setState({ query, results: null }),
+      );
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  if (query.length < 2 || state?.query !== query) return null;
+  if (state.results === null)
+    return <p className="m-0 text-xs text-muted">Recherche indisponible : saisis le pseudo exact.</p>;
+  if (state.results.length === 0) return <p className="m-0 text-xs text-muted">Aucune chaîne trouvée.</p>;
+  return (
+    <ul aria-label="Chaînes trouvées" className="m-0 grid list-none gap-1 p-0">
+      {state.results.map((c) => (
+        <li key={c.login}>
+          <button
+            type="button"
+            onClick={() => onPick(c)}
+            className="flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-white/10"
+          >
+            <Logo src={c.avatar} />
+            <span className="min-w-0 break-all">
+              <strong>{c.name}</strong> <span className="text-muted">@{c.login}</span>
+            </span>
+            {c.live && <span className="ml-auto shrink-0 text-xs text-orange">● En direct</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Streamers suivis (droit `streamers.manage`) : liste, ajout, modification (salon, rôle, message, pause), retrait.
  * Le bot valide et écrit ; après chaque action réussie la liste est relue.
@@ -170,6 +224,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
 
   const [platform, setPlatform] = useState<StreamPlatform>("twitch");
   const [channel, setChannel] = useState("");
+  const [picked, setPicked] = useState<TwitchChannel | null>(null);
   const [target, setTarget] = useState("");
   const [role, setRole] = useState("");
   const [message, setMessage] = useState("");
@@ -343,7 +398,8 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
             {data.alerts.map((a) => (
               <li key={a.id} className="grid gap-3 border-t border-line pt-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="grid min-w-0 gap-1 text-sm">
+                  {a.platform === "twitch" && <Logo src={a.avatar} />}
+                  <div className="grid min-w-0 flex-1 gap-1 text-sm">
                     <span className="break-all">
                       {PLATFORMS[a.platform]} · <strong>{a.name}</strong> →{" "}
                       {channelName(a.channel_id)}
@@ -501,6 +557,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
               "Streamer ajouté.",
               () => {
                 setChannel("");
+                setPicked(null);
                 setMessage("");
               },
             );
@@ -521,7 +578,10 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
               <input
                 className={FIELD}
                 value={channel}
-                onChange={(e) => setChannel(e.target.value)}
+                onChange={(e) => {
+                  setChannel(e.target.value);
+                  setPicked(null);
+                }}
                 placeholder={
                   platform === "twitch"
                     ? "pseudo Twitch"
@@ -529,8 +589,26 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
                 }
                 maxLength={200}
                 spellCheck={false}
+                autoComplete="off"
               />
             </Field>
+            {platform === "twitch" &&
+              (picked && picked.login === channel ? (
+                <p data-testid="twitch-selected" className="m-0 flex items-center gap-3 text-sm">
+                  <Logo src={picked.avatar} />
+                  <span className="break-all">
+                    Chaîne choisie : <strong>{picked.name}</strong>
+                  </span>
+                </p>
+              ) : (
+                <TwitchResults
+                  query={channel.trim()}
+                  onPick={(c) => {
+                    setPicked(c);
+                    setChannel(c.login);
+                  }}
+                />
+              ))}
             <Field label="Salon de l’annonce">
               {channelSelect(target, setTarget)}
             </Field>
