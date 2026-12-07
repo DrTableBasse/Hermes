@@ -1,13 +1,14 @@
 """Alertes live : un salon Discord est prévenu quand une chaîne Twitch passe en direct ou qu'une chaîne YouTube
 publie une vidéo (ou un live).
 
-Twitch : API officielle (``TWITCH_CLIENT_ID`` / ``TWITCH_CLIENT_SECRET`` du .env, jeton d'application). YouTube : flux
+Twitch : API officielle (clés saisies sur le site, sinon dans le .env : ``utils.twitch_credentials``). YouTube : flux
 RSS public de la chaîne, sans clé (un @pseudo demande ``YOUTUBE_API_KEY``, facultative) ; le premier passage note l'existant sans l'annoncer. Chaque diffusion ou vidéo n'est
 annoncée qu'une fois (``live_announced``, réservée avant l'envoi et rendue si l'envoi échoue). Seul le rôle choisi pour
 la source peut être mentionné.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -18,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 import discord
 
+from utils import twitch_credentials
 from utils.database import db_manager
 
 logger = logging.getLogger(__name__)
@@ -72,33 +74,37 @@ async def _request(method: str, url: str, **kwargs) -> tuple[int, str]:
 _token = {"value": None, "expires": 0.0}
 
 
-def twitch_configured() -> bool:
-    return bool(os.getenv("TWITCH_CLIENT_ID") and os.getenv("TWITCH_CLIENT_SECRET"))
+async def twitch_configured() -> bool:
+    return await twitch_credentials.current() is not None
 
 
-async def _twitch_token(force: bool = False) -> str | None:
+def forget_token() -> None:
+    _token.update(value=None, expires=0.0)
+
+
+async def _twitch_token(credentials: tuple[str, str], force: bool = False) -> str | None:
     if not force and _token["value"] and time.time() < _token["expires"] - 60:
         return _token["value"]
     status, body = await _request("POST", "https://id.twitch.tv/oauth2/token", data={
-        "client_id": os.getenv("TWITCH_CLIENT_ID", ""), "client_secret": os.getenv("TWITCH_CLIENT_SECRET", ""),
-        "grant_type": "client_credentials"})
+        "client_id": credentials[0], "client_secret": credentials[1], "grant_type": "client_credentials"})
     if status != 200:
         logger.warning("Twitch : jeton refusé (HTTP %s)", status)
         return None
-    import json
     data = json.loads(body)
     _token.update(value=data["access_token"], expires=time.time() + int(data.get("expires_in", 3600)))
     return _token["value"]
 
 
 async def twitch_get(path: str, params: list[tuple[str, str]]) -> dict | None:
-    import json
+    credentials = await twitch_credentials.current()
+    if credentials is None:
+        return None
     for attempt in (0, 1):
-        token = await _twitch_token(force=attempt == 1)
+        token = await _twitch_token(credentials, force=attempt == 1)
         if token is None:
             return None
         status, body = await _request("GET", f"https://api.twitch.tv/helix/{path}", params=params, headers={
-            "Authorization": f"Bearer {token}", "Client-Id": os.getenv("TWITCH_CLIENT_ID", "")})
+            "Authorization": f"Bearer {token}", "Client-Id": credentials[0]})
         if status == 401 and attempt == 0:
             continue  # jeton expiré : un seul renouvellement
         return json.loads(body) if status == 200 else None
@@ -122,7 +128,6 @@ async def youtube_resolve(kind: str, value: str) -> tuple[str, str] | None:
     key = os.getenv("YOUTUBE_API_KEY")
     if not key:  # YouTube ne sert pas la page d'une chaîne à un serveur : un @pseudo ne se résout qu'avec une clé
         return None
-    import json
     status, body = await _request("GET", "https://www.googleapis.com/youtube/v3/channels",
                                   params={"part": "snippet", "forHandle": f"@{value}", "key": key})
     items = json.loads(body).get("items") if status == 200 else None
@@ -240,7 +245,7 @@ async def _send(guild, source, embed: discord.Embed, item_id: str) -> None:
 
 async def check_twitch(guild) -> None:
     rows = await sources("twitch")
-    if not rows or not twitch_configured():
+    if not rows or not await twitch_configured():
         return
     by_login = {r["external_id"]: [] for r in rows}
     for r in rows:

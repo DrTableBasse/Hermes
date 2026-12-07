@@ -8,6 +8,16 @@ import discord
 import pytest
 
 from utils import live_alerts as live
+from utils import twitch_credentials
+
+
+@pytest.fixture(autouse=True)
+def env_credentials_only(monkeypatch):
+    """Pas de base ici : les clés viennent de l'environnement."""
+    async def nothing():
+        return None
+
+    monkeypatch.setattr(twitch_credentials, "_stored", nothing)
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
 UC = "UC" + "a" * 22
@@ -244,6 +254,8 @@ def test_expired_twitch_token_is_renewed_once(monkeypatch):
 
 def test_twitch_refused_credentials_give_nothing(monkeypatch):
     monkeypatch.setitem(live._token, "value", None)
+    monkeypatch.setenv("TWITCH_CLIENT_ID", "id")
+    monkeypatch.setenv("TWITCH_CLIENT_SECRET", "secret")
 
     async def request(method, url, **kw):
         return 400, ""

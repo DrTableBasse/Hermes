@@ -1,17 +1,19 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { SettingsPanel } from "@/components/admin/settings-panel"
+import { TwitchKeys } from "@/components/admin/twitch-keys"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
-import { getAdminSettings, getDiscordChannels, getDiscordRoles } from "@/lib/api/server"
+import { getAdminSettings, getDiscordChannels, getDiscordRoles, getTwitchStatus } from "@/lib/api/server"
 
 export default async function AdminSettingsPage() {
   const gate = await adminGate("settings.manage")
   if (gate.kind !== "ok") return <AdminDenied gate={gate} />
-  const [settings, channelList, roleList] = await Promise.all([
+  const [settings, channelList, roleList, twitch] = await Promise.all([
     getAdminSettings(gate.token),
     getDiscordChannels(gate.token),
     getDiscordRoles(gate.token),
+    getTwitchStatus(gate.token),
   ])
   const forbidden = channelList === "forbidden" || roleList === "forbidden"
   const channels = Array.isArray(channelList) ? channelList : null
@@ -50,6 +52,11 @@ export default async function AdminSettingsPage() {
             .
           </p>
           <SettingsPanel groups={settings.groups} channels={channels} roles={roles} isAdmin={gate.isAdmin} />
+          {twitch ? (
+            <TwitchKeys initial={twitch} />
+          ) : (
+            <AdminNote>Clés Twitch illisibles pour l’instant. Réessaie dans un moment.</AdminNote>
+          )}
         </>
       )}
     </div>

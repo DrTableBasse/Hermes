@@ -11,6 +11,7 @@ const server = vi.hoisted(() => ({
   getDiscordRoles: vi.fn(),
   getDiscordChannels: vi.fn(),
   getAdminSettings: vi.fn(),
+  getTwitchStatus: vi.fn(),
 }))
 vi.mock("@/lib/api/server", () => server)
 

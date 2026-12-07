@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
 // Toute lecture admin est un espion : un refus ne doit en déclencher aucune.
 const api = vi.hoisted(() => {
   const names = [
-    "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getDiscordChannels",
+    "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getTwitchStatus", "getDiscordChannels",
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
     "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getAdminTicketTypes", "getStaff", "getGames", "getAdminAccess",
     "getAdminRoles", "getRoleRules", "getAchievementCatalog", "getAdminChannels", "getDiscordPermissions",

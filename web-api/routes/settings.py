@@ -132,6 +132,49 @@ async def create_channel(key: str, user: dict = Depends(get_current_user)):
     return result
 
 
+class TwitchKeys(BaseModel):
+    client_id: str
+    client_secret: str
+
+
+TWITCH_REFUSALS = {
+    "invalid": (422, "ID client ou secret mal recopié"),
+    "refused": (422, "Twitch refuse ces clés : vérifie l'ID client et le secret"),
+    "unreachable": (502, "Twitch ne répond pas : rien n'a été enregistré, réessaie"),
+}
+
+
+@router.get("/admin/integrations/twitch")
+async def twitch_status(user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    data = await bot_client.bot_get("/integrations/twitch")
+    if data is None:
+        raise HTTPException(status_code=502, detail="Bot injoignable")
+    return data
+
+
+@router.put("/admin/integrations/twitch")
+async def put_twitch(body: TwitchKeys, user: dict = Depends(get_current_user)):
+    """Le secret ne fait que passer : le bot le vérifie, le chiffre et le garde."""
+    require_permission(user, "settings.manage")
+    result = await bot_client.bot_post("/integrations/twitch", timeout=15, json={
+        "client_id": body.client_id, "client_secret": body.client_secret, "actor_id": int(user["sub"])})
+    if result is None:
+        raise HTTPException(status_code=502, detail="Bot injoignable")
+    if result.get("status") != "ok":
+        code, detail = TWITCH_REFUSALS.get(result.get("status"), (502, "Enregistrement impossible"))
+        raise HTTPException(status_code=code, detail=detail)
+    return {"ok": True}
+
+
+@router.delete("/admin/integrations/twitch")
+async def delete_twitch(user: dict = Depends(get_current_user)):
+    require_permission(user, "settings.manage")
+    if await bot_client.bot_post("/integrations/twitch/clear") is None:
+        raise HTTPException(status_code=502, detail="Bot injoignable")
+    return {"ok": True}
+
+
 @router.get("/admin/discord/channels")
 async def discord_channels(user: dict = Depends(get_current_user)):
     require_any_permission(user, *DISCORD_LIST_RIGHTS)

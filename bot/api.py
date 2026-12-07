@@ -1748,6 +1748,31 @@ async def community_event_create(req: CommunityEventIn):
         starts_at=_aware(req.starts_at), minutes=req.minutes, capacity=req.capacity)
 
 
+class TwitchKeysIn(BaseModel):
+    client_id: str
+    client_secret: str
+    actor_id: int
+
+
+@app.get("/integrations/twitch", dependencies=[Depends(_require_token)])
+async def twitch_keys_status():
+    from utils import twitch_credentials
+    return await twitch_credentials.status()
+
+
+@app.post("/integrations/twitch", dependencies=[Depends(_require_token)])
+async def twitch_keys_save(req: TwitchKeysIn):
+    from utils import twitch_credentials
+    return {"status": await twitch_credentials.save(req.client_id, req.client_secret, req.actor_id)}
+
+
+@app.post("/integrations/twitch/clear", dependencies=[Depends(_require_token)])
+async def twitch_keys_clear():
+    from utils import twitch_credentials
+    await twitch_credentials.clear()
+    return {"status": "ok"}
+
+
 @app.post("/suggestions/prepare-channel", dependencies=[Depends(_require_token)])
 async def suggestions_prepare_channel():
     from utils import suggestions

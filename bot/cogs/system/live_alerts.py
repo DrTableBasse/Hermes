@@ -69,8 +69,8 @@ class LiveAlerts(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         platform = plateforme.value
         if platform == "twitch":
-            if not live.twitch_configured():
-                await interaction.followup.send("Twitch n'est pas configuré (TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET).", ephemeral=True)
+            if not await live.twitch_configured():
+                await interaction.followup.send("Twitch n'est pas configuré : saisis les clés sur le site, page Réglages.", ephemeral=True)
                 return
             login = live.parse_twitch(chaine)
             user = await live.twitch_user(login) if login else None

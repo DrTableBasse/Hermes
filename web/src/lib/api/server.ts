@@ -27,6 +27,7 @@ import type {
   QuestTemplate,
   RoleRule,
   RolesOverview,
+  TwitchStatus,
   SettingsResponse,
   AchievementEntry,
   AchievementWithStatus,
@@ -328,6 +329,8 @@ export async function leaderboardXpWeekly(limit = 10): Promise<XpEntry[]> {
 export const getAdminStats = (token: string) => apiGetOrNull<AdminStats>("/admin/stats", { token })
 
 export const getAdminCommands = (token: string) => apiGetOrNull<CommandsResponse>("/admin/commands", { token })
+
+export const getTwitchStatus = (token: string) => apiGetOrNull<TwitchStatus>("/admin/integrations/twitch", { token })
 
 export const getAdminSettings = (token: string) => apiGetOrNull<SettingsResponse>("/admin/settings", { token })
 

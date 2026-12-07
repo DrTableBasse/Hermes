@@ -1024,6 +1024,13 @@ export interface CommandPermissionsUpdateResult {
 }
 
 /** `PUT /admin/settings/{key}` ; `value` vide : réglage effacé, le défaut s'applique. */
+/** `GET /admin/integrations/twitch` : le secret n'est jamais renvoyé. */
+export interface TwitchStatus {
+  source: "site" | "env" | null
+  client_id: string | null
+  updated_at: string | null
+}
+
 export interface SettingPutResult {
   key: string
   value: string

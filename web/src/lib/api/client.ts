@@ -45,6 +45,7 @@ import type {
   CreatedChannel,
   QuestDeployResult,
   SettingPutResult,
+  TwitchStatus,
   AdminStats,
   AdminWarn,
   ActivityDay,
@@ -320,6 +321,10 @@ export const api = {
       request<SettingPutResult>(`/admin/settings/${seg(key)}`, send("PUT", { value })),
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),
+    twitchStatus: () => request<TwitchStatus>("/admin/integrations/twitch"),
+    putTwitchKeys: (client_id: string, client_secret: string) =>
+      request<{ ok: boolean }>("/admin/integrations/twitch", send("PUT", { client_id, client_secret })),
+    clearTwitchKeys: () => request<{ ok: boolean }>("/admin/integrations/twitch", send("DELETE")),
     activeQuests: () => request<{ quests: ActiveQuest[] }>("/admin/quests/active"),
     deployQuests: (count: number) => request<QuestDeployResult>("/admin/quests/deploy", send("POST", { count })),
     questTemplates: () => request<{ templates: QuestTemplate[] }>("/admin/quest-templates"),
