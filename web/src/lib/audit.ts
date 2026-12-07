@@ -1,5 +1,5 @@
 /** Journal unique : libellés français, détail lisible, filtres ⇄ requête API et URL de la page. */
-import type { AuditEvent, AuditFilters } from "./api/types"
+import type { AuditEvent, AuditFilters, SiteActionFilters, SiteRequestFilters } from "./api/types"
 
 export const KIND_LABELS: Record<string, string> = {
   command: "Commande",
@@ -64,6 +64,97 @@ export const ACTION_LABELS: Record<string, string> = {
   stream_alert_create: "streamer ajouté",
   stream_alert_update: "fiche de streamer modifiée",
   stream_alert_delete: "streamer retiré",
+  role_create: "rôle créé",
+  role_update: "rôle modifié",
+  role_delete: "rôle supprimé",
+  member_role_add: "rôle donné à un membre",
+  member_role_remove: "rôle retiré à un membre",
+  member_role_bulk: "rôles attribués en lot",
+  role_rule_create: "règle de rôle créée",
+  role_rule_update: "règle de rôle modifiée",
+  role_rule_delete: "règle de rôle supprimée",
+  role_rule_apply: "règles de rôle appliquées",
+  game_create: "jeu créé",
+  game_update: "jeu modifié",
+  game_provision: "jeu provisionné",
+  game_archive: "jeu archivé",
+  game_reactivate: "jeu réactivé",
+  game_resync_permissions: "droits d’un jeu resynchronisés",
+  channel_create: "salon créé",
+  channel_update: "salon modifié",
+  channel_delete: "salon supprimé",
+  channel_template_apply: "modèle d’accès appliqué",
+  channel_staff_resync: "accès du staff resynchronisés",
+  role_permissions_update: "permissions d’un rôle modifiées",
+  command_permissions_update: "accès aux commandes modifiés",
+  automod_config_update: "réglages de l’automod modifiés",
+  automod_case_lift: "mute automod levé",
+  automod_case_kick: "exclusion après automod",
+  automod_audit_fix: "salons corrigés pour le mute",
+  appeal_accept: "contestation acceptée",
+  appeal_reject: "contestation refusée",
+  member_check_approve: "nouveau membre approuvé",
+  member_check_kick: "nouveau membre exclu",
+  setting_update: "réglage modifié",
+  setting_create_channel: "salon créé depuis les réglages",
+  shop_item_create: "article de boutique créé",
+  shop_item_update: "article de boutique modifié",
+  shop_item_delete: "article de boutique supprimé",
+  wafi_adjust: "WafiPièces ajustées",
+  ads_channel_update: "salon des publicités modifié",
+  community_event_update: "événement modifié",
+  community_event_cancel: "événement annulé",
+  ticket_staff_reply: "réponse du staff à un ticket",
+  comment_delete: "commentaire supprimé",
+  voice_config_update: "réglages des salons vocaux modifiés",
+  voice_rental_end: "location vocale terminée",
+  voice_ban_add: "interdiction de louer ajoutée",
+  voice_ban_remove: "interdiction de louer retirée",
+  event_config_update: "réglages des événements modifiés",
+  event_announce_channel: "salon d’annonces créé",
+  ticket_type_create: "type de ticket créé",
+  ticket_type_update: "type de ticket modifié",
+  ticket_type_delete: "type de ticket supprimé",
+  ticket_panel_refresh: "panneau de tickets rafraîchi",
+  twitch_keys_set: "clés Twitch enregistrées",
+  twitch_keys_clear: "clés Twitch effacées",
+  youtube_key_set: "clé YouTube enregistrée",
+  youtube_key_clear: "clé YouTube effacée",
+  article_create: "article créé",
+  article_update: "article modifié",
+  article_delete: "article supprimé",
+  tag_create: "étiquette créée",
+  tag_update: "étiquette modifiée",
+  tag_delete: "étiquette supprimée",
+  media_upload: "média envoyé",
+  page_update: "page modifiée",
+  grade_update: "grades modifiés",
+  staff_update: "état-major modifié",
+  gallery_update: "galerie modifiée",
+  gallery_delete: "image de galerie supprimée",
+}
+
+const SECTION_RULES: [RegExp, string][] = [
+  [/^(kick|ban|timeout|warn|delete_warn|automod_(case|audit)_|appeal_|member_check_)/, "Modération"],
+  [/^(voice_)/, "Salons vocaux"],
+  [/^(community_event_|event_)/, "Événements"],
+  [/^ticket_/, "Tickets"],
+  [/^(twitch_|youtube_|stream_alert_)/, "Streamers"],
+  [/^(shop_|wafi_)/, "Boutique"],
+  [/^quest_/, "Quêtes"],
+  [/^(role_permissions_|command_permissions_|update$)/, "Accès"],
+  [/^(role_rule_|role_|member_role_)/, "Rôles"],
+  [/^game_/, "Jeux"],
+  [/^channel_/, "Salons"],
+  [/^(article_|tag_|media_|page_|grade_|staff_|gallery_|comment_)/, "Contenu"],
+  [/^(setting_|command_toggle|automod_config_|ads_)/, "Réglages"],
+]
+
+export const SECTIONS = ["Modération", "Réglages", "Boutique", "Salons vocaux", "Événements", "Tickets", "Streamers", "Contenu", "Rôles", "Salons", "Jeux", "Accès", "Quêtes"]
+
+/** Section du site d'une action (« Boutique », « Jeux »…) ; « Autre » si inconnue. */
+export function sectionOf(action: string): string {
+  return SECTION_RULES.find(([re]) => re.test(action))?.[1] ?? "Autre"
 }
 
 export function actionLabel(action: string): string {
@@ -275,4 +366,53 @@ export const SHORTCUTS: { label: string; filters: AuditFilters }[] = [
 /** Deux jeux de filtres équivalents (mêmes paramètres une fois sérialisés). */
 export function sameFilters(a: AuditFilters, b: AuditFilters): boolean {
   return auditQuery(a) === auditQuery(b)
+}
+
+/** « champ : avant → après » pour les détails `{avant: {...}, après: {...}}` des actions du site. */
+export function beforeAfterLines(details: Record<string, unknown>): string[] {
+  const before = details["avant"]
+  const after = details["après"]
+  if (!isRecord(before) && !isRecord(after)) return []
+  const b = isRecord(before) ? before : {}
+  const a = isRecord(after) ? after : {}
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])]
+  return keys.map(k => `${k} : ${text(b[k])} → ${text(a[k])}`)
+}
+
+/** Détails hors avant / après (déjà rendus à part). */
+export function otherDetailEntries(event: AuditEvent): DetailEntry[] {
+  const rest = Object.fromEntries(Object.entries(event.details).filter(([k]) => k !== "avant" && k !== "après"))
+  return detailEntries({ ...event, details: rest })
+}
+
+const putParam = (qs: URLSearchParams, key: string, value: string | undefined) => {
+  if (trimmed(value)) qs.set(key, trimmed(value))
+}
+
+/** Requête de `GET /admin/journal/actions` (avec `page`) ou de son CSV (sans). */
+export function actionsQuery(filters: SiteActionFilters, page?: number): string {
+  const qs = new URLSearchParams()
+  putParam(qs, "q", filters.q)
+  putParam(qs, "actor", filters.actor)
+  putParam(qs, "action", filters.action?.join(","))
+  putParam(qs, "from", filters.from)
+  putParam(qs, "to", filters.to)
+  if (filters.failedOnly) qs.set("success", "false")
+  if (page !== undefined) qs.set("page", String(page))
+  return qs.toString()
+}
+
+/** Requête de `GET /admin/journal/requests` (avec `page`) ou de son CSV (sans). */
+export function requestsQuery(filters: SiteRequestFilters, page?: number): string {
+  const qs = new URLSearchParams()
+  putParam(qs, "q", filters.q)
+  putParam(qs, "user", filters.user)
+  putParam(qs, "method", filters.method)
+  putParam(qs, "route", filters.route)
+  putParam(qs, "status", filters.status)
+  putParam(qs, "from", filters.from)
+  putParam(qs, "to", filters.to)
+  putParam(qs, "request_id", filters.requestId)
+  if (page !== undefined) qs.set("page", String(page))
+  return qs.toString()
 }

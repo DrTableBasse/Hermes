@@ -27,6 +27,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin/salons", label: "Salons", permission: "channels.manage" },
   { href: "/admin/acces", label: "Accès", permission: "permissions.manage" },
   { href: "/admin/permissions", label: "Permissions", permission: "permissions.manage" },
+  { href: "/admin/journal", label: "Journal du site", permission: "journal.view" },
 ] as const satisfies ReadonlyArray<{
   href: string
   label: string

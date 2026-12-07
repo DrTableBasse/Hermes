@@ -38,6 +38,7 @@ import EventsAdminPage from "@/app/[locale]/admin/evenements/page"
 import StaffPage from "@/app/[locale]/admin/etat-major/page"
 import StreamersPage from "@/app/[locale]/admin/streamers/page"
 import GalleryPage from "@/app/[locale]/admin/galerie/page"
+import JournalPage from "@/app/[locale]/admin/journal/page"
 import GamesPage from "@/app/[locale]/admin/jeux/page"
 import AutomodPage from "@/app/[locale]/admin/automod/page"
 import ModerationPage from "@/app/[locale]/admin/moderation/page"
@@ -69,6 +70,7 @@ const PAGES: Array<[string, () => Promise<ReactElement>]> = [
   ["salons", () => ChannelsPage()],
   ["accès", () => AccessPage()],
   ["permissions", () => PermissionsPage()],
+  ["journal", () => JournalPage()],
 ]
 
 // Correspondance page → droit (celui des routes web-api que la page lit ; tâche 3).
@@ -93,6 +95,7 @@ const PAGE_RIGHTS: Array<[string, string, string]> = [
   ["salons", "/admin/salons", "channels.manage"],
   ["accès", "/admin/acces", "permissions.manage"],
   ["permissions", "/admin/permissions", "permissions.manage"],
+  ["journal", "/admin/journal", "journal.view"],
 ]
 const ALL = Object.keys(PERMISSIONS).sort()
 const withRights = (permissions: string[]) => ({ user_id: "100", is_admin: false, is_redacteur: false, permissions })
@@ -155,7 +158,7 @@ describe("accès à /admin", () => {
     render(await AdminLayout({ children: <p>contenu</p> }))
     expect(screen.getByText("contenu")).toBeTruthy()
     const nav = screen.getByRole("navigation", { name: "Administration" })
-    expect(nav.querySelectorAll("a")).toHaveLength(20)
+    expect(nav.querySelectorAll("a")).toHaveLength(21)
     expect(screen.getByRole("link", { name: "Jeux" }).getAttribute("aria-current")).toBe("page")
     expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBeNull()
   })

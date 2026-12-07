@@ -42,6 +42,11 @@ import type {
   AuditFacets,
   AuditFilters,
   AuditPage,
+  SiteActionFacets,
+  SiteActionFilters,
+  SiteActionsPage,
+  SiteRequestFilters,
+  SiteRequestsPage,
   CreatedChannel,
   QuestDeployResult,
   SettingPutResult,
@@ -104,7 +109,7 @@ import type {
   UserStats,
 } from "./types"
 
-import { auditQuery } from "../audit"
+import { actionsQuery, auditQuery, requestsQuery } from "../audit"
 import { query, seg } from "./query"
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/proxy"
@@ -135,6 +140,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) throw await failure(res)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
+}
+
+/** Export CSV des actions du site avec les mêmes filtres. */
+export function journalActionsCsvUrl(filters: SiteActionFilters): string {
+  const qs = actionsQuery(filters)
+  return `${API}/admin/journal/actions.csv${qs ? `?${qs}` : ""}`
+}
+
+/** Export CSV des requêtes (administrateurs). */
+export function journalRequestsCsvUrl(filters: SiteRequestFilters): string {
+  const qs = requestsQuery(filters)
+  return `${API}/admin/journal/requests.csv${qs ? `?${qs}` : ""}`
 }
 
 const send = (method: string, body?: unknown): RequestInit => ({
@@ -284,6 +301,11 @@ export const api = {
     deleteWarn: (warnId: number) => request<{ success: boolean }>(`/admin/warns/${seg(warnId)}`, send("DELETE")),
     audit: (filters: AuditFilters, page = 1) => request<AuditPage>(`/admin/audit?${auditQuery(filters, page)}`),
     auditFacets: () => request<AuditFacets>("/admin/audit/facets"),
+    journalActions: (filters: SiteActionFilters, page = 1) =>
+      request<SiteActionsPage>(`/admin/journal/actions?${actionsQuery(filters, page)}`),
+    journalFacets: () => request<SiteActionFacets>("/admin/journal/actions/facets"),
+    journalRequests: (filters: SiteRequestFilters, page = 1) =>
+      request<SiteRequestsPage>(`/admin/journal/requests?${requestsQuery(filters, page)}`),
     putAccess: (roleId: Snowflake, permissions: string[]) =>
       request<AccessUpdateResult>(`/admin/access/${seg(roleId)}`, send("PUT", { permissions })),
     putAccessBatch: (roleIds: Snowflake[], permissions: string[], mode: "add" | "replace") =>

@@ -810,6 +810,70 @@ export interface AuditFilters {
   q?: string
 }
 
+/** Ligne du journal du site (`GET /admin/journal/actions`) ; `request_id` seulement pour un administrateur. */
+export interface SiteAction extends AuditEvent {
+  request_id?: string | null
+}
+
+export interface SiteActionsPage {
+  events: SiteAction[]
+  total: number
+  page: number
+  pages: number
+}
+
+/** Actions présentes et auteurs connus (`GET /admin/journal/actions/facets`). */
+export interface SiteActionFacets {
+  actions: string[]
+  actors: { id: string; name: string }[]
+}
+
+/** Filtres de l'onglet Actions ; champs absents ou vides = pas de filtre. */
+export interface SiteActionFilters {
+  q?: string
+  actor?: string
+  action?: string[]
+  from?: string
+  to?: string
+  failedOnly?: boolean
+}
+
+/** Requête HTTP enregistrée (`GET /admin/journal/requests`, administrateurs). */
+export interface SiteRequest {
+  id: string
+  occurred_at: string
+  method: string
+  path: string
+  route: string | null
+  query: string | null
+  status: number
+  duration_ms: number
+  user_id: string | null
+  user_name: string | null
+  ip: string | null
+  user_agent: string | null
+  body: Record<string, unknown> | unknown[] | null
+}
+
+export interface SiteRequestsPage {
+  requests: SiteRequest[]
+  total: number
+  page: number
+  pages: number
+}
+
+/** Filtres de l'onglet Requêtes. `status` : `2xx` à `5xx`. */
+export interface SiteRequestFilters {
+  q?: string
+  user?: string
+  method?: string
+  route?: string
+  status?: string
+  from?: string
+  to?: string
+  requestId?: string
+}
+
 export interface UserSearchResult {
   user_id: Snowflake
   username: string
