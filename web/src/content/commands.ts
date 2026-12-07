@@ -44,7 +44,7 @@ export const BOT_COMMANDS: readonly BotCommand[] = [
 
   // ── Jeux et détente (les commandes d'appel des jeux viennent de `gameCommands`) ──
   { name: "blague", group: "jeux", comment: "Une blague au hasard. Je les raconte, je ne les comprends pas." },
-  { name: "confess", group: "jeux", comment: "Une confession anonyme. Je garde le secret. C’est mon métier." },
+  { name: "confess", group: "jeux", comment: "Une confession sans ton nom. Seuls les administrateurs peuvent savoir." },
 
   // ── Services ──
   { name: "ticket close", group: "services", comment: "Ferme le ticket du salon. Réservé à son auteur et au staff." },

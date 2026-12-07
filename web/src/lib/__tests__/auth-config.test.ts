@@ -54,3 +54,20 @@ describe("BetterAuth : le membre ne peut pas écrire ses droits", () => {
     expect(data.isRedacteur).toBe(false)
   })
 })
+
+describe("BetterAuth : aucune adresse e-mail collectée", () => {
+  const discord = auth.options.socialProviders.discord
+
+  it("ne demande que le droit « identify » à Discord", () => {
+    expect(discord.disableDefaultScope).toBe(true)
+    expect(discord.scope).toEqual(["identify"])
+  })
+
+  it("remplace l'adresse par une valeur technique, même si Discord en envoie une", async () => {
+    query.mockImplementationOnce(async () => ({ rows: [] }) as never)
+    const user = await discord.mapProfileToUser({
+      id: "42", username: "jean", global_name: "Jean", avatar: null, email: "jean@example.com",
+    } as never)
+    expect(user).toMatchObject({ email: "42@discord.invalid", emailVerified: false, discordId: "42" })
+  })
+})

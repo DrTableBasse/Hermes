@@ -11,7 +11,7 @@ class ConfessCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="confess", description="Envoyer une confession anonyme")
+    @app_commands.command(name="confess", description="Confesser sans afficher ton nom (les administrateurs peuvent retrouver l’auteur)")
     @command_enabled(guild_specific=True)
     async def confess(self, interaction: discord.Interaction, message: str):
         if not settings.get('confession_channel'):
@@ -37,7 +37,7 @@ class ConfessCog(commands.Cog):
         )
         await channel.send(embed=embed)
         await interaction.response.send_message(
-            embed=hermes_embed(description="✅ Confession envoyée anonymement.", color=Colors.GREEN),
+            embed=hermes_embed(description="✅ Confession publiée sans ton nom. Seuls les administrateurs peuvent en retrouver l’auteur.", color=Colors.GREEN),
             ephemeral=True,
         )
         await log_confession(self.bot, interaction.user.id, message)

@@ -16,7 +16,7 @@ Le site, le bot et la base de données sont hébergés en France, sur un serveur
 
 | Données | Pourquoi | Base légale |
 |---|---|---|
-| Connexion avec Discord : identifiant, pseudo, avatar, adresse e-mail, rôles ; adresse IP et navigateur de la session | vous identifier sur le site et appliquer vos droits | le service que vous demandez |
+| Connexion avec Discord : identifiant, pseudo, avatar, rôles (pas votre adresse e-mail) ; adresse IP et navigateur de la session | vous identifier sur le site et appliquer vos droits | le service que vous demandez |
 | Activité : nombre de messages par salon, temps et salons vocaux, expérience, séries, succès, quêtes, commandes utilisées, invitations, date d'arrivée | profil, classements, rôles et récompenses | intérêt légitime : animer la communauté |
 | Ce que vous publiez : commentaires, votes, annonces, événements et présences, suggestions, publicités, tickets et leurs réponses | fournir le service utilisé | le service que vous demandez |
 | Galerie : images et clips que l'équipe sélectionne sur le serveur, avec leur auteur | les montrer sur le site | intérêt légitime : animer la communauté |

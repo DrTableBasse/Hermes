@@ -238,6 +238,8 @@ export const auth = betterAuth({
     discord: {
       clientId:     process.env.DISCORD_CLIENT_ID!,
       clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+      // Sans ceci la bibliothèque demande aussi l'adresse e-mail, dont le site n'a pas l'usage.
+      disableDefaultScope: true,
       scope:        ["identify"],
       // Type DiscordProfile fourni par better-auth (inféré)
       mapProfileToUser: async (profile) => {
@@ -266,7 +268,8 @@ export const auth = betterAuth({
         }
 
         // Droits écrits par le hook de session (storeRoles), pas par le profil (`input: false`).
-        return { name: username, image: avatar ?? undefined, discordId }
+        // BetterAuth exige une adresse : valeur technique, jamais celle du membre.
+        return { name: username, image: avatar ?? undefined, discordId, email: `${discordId}@discord.invalid`, emailVerified: false }
       },
     },
   },
