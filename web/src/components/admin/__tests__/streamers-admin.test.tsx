@@ -174,6 +174,7 @@ describe("StreamersAdmin : recherche d'une chaîne Twitch", () => {
     expect(client.api.admin.searchTwitch).toHaveBeenCalledWith("zera")
     const list = screen.getByRole("list", { name: "Chaînes trouvées" })
     expect(list.querySelector("img")!.getAttribute("src")).toBe(LOGO)
+    expect(list.closest("[aria-live]")!.textContent).toMatch(/1 chaîne trouvée/)
     expect(list.textContent).toMatch(/ZeratoR.*@zerator.*En direct/)
     await act(async () => {
       fireEvent.click(within(list).getByRole("button"))
@@ -181,6 +182,7 @@ describe("StreamersAdmin : recherche d'une chaîne Twitch", () => {
     expect((screen.getByLabelText("Chaîne") as HTMLInputElement).value).toBe("zerator")
     expect(screen.queryByRole("list", { name: "Chaînes trouvées" })).toBeNull()
     expect(screen.getByTestId("twitch-selected").textContent).toMatch(/ZeratoR/)
+    expect(document.activeElement).toBe(screen.getByLabelText("Chaîne"))
     await type("zerator")
     expect(client.api.admin.searchTwitch).toHaveBeenCalledTimes(1)
   })

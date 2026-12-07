@@ -10,6 +10,7 @@ la source peut être mentionné.
 from __future__ import annotations
 
 import html
+import asyncio
 import json
 import logging
 import re
@@ -144,6 +145,8 @@ async def search_twitch(raw: str) -> dict:
     if not await twitch_configured():
         return {"status": "no_keys", "results": []}
     query = re.sub(r"^(?:https?://)?(?:www\.)?twitch\.tv/", "", raw.strip().lower()).rstrip("/")
+    if len(query) < 2:
+        return {"status": "ok", "results": []}
     data = await twitch_get("search/channels", [("query", query), ("first", "8")])
     if data is None:
         return {"status": "unreachable", "results": []}
@@ -156,6 +159,7 @@ async def search_twitch(raw: str) -> dict:
 
 _avatars: dict[str, tuple[float, str | None]] = {}  # login → (échéance, adresse du logo)
 _AVATAR_TTL = 3600
+_AVATAR_WAIT = 0.8  # web-api lit la liste avec un délai court : les logos ne la retardent jamais
 
 
 async def twitch_avatars(logins: list[str]) -> dict[str, str | None]:
@@ -164,7 +168,10 @@ async def twitch_avatars(logins: list[str]) -> dict[str, str | None]:
     missing = [x for x in dict.fromkeys(logins) if _avatars.get(x, (0, None))[0] <= now]
     for start in range(0, len(missing), 100):
         batch = missing[start:start + 100]
-        data = await twitch_get("users", [("login", x) for x in batch])
+        try:
+            data = await asyncio.wait_for(twitch_get("users", [("login", x) for x in batch]), _AVATAR_WAIT)
+        except TimeoutError:
+            data = None
         if data is None:
             break
         found = {u["login"].lower(): _https(u.get("profile_image_url")) for u in data.get("data") or []}

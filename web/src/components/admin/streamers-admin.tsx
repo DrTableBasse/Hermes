@@ -186,28 +186,37 @@ function TwitchResults({ query, onPick }: { query: string; onPick: (c: TwitchCha
     };
   }, [query]);
 
-  if (query.length < 2 || state?.query !== query) return null;
-  if (state.results === null)
-    return <p className="m-0 text-xs text-muted">Recherche indisponible : saisis le pseudo exact.</p>;
-  if (state.results.length === 0) return <p className="m-0 text-xs text-muted">Aucune chaîne trouvée.</p>;
+  const results = query.length >= 2 && state?.query === query ? state.results : undefined;
+  // La zone reste montée : les lecteurs d'écran annoncent ce qui y arrive.
   return (
-    <ul aria-label="Chaînes trouvées" className="m-0 grid list-none gap-1 p-0">
-      {state.results.map((c) => (
-        <li key={c.login}>
-          <button
-            type="button"
-            onClick={() => onPick(c)}
-            className="flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-white/10"
-          >
-            <Logo src={c.avatar} />
-            <span className="min-w-0 break-all">
-              <strong>{c.name}</strong> <span className="text-muted">@{c.login}</span>
-            </span>
-            {c.live && <span className="ml-auto shrink-0 text-xs text-orange">● En direct</span>}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div aria-live="polite" className="grid gap-1">
+      {results === null && <p className="m-0 text-xs text-muted">Recherche indisponible : saisis le pseudo exact.</p>}
+      {results?.length === 0 && <p className="m-0 text-xs text-muted">Aucune chaîne trouvée.</p>}
+      {!!results?.length && (
+        <>
+          <span className="sr-only">
+            {results.length === 1 ? "1 chaîne trouvée" : `${results.length} chaînes trouvées`}
+          </span>
+          <ul aria-label="Chaînes trouvées" className="m-0 grid list-none gap-1 p-0">
+            {results.map((c) => (
+              <li key={c.login}>
+                <button
+                  type="button"
+                  onClick={() => onPick(c)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-line px-3 py-2 text-left text-sm hover:bg-white/10"
+                >
+                  <Logo src={c.avatar} />
+                  <span className="min-w-0 break-all">
+                    <strong>{c.name}</strong> <span className="text-muted">@{c.login}</span>
+                  </span>
+                  {c.live && <span className="ml-auto shrink-0 text-xs text-orange">● En direct</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -230,6 +239,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
   const [message, setMessage] = useState("");
 
   const editTitle = useRef<HTMLHeadingElement>(null);
+  const channelInput = useRef<HTMLInputElement>(null);
   const ids = useId();
 
   useEffect(() => {
@@ -399,7 +409,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
               <li key={a.id} className="grid gap-3 border-t border-line pt-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   {a.platform === "twitch" && <Logo src={a.avatar} />}
-                  <div className="grid min-w-0 flex-1 gap-1 text-sm">
+                  <div className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                     <span className="break-all">
                       {PLATFORMS[a.platform]} · <strong>{a.name}</strong> →{" "}
                       {channelName(a.channel_id)}
@@ -576,6 +586,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
             </Field>
             <Field label="Chaîne">
               <input
+                ref={channelInput}
                 className={FIELD}
                 value={channel}
                 onChange={(e) => {
@@ -606,6 +617,7 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
                   onPick={(c) => {
                     setPicked(c);
                     setChannel(c.login);
+                    channelInput.current?.focus(); // le bouton choisi disparaît avec la liste
                   }}
                 />
               ))}

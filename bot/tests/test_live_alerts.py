@@ -517,3 +517,19 @@ def test_listing_adds_twitch_logos_once_and_survives_an_outage(monkeypatch):
     assert calls == [("users", [("login", "zerator")])]  # gardé en mémoire
     helix(monkeypatch, {})
     assert [a["avatar"] for a in run(live.listing())] == [None, None]
+
+
+def test_a_slow_twitch_never_delays_the_listing(monkeypatch):
+    async def slow(path, params):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(live, "twitch_get", slow)
+    monkeypatch.setattr(live, "_AVATAR_WAIT", 0.05)
+    live._avatars.clear()
+    assert run(asyncio.wait_for(live.twitch_avatars(["zerator"]), 1)) == {"zerator": None}
+
+
+def test_a_bare_address_is_an_empty_search_not_an_outage(monkeypatch):
+    calls = helix(monkeypatch, {})
+    assert run(live.search_twitch("https://www.twitch.tv/")) == {"status": "ok", "results": []}
+    assert calls == []

@@ -15,5 +15,5 @@ Sur `/admin/streamers`, choisir la bonne chaîne quand on ne connaît pas le pse
 
 ## Plan
 1. bot : `live_alerts.twitch_search`, logos dans `listing()`, `GET /live-alerts/twitch-search`.
-2. web-api : `GET /admin/stream-alerts/twitch-search?q=` (2 à 25 caractères, 30/minute).
+2. web-api : `GET /admin/stream-alerts/twitch-search?q=` (2 à 100 caractères pour accepter une adresse collée, 30/minute).
 3. web : `api.admin.searchTwitch`, liste de résultats dans le formulaire d'ajout, logos sur les fiches.

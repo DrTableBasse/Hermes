@@ -75,7 +75,7 @@ async def _check_role(user: dict, role_id: Optional[str], alert_id: Optional[int
     if not role_id or user.get("is_admin"):
         return
     if alert_id is not None:
-        data = await bot_client.bot_get("/live-alerts")
+        data = await bot_client.bot_get("/live-alerts", timeout=5)
         if data is None:
             raise HTTPException(status_code=502, detail="Bot injoignable")
         current = next((a for a in data.get("alerts", []) if a["id"] == alert_id), None)
@@ -112,7 +112,7 @@ async def _relay_keys(action: str, actor_id: int, path: str, payload: Optional[d
 @router.get("/admin/stream-alerts")
 async def overview(user: dict = Depends(get_current_user)):
     require_permission(user, "streamers.manage")
-    data = await bot_client.bot_get("/live-alerts")
+    data = await bot_client.bot_get("/live-alerts", timeout=5)
     if data is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
     if not user.get("is_admin"):  # l'identifiant client ne sert qu'au formulaire des clés, réservé aux administrateurs
