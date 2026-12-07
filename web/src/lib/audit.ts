@@ -61,6 +61,9 @@ export const ACTION_LABELS: Record<string, string> = {
   quest_template_update: "quête modifiée",
   quest_template_delete: "quête supprimée",
   quest_deploy: "quêtes déployées",
+  stream_alert_create: "streamer ajouté",
+  stream_alert_update: "fiche de streamer modifiée",
+  stream_alert_delete: "streamer retiré",
 }
 
 export function actionLabel(action: string): string {

@@ -15,7 +15,7 @@ export const DEFAULT_MESSAGES: Record<StreamPlatform, string> = {
 export const VARIABLES = [
   { key: "{streamer}", label: "nom du streamer" },
   { key: "{titre}", label: "titre du live ou de la vidéo" },
-  { key: "{jeu}", label: "jeu (Twitch seulement)" },
+  { key: "{jeu}", label: "jeu, Twitch seulement" },
   { key: "{lien}", label: "lien vers le live" },
 ] as const
 
