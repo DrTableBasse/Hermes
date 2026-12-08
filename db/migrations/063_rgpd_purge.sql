@@ -5,32 +5,33 @@ ALTER TABLE user_voice_data ADD COLUMN IF NOT EXISTS left_at   TIMESTAMPTZ;
 ALTER TABLE user_voice_data ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
 
 -- Clés étrangères vers user_voice_data : à l'étape 2, la suppression de la ligne ne doit ni échouer
--- ni emporter un contenu lu par d'autres.
--- Données propres au membre : elles partent avec lui (CASCADE).
+-- ni emporter un contenu lu par d'autres. Données propres au membre : elles partent avec lui (CASCADE) ;
+-- contenu lu par d'autres (article, commentaire, média) : il reste, sans auteur (SET NULL).
+-- Le nom des contraintes n'est pas supposé (tables héritées de la v1) : on les cherche dans pg_constraint,
+-- on supprime toutes celles de la colonne, puis on crée la bonne. Rien n'est touché si elle est déjà en place.
 DO $$
-DECLARE t RECORD;
+DECLARE
+    t RECORD;
+    c RECORD;
+    v_ok BOOLEAN;
 BEGIN
-    FOR t IN SELECT * FROM (VALUES ('warn', 'user_id'), ('user_message_stats', 'user_id')) AS v(tbl, col) LOOP
-        IF NOT EXISTS (
-            SELECT 1 FROM pg_constraint
-             WHERE contype = 'f' AND conrelid = t.tbl::regclass AND confrelid = 'user_voice_data'::regclass
-               AND confdeltype = 'c') THEN
-            EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', t.tbl, t.tbl || '_' || t.col || '_fkey');
-            EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES user_voice_data(user_id) ON DELETE CASCADE',
-                           t.tbl, t.tbl || '_' || t.col || '_fkey', t.col);
-        END IF;
-    END LOOP;
-
-    -- Contenu lu par d'autres (article, commentaire, média) : il reste, sans auteur (SET NULL).
-    FOR t IN SELECT * FROM (VALUES ('articles', 'author_id'), ('media', 'uploaded_by'),
-                                   ('article_comments', 'user_id')) AS v(tbl, col) LOOP
-        IF NOT EXISTS (
-            SELECT 1 FROM pg_constraint
-             WHERE contype = 'f' AND conrelid = t.tbl::regclass AND confrelid = 'user_voice_data'::regclass
-               AND confdeltype = 'n') THEN
-            EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', t.tbl, t.tbl || '_' || t.col || '_fkey');
-            EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES user_voice_data(user_id) ON DELETE SET NULL',
-                           t.tbl, t.tbl || '_' || t.col || '_fkey', t.col);
+    FOR t IN SELECT * FROM (VALUES
+        ('warn', 'user_id', 'c'), ('user_message_stats', 'user_id', 'c'),
+        ('articles', 'author_id', 'n'), ('media', 'uploaded_by', 'n'), ('article_comments', 'user_id', 'n')
+    ) AS v(tbl, col, act) LOOP
+        SELECT count(*) = 1 AND bool_and(k.confdeltype = t.act) INTO v_ok
+          FROM pg_constraint k
+         WHERE k.contype = 'f' AND k.conrelid = t.tbl::regclass AND k.confrelid = 'user_voice_data'::regclass
+           AND k.conkey = ARRAY[(SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = t.tbl::regclass AND a.attname = t.col)];
+        IF NOT COALESCE(v_ok, FALSE) THEN
+            FOR c IN SELECT k.conname FROM pg_constraint k
+                      WHERE k.contype = 'f' AND k.conrelid = t.tbl::regclass AND k.confrelid = 'user_voice_data'::regclass
+                        AND k.conkey = ARRAY[(SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = t.tbl::regclass AND a.attname = t.col)] LOOP
+                EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', t.tbl, c.conname);
+            END LOOP;
+            EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES user_voice_data(user_id) ON DELETE %s',
+                           t.tbl, t.tbl || '_' || t.col || '_fkey', t.col,
+                           CASE t.act WHEN 'c' THEN 'CASCADE' ELSE 'SET NULL' END);
         END IF;
     END LOOP;
 END $$;
