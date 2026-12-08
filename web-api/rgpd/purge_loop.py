@@ -95,13 +95,30 @@ async def run_and_report(now: datetime) -> Report:
     return report
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+_sleep = asyncio.sleep   # remplaçable par les tests
+
+
 async def purge_loop() -> None:
-    """Boucle de fond : dort jusqu'au prochain 04:30 (Paris), lance un passage, recommence."""
+    """Boucle de fond : dort jusqu'au prochain 04:30 (Paris), lance un passage, recommence.
+
+    ``asyncio.sleep`` est monotone et ``next_run`` suit l'horloge murale : un réveil un peu trop tôt reboucle
+    (``now < cible``) ; un seul passage par jour de Paris, même si l'horloge saute."""
+    last_day = None
     while True:
-        now = datetime.now(timezone.utc)
-        await asyncio.sleep(max((next_run(now) - now).total_seconds(), 1))
+        now = _now()
+        target = next_run(now)
+        await _sleep(max((target - now).total_seconds(), 1))
+        now = _now()
+        day = now.astimezone(PARIS).date()
+        if now < target or day == last_day:
+            continue
+        last_day = day
         try:
-            await run_and_report(datetime.now(timezone.utc))
+            await run_and_report(now)
         except asyncio.CancelledError:
             raise
         except Exception:

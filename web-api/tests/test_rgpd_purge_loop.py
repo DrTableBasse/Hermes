@@ -1,4 +1,5 @@
 """Boucle quotidienne de la purge RGPD : horaire, mode, rapport sans identifiant, alerte, aperçu."""
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -192,3 +193,66 @@ def test_apercu_cli(monkeypatch, capsys):
     assert "présent" in by_id["14"]
     assert applied == [False, False, False]   # rien n'est effacé ; le présent n'est même pas essayé
     assert any("777" in line for line in out) and any("778" in line for line in out)
+
+
+# ── purge_loop elle-même ──────────────────────────────────────────────────────
+
+def _drive(monkeypatch, clock, stop_after, run):
+    """Horloge scriptée (dernière valeur répétée) ; le sommeil lève CancelledError au ``stop_after``-ième appel."""
+    times = list(clock)
+    sleeps = []
+
+    def now():
+        return times.pop(0) if len(times) > 1 else times[0]
+
+    async def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) >= stop_after:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(purge_loop, "_now", now)
+    monkeypatch.setattr(purge_loop, "_sleep", sleep)
+    monkeypatch.setattr(purge_loop, "run_and_report", run)
+    return sleeps
+
+
+async def test_un_seul_passage_par_jour(monkeypatch):
+    runs = []
+
+    async def run(now):
+        runs.append(now)
+
+    t = lambda h, m, s, us=0: datetime(2026, 12, 8, h, m, s, us, tzinfo=PARIS)  # noqa: E731
+    # Réveil à 04:29:59.9 (trop tôt) : on reboucle ; puis 04:30:00.1 : un passage ; le reste du jour : rien.
+    _drive(monkeypatch, [t(4, 29, 0), t(4, 29, 59, 900000), t(4, 29, 59, 900000), t(4, 30, 0, 100000),
+                         t(4, 30, 0, 200000), t(4, 30, 0, 300000), t(4, 30, 1)], 8, run)
+    with pytest.raises(asyncio.CancelledError):
+        await purge_loop.purge_loop()
+    assert len(runs) == 1
+
+
+async def test_exception_n_arrete_pas_la_boucle(monkeypatch):
+    calls = []
+
+    async def run(now):
+        calls.append(now)
+        if len(calls) == 1:
+            raise RuntimeError("boum")
+
+    d1, d2 = datetime(2026, 12, 8, tzinfo=PARIS), datetime(2026, 12, 9, tzinfo=PARIS)
+    clock = [d1.replace(hour=4), d1.replace(hour=4, minute=30, second=1),
+             d1.replace(hour=4, minute=30, second=2), d2.replace(hour=4, minute=30, second=1)]
+    _drive(monkeypatch, clock, 3, run)
+    with pytest.raises(asyncio.CancelledError):
+        await purge_loop.purge_loop()
+    assert len(calls) == 2   # le tour du lendemain a eu lieu malgré l'exception du premier
+
+
+async def test_cancel_arrete_la_boucle(monkeypatch):
+    async def run(now):
+        raise asyncio.CancelledError
+
+    d = datetime(2026, 12, 8, tzinfo=PARIS)
+    _drive(monkeypatch, [d.replace(hour=4), d.replace(hour=4, minute=30, second=1)], 5, run)
+    with pytest.raises(asyncio.CancelledError):
+        await purge_loop.purge_loop()
