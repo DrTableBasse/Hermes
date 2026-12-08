@@ -22,7 +22,8 @@ def report_silence(method: str, path: str, exc: Exception) -> None:
     path = path.split("?")[0]
     if bot_is_down or path == "/health":
         return
-    call = f"{method.upper()} {re.sub(r'\d+', ':id', path)}"
+    template = re.sub(r"\d+", ":id", path)
+    call = f"{method.upper()} {template}"
     # Une seule signature pour tout le bot : un redémarrage ne doit pas faire une alerte par adresse.
     message = f"Le bot n'a pas répondu : {call} ({type(exc).__name__})"
     logger.error(message, exc_info=exc, extra={"signature": "bot sans réponse", "summary": message})
