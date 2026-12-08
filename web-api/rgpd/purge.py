@@ -44,6 +44,7 @@ class Report:
     stage2: int = 0
     skipped: list[tuple[int, str]] = field(default_factory=list)
     rows: dict[str, int] = field(default_factory=dict)
+    homonyms: int = 0               # mentions d'un homonyme écartées (comptées, jamais effacées)
     aborted: Optional[str] = None   # "bot" | "battement" : rien n'a été effacé
 
 
@@ -122,17 +123,37 @@ _ORPHAN_SOURCES: list[tuple[str, str, str]] = [
 ]
 
 
-def _orphans_sql() -> str:
-    parts = [f"SELECT {col} AS uid, {ts} AS ts FROM {table}" for table, col, ts in _ORPHAN_SOURCES]
+# Tables dont l'identifiant de membre n'a aucune date d'activité : elles révèlent un orphelin, jamais sa date.
+_UNDATED_SOURCES: list[tuple[str, str]] = [
+    ("push_preferences", "user_id"),
+    ("suggestion_votes", "user_id"),
+    ("wallets", "user_id"),
+]
+
+
+def _orphan_union() -> str:
+    parts = [f"SELECT {col}::bigint AS uid, {ts} AS ts FROM {table}" for table, col, ts in _ORPHAN_SOURCES]
+    parts += [f"SELECT {col}::bigint AS uid, NULL::timestamptz AS ts FROM {table}" for table, col in _UNDATED_SOURCES]
     # Compte du site : sa date et celle de ses sessions (dernière connexion).
     parts.append(
         f'SELECT {_DISCORD_ID} AS uid, GREATEST(u."createdAt", u."updatedAt", '
         '(SELECT MAX(s."updatedAt") FROM session s WHERE s."userId" = u.id), '
         '(SELECT MAX(s."createdAt") FROM session s WHERE s."userId" = u.id)) AS ts FROM "user" u')
-    return ("SELECT uid, MAX(ts) AS last, "
-            "CASE WHEN MAX(ts) < $1::timestamptz - interval '3 years' THEN 2 ELSE 1 END AS stage FROM (" + " UNION ALL ".join(parts) + ") s "
+    return ("FROM (" + " UNION ALL ".join(parts) + ") s "
             "WHERE uid IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_voice_data v WHERE v.user_id = s.uid) "
-            "GROUP BY uid HAVING MAX(ts) < $1::timestamptz - interval '2 years' ORDER BY 2, 1")
+            "GROUP BY uid ")
+
+
+def _orphans_sql() -> str:
+    return ("SELECT uid, MAX(ts) AS last, "
+            "CASE WHEN MAX(ts) < $1::timestamptz - interval '3 years' THEN 2 ELSE 1 END AS stage "
+            + _orphan_union() + "HAVING MAX(ts) < $1::timestamptz - interval '2 years' ORDER BY 2, 1")
+
+
+async def undated_orphans() -> list[int]:
+    """Identifiants sans ligne ``user_voice_data`` et sans aucune date : jamais candidats, à traiter à la main."""
+    rows = await database.fetch("SELECT uid " + _orphan_union() + "HAVING MAX(ts) IS NULL ORDER BY uid")
+    return [r["uid"] for r in rows]
 
 
 async def candidates(now: datetime) -> list[Candidate]:
@@ -277,9 +298,10 @@ async def run_once(now: datetime, apply: bool) -> Report:
             logger.exception("Purge RGPD : erreur sur un membre (étape %s), transaction annulée", c.stage)
             report.skipped.append((c.user_id, "erreur"))
             continue
+        report.homonyms += counts.pop(handlers.HOMONYMES, 0)
         for table, n in counts.items():
             report.rows[table] = report.rows.get(table, 0) + n
-        if c.orphan and not sum(n for table, n in counts.items() if table != handlers.HOMONYMES):
+        if c.orphan and not sum(counts.values()):
             continue  # orphelin sans rien d'autre à effacer (il ne reste que ses sanctions)
         if c.stage == 1:
             report.stage1 += 1

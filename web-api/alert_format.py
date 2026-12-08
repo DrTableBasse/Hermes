@@ -35,6 +35,7 @@ KIND_STYLE = {
     "errors": (0xE67E22, True),
     "api_errors": (0xE67E22, True),
     "journal": (0xE67E22, True),
+    "rgpd_purge": (0xE67E22, False),
     "backup_failed": (0xE74C3C, True),
     "backup_stale": (0xE67E22, True),
     "backup_ok": (0x2ECC71, False),

@@ -1,0 +1,194 @@
+"""Boucle quotidienne de la purge RGPD : horaire, mode, rapport sans identifiant, alerte, aperçu."""
+import json
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+import database
+import health_watch
+from alert_format import KIND_STYLE
+from rgpd import __main__ as cli
+from rgpd import purge, purge_loop
+from rgpd.purge import Candidate, Report
+
+PARIS = ZoneInfo("Europe/Paris")
+UTC = timezone.utc
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.setattr(purge_loop, "_bot_failures", 0)
+    monkeypatch.delenv("RGPD_PURGE", raising=False)
+
+
+# ── next_run ──────────────────────────────────────────────────────────────────
+
+def _local(dt):
+    return dt.astimezone(PARIS)
+
+
+def test_next_run_heure_d_hiver():
+    nxt = purge_loop.next_run(datetime(2026, 1, 10, 3, 0, tzinfo=UTC))   # 04:00 à Paris
+    assert nxt == datetime(2026, 1, 10, 3, 30, tzinfo=UTC)
+    # Strictement après : à 04:30 pile, c'est le lendemain.
+    assert purge_loop.next_run(nxt) == datetime(2026, 1, 11, 3, 30, tzinfo=UTC)
+    assert purge_loop.next_run(datetime(2026, 1, 10, 3, 31, tzinfo=UTC)) == datetime(2026, 1, 11, 3, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("now,expected", [
+    (datetime(2026, 3, 28, 20, 0, tzinfo=UTC), datetime(2026, 3, 29, 2, 30, tzinfo=UTC)),    # passage à l'heure d'été
+    (datetime(2026, 10, 24, 20, 0, tzinfo=UTC), datetime(2026, 10, 25, 3, 30, tzinfo=UTC)),  # passage à l'heure d'hiver
+])
+def test_next_run_changement_d_heure(now, expected):
+    nxt = purge_loop.next_run(now)
+    assert nxt == expected
+    assert (_local(nxt).hour, _local(nxt).minute) == (4, 30)
+
+
+# ── mode ──────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def run_once(monkeypatch):
+    calls = []
+
+    async def fake(now, apply):
+        calls.append(apply)
+        return Report(stage1=1)
+
+    monkeypatch.setattr(purge, "run_once", fake)
+    return calls
+
+
+async def test_mode_absent_vaut_essai(run_once, fake_db):
+    await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert run_once == [False]
+    assert not [c for c in fake_db.calls if "audit_events" in c[1]]   # un essai n'écrit pas au journal
+
+
+async def test_mode_inconnu_ne_fait_rien(run_once, fake_db, monkeypatch):
+    monkeypatch.setenv("RGPD_PURGE", "oui")
+    report = await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert run_once == [] and report.stage1 == 0 and not fake_db.calls
+
+
+# ── Rapport ───────────────────────────────────────────────────────────────────
+
+async def test_actif_ecrit_le_rapport_sans_identifiant(monkeypatch, fake_db):
+    monkeypatch.setenv("RGPD_PURGE", "actif")
+    applied = []
+
+    async def fake(now, apply):
+        applied.append(apply)
+        return Report(stage1=3, stage2=1, skipped=[(910000000000000005, "ticket_ouvert"), (910000000000000006, "banni")],
+                      rows={"wallets": 2}, homonyms=4)
+
+    monkeypatch.setattr(purge, "run_once", fake)
+    await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert applied == [True]
+    inserts = [c for c in fake_db.calls if c[0] == "execute" and "INSERT INTO audit_events" in c[1]]
+    assert len(inserts) == 1
+    _, sql, args = inserts[0]
+    assert "'rgpd'" in sql and "'purge'" in sql and "'site'" in sql and "target_id" not in sql
+    assert json.loads(args[0]) == {"etape1": 3, "etape2": 1, "sautes": 2}
+    assert "9100000000" not in repr(args)
+
+
+# ── Alerte ────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def emitted(monkeypatch):
+    seen = []
+
+    async def fake(text, kind=None, fields=(), log_files=(), service="web-api"):
+        seen.append((text, kind, list(fields)))
+
+    monkeypatch.setattr(health_watch, "_emit", fake)
+    return seen
+
+
+def _sequence(monkeypatch, outcomes):
+    queue = list(outcomes)
+
+    async def fake(now, apply):
+        return Report(aborted=queue.pop(0))
+
+    monkeypatch.setattr(purge, "run_once", fake)
+
+
+async def test_trois_jours_sans_bot_alerte(monkeypatch, fake_db, emitted):
+    _sequence(monkeypatch, ["bot", "bot", "bot"])
+    for _ in range(3):
+        await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert len(emitted) == 1
+    assert emitted[0][1] == "rgpd_purge" and KIND_STYLE["rgpd_purge"][1] is False   # jamais de ping
+    assert "9100" not in emitted[0][0]
+
+
+async def test_un_succes_remet_le_compteur_a_zero(monkeypatch, fake_db, emitted):
+    _sequence(monkeypatch, ["bot", "bot", None, "bot", "bot"])
+    for _ in range(5):
+        await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert emitted == []
+
+
+async def test_exception_alerte_sans_planter(monkeypatch, fake_db, emitted):
+    async def boom(now, apply):
+        raise RuntimeError("base injoignable")
+
+    monkeypatch.setattr(purge, "run_once", boom)
+    report = await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert report.aborted == "erreur" and len(emitted) == 1 and emitted[0][1] == "rgpd_purge"
+
+
+# ── Aperçu ────────────────────────────────────────────────────────────────────
+
+def test_apercu_cli(monkeypatch, capsys):
+    left = datetime(2024, 11, 1, tzinfo=UTC)
+    todo = [Candidate(11, "Xavier", left, 1, False), Candidate(12, None, left, 2, False),
+            Candidate(13, None, left, 1, True), Candidate(14, "Bruno", left, 1, False)]
+    applied = []
+
+    async def candidates(now):
+        return todo
+
+    async def undated():
+        return [777, 778]
+
+    async def ask(ids):
+        return {14}, set()    # 14 : Discord le dit présent
+
+    async def member(conn, c, apply):
+        applied.append(apply)
+        if c.user_id == 12:
+            raise purge.Skip("mise_ouverte")
+        return {"wallets": 2, "user_xp": 3}
+
+    async def noop():
+        return None
+
+    @asynccontextmanager
+    async def conn():
+        yield object()
+
+    monkeypatch.setattr(purge, "candidates", candidates)
+    monkeypatch.setattr(purge, "undated_orphans", undated)
+    monkeypatch.setattr(purge, "_ask_bot", ask)
+    monkeypatch.setattr(purge, "purge_member", member)
+    monkeypatch.setattr(database, "init_pool", noop)
+    monkeypatch.setattr(database, "close_pool", noop)
+    monkeypatch.setattr(database, "get_conn", conn)
+    monkeypatch.setenv("RGPD_PURGE", "actif")   # l'aperçu ne tient jamais compte du mode
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+
+    assert cli.main(["--purge-apercu"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    by_id = {line.split()[0]: line for line in out if line.split() and line.split()[0] in {"11", "12", "13", "14"}}
+    assert len(by_id) == 4
+    assert "Xavier" in by_id["11"] and "2024-11-01" in by_id["11"] and "5" in by_id["11"]
+    assert "mise_ouverte" in by_id["12"]
+    assert "orphelin" in by_id["13"]
+    assert "présent" in by_id["14"]
+    assert applied == [False, False, False]   # rien n'est effacé ; le présent n'est même pas essayé
+    assert any("777" in line for line in out) and any("778" in line for line in out)

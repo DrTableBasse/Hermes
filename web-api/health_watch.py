@@ -39,6 +39,7 @@ _TITLES = {
     "bot_recovered": "🟢 Hermes : le bot est rétabli",
     "api_errors": "🟠 Le site renvoie beaucoup d'erreurs serveur",
     "journal": "🟠 Le journal du site n'est plus écrit",
+    "rgpd_purge": "🟠 La purge RGPD ne tourne pas",
 }
 
 # Dernier contrôle du bot (champs de l'embed) : mis à jour par ``bot_alive``.

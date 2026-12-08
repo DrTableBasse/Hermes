@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import database
-from rgpd import purge, purge_rules
+from rgpd import purge, purge_loop, purge_rules
 
 live = pytest.mark.skipif(os.getenv("HERMES_TEST_DB") != "1", reason="HERMES_TEST_DB=1 absent")
 
@@ -363,6 +363,11 @@ async def test_orphelin_sans_date_n_est_pas_candidat(world):
     await database.execute("INSERT INTO wallets (user_id, balance) VALUES ($1, 1)", ORPHAN)
     ids = {c.user_id for c in await purge.candidates(NOW + 10 * YEAR)}
     assert ORPHAN not in ids
+    assert ORPHAN in await purge.undated_orphans()
+    # Un identifiant qui a aussi une ligne datée n'est pas « sans date » ; un membre connu non plus.
+    assert not {X, Y, P} & set(await purge.undated_orphans())
+    await database.execute("INSERT INTO activity_daily (user_id, day) VALUES ($1, $2)", ORPHAN, OLD.date())
+    assert ORPHAN not in await purge.undated_orphans()
 
 
 @live
@@ -387,21 +392,26 @@ async def test_homonyme_epargne(world):
         return {(t, c): await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', HOMO)
                 for t, c in NAME_COLUMNS}
 
+    await ins("admin_logs", actor_id=Y, actor_name=PSEUDO_X)
     before = await kept()
     assert all(before.values()), before
     report = await purge.run_once(NOW, apply=True)
     assert await kept() == before
-    assert report.rows[purge.handlers.HOMONYMES] >= 1
-    # Le pseudo propre de X, lui, est bien effacé de ces colonnes.
+    assert report.homonyms >= 1 and purge.handlers.HOMONYMES not in report.rows
+    # Le pseudo propre de X, lui, est bien effacé de ces colonnes (sauf la ligne d'un autre acteur, plus bas).
     for t, c in NAME_COLUMNS:
-        assert await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', PSEUDO_X) == 0, (t, c)
+        expected = 1 if (t, c) == ("admin_logs", "actor_name") else 0
+        assert await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', PSEUDO_X) == expected, (t, c)
+    # admin_logs : un autre acteur (Y) dont le nom est le pseudo de X : la ligne n'est pas touchée.
+    assert await database.fetchval("SELECT count(*) FROM admin_logs WHERE actor_id = $1 AND actor_name = $2",
+                                   Y, PSEUDO_X) == 1
     # admin_logs : l'acteur H (id connu) garde son nom.
     assert await database.fetchval("SELECT count(*) FROM admin_logs WHERE actor_id = $1 AND actor_name = $2",
                                    H, HOMO) == 1
 
 
 @live
-async def test_bloqueur_ticket(world):
+async def test_bloqueur_ticket(pool):
     now = datetime.now(timezone.utc)
     cases = {
         "ouvert": dict(status="open", channel_deleted_at=None, closed_at=None),
@@ -413,8 +423,8 @@ async def test_bloqueur_ticket(world):
     }
     expected = {"ouvert": True, "v1_ferme_sans_dates": False, "ferme_hier_salon_present": True,
                 "ferme_il_y_a_un_mois": False, "ferme_salon_supprime": False, "statut_inattendu": False}
-    for name, values in cases.items():
-        owner = 920000000000000000 + len(name)
+    for index, (name, values) in enumerate(cases.items()):
+        owner = 920000000000000000 + index   # un membre par cas
         await ins("tickets", user_id=owner, **values)
         async with database.get_conn() as conn:
             assert ("ticket_ouvert" in await purge.blockers(conn, owner)) == expected[name], name
@@ -439,7 +449,7 @@ async def test_sources_des_orphelins_completes(pool):
     columns: dict[str, dict[str, str]] = {}
     for r in rows:
         columns.setdefault(r["table_name"], {})[r["column_name"]] = r["data_type"]
-    covered = {src[0].split()[0] for src in purge._ORPHAN_SOURCES}
+    covered = {src[0].split()[0] for src in purge._ORPHAN_SOURCES} | {t for t, _ in purge._UNDATED_SOURCES}
     missing = []
     for table, rules in purge_rules.PURGE.items():
         id_columns = [c for c, rule in rules.items()
@@ -451,3 +461,26 @@ async def test_sources_des_orphelins_completes(pool):
             missing.append(table)
     assert missing == [], missing
     assert covered <= set(purge_rules.PURGE), covered - set(purge_rules.PURGE)
+
+
+@live
+async def test_rapport_et_apercu_sur_base_reelle(world, monkeypatch, capsys):
+    from rgpd import __main__ as cli
+    monkeypatch.setenv("RGPD_PURGE", "actif")
+    # L'aperçu : une ligne par candidat, rien d'effacé (même en mode actif).
+    monkeypatch.setattr(database, "init_pool", _noop)
+    monkeypatch.setattr(database, "close_pool", _noop)
+    assert await cli._purge_apercu() == 0
+    out = capsys.readouterr().out
+    assert str(X) in out and PSEUDO_X in out and "sauté : ticket_ouvert" in out
+    assert await dump() == world.before
+    # Le passage réel écrit une ligne sans identifiant.
+    await purge_loop.run_and_report(NOW)
+    row = await database.fetchrow("SELECT * FROM audit_events WHERE kind = 'rgpd' AND action = 'purge'")
+    assert row["source"] == "site" and row["target_id"] is None and row["actor_id"] is None
+    details = json.loads(row["details"]) if isinstance(row["details"], str) else row["details"]
+    assert set(details) == {"etape1", "etape2", "sautes"} and details["etape1"] >= 2
+
+
+async def _noop():
+    return None
