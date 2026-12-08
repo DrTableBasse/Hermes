@@ -139,3 +139,23 @@ backup:test:
     PGOPTIONS: --client-min-messages=warning
   script:
     - ci/test-backup.sh
+
+# Export RGPD : tout le schéma doit être classé (web-api/rgpd/registry.py).
+db:export:
+  extends: .python
+  stage: test
+  services:
+    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+      alias: db
+  variables:
+    # Base jetable, propre au job : ce ne sont pas des secrets.
+    POSTGRES_DB: hermes
+    POSTGRES_USER: hermes
+    POSTGRES_PASSWORD: hermes-ci
+    PGHOST: db
+    PGUSER: hermes
+    PGPASSWORD: hermes-ci
+    PGDATABASE: hermes
+    PGOPTIONS: --client-min-messages=warning
+  script:
+    - ci/test-export.sh
