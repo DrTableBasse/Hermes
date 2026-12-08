@@ -52,12 +52,13 @@ def _decode(value):
     return value
 
 
-# Salons ouverts au nom d'un autre membre : leur nom reprend son pseudo.
+# Salons ouverts au nom d'un autre membre (tickets, salons loués) : leur nom reprend son pseudo.
 _OTHERS_TICKETS = (
     "SELECT channel_id FROM tickets WHERE user_id <> $1 AND channel_id IS NOT NULL "
     "UNION SELECT ticket_channel_id FROM automod_cases WHERE user_id <> $1 AND ticket_channel_id IS NOT NULL "
     "UNION SELECT ticket_channel_id FROM appeals WHERE user_id <> $1 AND ticket_channel_id IS NOT NULL "
-    "UNION SELECT review_channel_id FROM ad_requests WHERE user_id <> $1 AND review_channel_id IS NOT NULL"
+    "UNION SELECT review_channel_id FROM ad_requests WHERE user_id <> $1 AND review_channel_id IS NOT NULL "
+    "UNION SELECT channel_id FROM voice_rentals WHERE user_id <> $1 AND channel_id IS NOT NULL"
 )
 
 

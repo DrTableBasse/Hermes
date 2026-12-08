@@ -115,6 +115,16 @@ async def test_secrets_et_tiers_absents(members):
         ME, OTHER)
     await database.execute(
         "INSERT INTO endorsements (from_user_id, to_user_id, category) VALUES ($1, $2, 'funny')", OTHER, ME)
+    # Action du membre dans le ticket puis dans le salon loué d'un autre : leur nom porte son pseudo.
+    await database.execute(
+        "INSERT INTO tickets (guild_id, channel_id, user_id, ticket_number) VALUES (1, 900100, $1, 1)", OTHER)
+    await database.execute(
+        "INSERT INTO voice_rentals (user_id, paid, channel_id, status, expires_at) "
+        "VALUES ($1, 0, 900101, 'ended', NOW())", OTHER)
+    for channel in (900100, 900101):
+        await database.execute(
+            "INSERT INTO audit_events (kind, action, source, actor_id, channel_id, channel_name, details) "
+            "VALUES ('message', 'edit', 'discord', $1, $2, 'salon-TIERS-pseudo', '{}'::jsonb)", ME, channel)
 
     files = await _files(ME)
 
