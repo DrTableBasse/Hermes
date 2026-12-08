@@ -68,7 +68,7 @@ Les durées des journaux sont indiquées plus haut. Les sauvegardes de la base s
 
 **Quand vous quittez le serveur**, un compte à rebours démarre. Il s'arrête si vous revenez, et repart de zéro à votre prochain départ.
 
-- **2 ans après votre départ** : votre profil, votre activité, vos statistiques, votre boutique et vos pièces, vos tickets fermés, votre anniversaire, votre ancienneté, votre compte du site et vos notifications sont effacés. Vos commentaires, articles et suggestions restent lisibles, mais ne sont plus rattachés à vous : ils s'affichent sous « Ancien membre ». Votre nom disparaît aussi des décisions que vous avez prises, si vous étiez dans l'équipe.
+- **2 ans après votre départ** : votre profil, votre activité, vos statistiques, votre boutique et vos pièces, vos tickets fermés (ceux liés à une sanction suivent les 3 ans), votre anniversaire, votre ancienneté, votre compte du site et vos notifications sont effacés. Vos commentaires, articles et suggestions restent lisibles, mais ne sont plus rattachés à vous : ils s'affichent sous « Ancien membre ». Votre nom disparaît aussi des décisions que vous avez prises, si vous étiez dans l'équipe.
 - **3 ans après votre départ** : vos sanctions (avertissements, infractions automatiques, contestations, interdictions) sont effacées à leur tour, puis votre identifiant. Si vous êtes banni du serveur, vos sanctions sont gardées tant que dure le ban. Il ne reste ensuite plus rien qui vous désigne, sauf les limites ci-dessous.
 - **Les sauvegardes** gardent une copie de la base jusqu'à six mois de plus : ce qui est effacé y reste donc au plus six mois.
 
@@ -78,7 +78,8 @@ Limites, par honnêteté :
 - Un commentaire, un article ou une suggestion anonymisé garde son texte. Si vous y avez écrit votre nom, il y reste.
 - Quand un pseudo est aussi porté par un autre membre, il n'est pas effacé des lignes où il figure en simple texte, pour ne pas effacer le nom de l'autre personne.
 - Une mention de vous sous un ancien pseudo n'est pas retrouvée.
-- Les messages que vous avez écrits sur Discord restent sur Discord, qui en est responsable.
+- Les messages que vous avez écrits sur Discord restent sur Discord, qui en est responsable. Cela vaut aussi pour la transcription d'un ticket envoyée dans le salon de transcriptions de l'équipe : elle n'est pas effacée par cette purge.
+- Les journaux (actions sur Discord et sur le site, requêtes au site) gardent leur propre durée, indiquée plus haut.
 
 ## Vos droits
 
