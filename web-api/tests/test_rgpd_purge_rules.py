@@ -41,3 +41,15 @@ def test_tables_exclues_de_l_export_classees_pour_la_purge():
 
 def test_purge_et_no_member_disjoints():
     assert not set(purge_rules.PURGE) & set(purge_rules.NO_MEMBER)
+
+
+def test_colonne_designante_dans_table_sans_membre_signalee():
+    columns = {"ad_config": {"guild_id", "updated_by"}}
+    assert purge_rules.unclassified_purge(columns) == ["ad_config.updated_by"]
+
+
+def test_pseudos_classes_en_name():
+    for table, column in (("wafi_ledger", "actor"), ("voice_rental_bans", "banned_by"),
+                          ("automod_cases", "decided_by"), ("appeals", "decided_by"),
+                          ("member_checks", "decided_by"), ("admin_logs", "actor_name")):
+        assert purge_rules.PURGE[table][column] == "name", (table, column)

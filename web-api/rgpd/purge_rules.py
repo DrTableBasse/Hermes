@@ -13,7 +13,10 @@ Familles (valeur d'une règle) :
   organisateur d'un événement) : le contenu lu par d'autres ne disparaît pas.
 - ``staff`` : la colonne passe à NULL dans la ligne d'un **autre** (le membre était l'auteur d'une décision
   ou d'une action de gestion), à l'étape 1.
-- ``name`` : colonne texte (pseudo saisi à la main) mise à NULL quand elle égale le pseudo connu.
+- ``name`` : colonne texte (VARCHAR/TEXT) qui contient un pseudo, pas un identifiant. Mise à NULL, à l'étape 1,
+  quand elle égale le pseudo connu du membre **ou** son identifiant en texte (``str(id)``, le bot ou le site
+  retombent sur l'identifiant faute de pseudo). Jamais de comparaison avec un BIGINT. Le moteur lit le
+  pseudo (``user_voice_data.username`` et ``nickname``) **avant** de réduire la ligne du membre.
 - ``custom:<handler>`` : cas particuliers, implémentés par le moteur (voir ``HANDLERS``).
   ``own_retention`` ne fait rien : journaux, messages de salons loués et transcriptions ont leur propre
   durée de conservation (spec, non-objectifs). ``follows_row`` : colonne portée par une ligne que traite
@@ -76,7 +79,7 @@ PURGE: dict[str, dict[str, str]] = {
     "invite_uses": {"inviter_id": "delete", "invitee_id": "delete"},
     # Pièces : une seule fonction SQL (wafi_forget) ; wafi_ledger.actor est la colonne du membre du staff.
     "wallets": {"user_id": _WALLET},
-    "wafi_ledger": {"user_id": _WALLET, "actor": "staff"},
+    "wafi_ledger": {"user_id": _WALLET, "actor": "name"},
     "wafi_stakes": {"user_id": _WALLET},
     "birthday_payouts": {"user_id": _WALLET},
     "wafi_events": {"winner_id": _WALLET, "created_by": "staff"},
@@ -90,12 +93,12 @@ PURGE: dict[str, dict[str, str]] = {
     # Sanctions : étape 2 (3 ans), et la décision d'un autre membre du staff est anonymisée dès l'étape 1.
     "warn": {"user_id": "sanction", "moderator_id": "staff"},
     "automod_logs": {"user_id": "sanction"},
-    "automod_cases": {"user_id": "sanction", "decided_by": "staff"},
-    "appeals": {"user_id": "sanction", "decided_by": "staff"},
-    "member_checks": {"user_id": "custom:member_check", "decided_by": "staff"},
-    "voice_rental_bans": {"user_id": "sanction", "banned_by": "staff"},
-    "admin_logs": {"target_id": "sanction", "target_name": "sanction", "details": _FOLLOWS,
-                   "actor_id": "staff", "actor_name": "staff"},
+    "automod_cases": {"user_id": "sanction", "decided_by": "name"},
+    "appeals": {"user_id": "sanction", "decided_by": "name"},
+    "member_checks": {"user_id": "custom:member_check", "decided_by": "name"},
+    "voice_rental_bans": {"user_id": "sanction", "banned_by": "name"},
+    "admin_logs": {"target_id": "sanction", "target_name": _FOLLOWS, "details": _FOLLOWS,
+                   "actor_id": "staff", "actor_name": "name"},
     # Tickets : ceux de sanction (liés à un cas automod ou une contestation) partent à l'étape 2.
     "tickets": {"user_id": "custom:sanction_ticket", "transcript_html": _FOLLOWS},
     # Réglages et actions de gestion : seul le nom de la personne qui a agi est un identifiant.
@@ -129,7 +132,8 @@ NO_MEMBER: dict[str, str] = {
 # Noms de colonnes qui désignent un membre (identifiant, pseudo, ou texte qui peut en contenir un).
 DESIGNATING = re.compile(
     r"^(?:user_id|userId|discordId|username|nickname|winner_id|organizer_id|inviter_id|invitee_id"
-    r"|moderator_id|reviewer_id|owner_id|member_id|actor.*|author.*|target_.*|.*_by|.*_user_id|.*_name"
+    r"|moderator_id|reviewer_id|owner_id|member_id|actor.*|author.*|target_id|target_name|target_user.*|.*_by|.*_user_id|.*_name"
+    r"|creator_id|sender_id|recipient_id|reporter_id|assignee_id|host_id|staff_id|closer_id"
     r"|transcript|transcript_html|report|details)$")
 # Colonnes en `_name` qui ne désignent pas un membre (commande, salon, fichier, rôle, chaîne de streaming).
 NOT_DESIGNATING = frozenset({"command_name", "channel_name", "original_name", "file_name",
@@ -138,10 +142,13 @@ NOT_DESIGNATING = frozenset({"command_name", "channel_name", "original_name", "f
 
 def unclassified_purge(columns: dict[str, set[str]]) -> list[str]:
     """Tables (« table ») absentes de ``PURGE`` et ``NO_MEMBER``, et colonnes (« table.colonne »)
-    qui désignent un membre dans une table de ``PURGE`` sans règle."""
+    qui désignent un membre sans règle (ou présentes dans une table ``NO_MEMBER``)."""
     missing: list[str] = []
     for table, names in columns.items():
         if table in NO_MEMBER:
+            # Une colonne désignante dans une table « sans membre » est un oubli de classement.
+            missing += [f"{table}.{name}" for name in names
+                        if name not in NOT_DESIGNATING and DESIGNATING.match(name)]
             continue
         if table not in PURGE:
             missing.append(table)
