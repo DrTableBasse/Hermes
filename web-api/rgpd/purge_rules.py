@@ -14,9 +14,12 @@ Familles (valeur d'une règle) :
 - ``staff`` : la colonne passe à NULL dans la ligne d'un **autre** (le membre était l'auteur d'une décision
   ou d'une action de gestion), à l'étape 1.
 - ``name`` : colonne texte (VARCHAR/TEXT) qui contient un pseudo, pas un identifiant. Mise à NULL, à l'étape 1,
-  quand elle égale le pseudo connu du membre **ou** son identifiant en texte (``str(id)``, le bot ou le site
-  retombent sur l'identifiant faute de pseudo). Jamais de comparaison avec un BIGINT. Le moteur lit le
-  pseudo (``user_voice_data.username`` et ``nickname``) **avant** de réduire la ligne du membre.
+  quand elle égale l'identifiant en texte (``str(id)``, le bot ou le site retombent sur l'identifiant faute de
+  pseudo) ou le pseudo Discord (``user_voice_data.username``) du membre ; le surnom et le nom de son compte du
+  site comptent aussi, **sauf** si un autre membre ou un autre compte porte le même nom (l'homonyme ne perd pas
+  le sien ; le moteur compte les noms écartés sous ``homonymes_ecartes``). ``admin_logs.actor_name`` n'est effacé
+  que sur les lignes dont ``actor_id`` est le membre ou NULL. Jamais de comparaison avec un BIGINT. Le moteur lit
+  les noms **avant** de réduire la ligne du membre ; à l'étape 2 il ne reste que ``str(id)``.
 - ``custom:<handler>`` : cas particuliers, implémentés par le moteur (voir ``HANDLERS``).
   ``own_retention`` ne fait rien : journaux, messages de salons loués et transcriptions ont leur propre
   durée de conservation (spec, non-objectifs). ``follows_row`` : colonne portée par une ligne que traite

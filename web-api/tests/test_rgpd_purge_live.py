@@ -21,8 +21,10 @@ live = pytest.mark.skipif(os.getenv("HERMES_TEST_DB") != "1", reason="HERMES_TES
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
 YEAR = timedelta(days=365)
-X, Y, P, W, B, K, ORPHAN = (910000000000000000 + i for i in range(1, 8))
+X, Y, P, W, B, K, ORPHAN, H = (910000000000000000 + i for i in range(1, 9))
 PSEUDO_X, NICK_X = "Xavier-Zorglub", "Zorglub-surnom"
+# Nom du compte du site de X, porté aussi par H (présent) : H ne doit rien perdre.
+HOMO = "Homonyme-Sam"
 
 # Tables qui ont leur propre durée de conservation (journaux, messages de salons loués) : hors parcours.
 OWN_RETENTION = {"audit_events", "site_requests", "voice_rental_messages", "bot_heartbeats", "schema_migrations"}
@@ -167,11 +169,11 @@ async def build_world(tmp_path: Path, monkeypatch) -> SimpleNamespace:
         Y: ("Yvon", True, None), P: ("Pierre", False, left_x),            # P : départ noté, mais Discord le dit présent
         W: ("Wilfrid", False, NOW - YEAR), B: ("Bruno", False, left_x),
         K: ("Kevin", False, NOW - 3 * YEAR - timedelta(days=1)),
-        X: (PSEUDO_X, False, left_x),
+        X: (PSEUDO_X, False, left_x), H: ("Hector", True, None),
     }
     for uid, (name, is_member, left) in members.items():
         await ins("user_voice_data", user_id=uid, username=name, is_member=is_member, left_at=left,
-                  nickname=NICK_X if uid == X else None, discord_avatar="avatar-" + name,
+                  nickname={X: NICK_X, H: HOMO}.get(uid), discord_avatar="avatar-" + name,
                   total_time=500, last_seen=OLD)
 
     # Une ligne par règle : X (ou une ligne d'un autre qui le cite), puis des lignes pour les autres membres.
@@ -186,9 +188,11 @@ async def build_world(tmp_path: Path, monkeypatch) -> SimpleNamespace:
                 for form in (PSEUDO_X, str(X)):
                     await ins(table, **{column: form})
                 await ins(table, **{column: "Yvon"})
+                await ins(table, **{column: HOMO})   # H, présent, porte le même nom que le compte de X
 
     # Compte du site.
-    await ins("user", id=f"u-{X}", name=PSEUDO_X, discordId=str(X), email="x@example.org", createdAt=OLD, updatedAt=OLD)
+    await ins("admin_logs", actor_id=H, actor_name=HOMO)
+    await ins("user", id=f"u-{X}", name=HOMO, discordId=str(X), email="x@example.org", createdAt=OLD, updatedAt=OLD)
     await ins("session", userId=f"u-{X}", updatedAt=OLD)
     await ins("account", userId=f"u-{X}")
     await ins("user", id=f"u-{Y}", name="Yvon", discordId=str(Y), createdAt=OLD, updatedAt=OLD)
@@ -371,3 +375,79 @@ async def test_candidats(world):
     await purge.run_once(NOW, apply=True)
     stage2 = {c.user_id: c.stage for c in await purge.candidates(NOW + YEAR + timedelta(days=2))}
     assert stage2[X] == 2 and stage2[K] == 2 and stage2[W] == 1
+
+
+NAME_COLUMNS = [(t, c) for t, rules in purge_rules.PURGE.items() for c, rule in rules.items() if rule == "name"]
+
+
+@live
+async def test_homonyme_epargne(world):
+    """Un autre membre porte le même nom que le compte de X : ses mentions restent (compté, pas effacé)."""
+    async def kept() -> dict:
+        return {(t, c): await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', HOMO)
+                for t, c in NAME_COLUMNS}
+
+    before = await kept()
+    assert all(before.values()), before
+    report = await purge.run_once(NOW, apply=True)
+    assert await kept() == before
+    assert report.rows[purge.handlers.HOMONYMES] >= 1
+    # Le pseudo propre de X, lui, est bien effacé de ces colonnes.
+    for t, c in NAME_COLUMNS:
+        assert await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', PSEUDO_X) == 0, (t, c)
+    # admin_logs : l'acteur H (id connu) garde son nom.
+    assert await database.fetchval("SELECT count(*) FROM admin_logs WHERE actor_id = $1 AND actor_name = $2",
+                                   H, HOMO) == 1
+
+
+@live
+async def test_bloqueur_ticket(world):
+    now = datetime.now(timezone.utc)
+    cases = {
+        "ouvert": dict(status="open", channel_deleted_at=None, closed_at=None),
+        "v1_ferme_sans_dates": dict(status="closed", channel_deleted_at=None, closed_at=None),
+        "ferme_hier_salon_present": dict(status="closed", channel_deleted_at=None, closed_at=now - timedelta(days=1)),
+        "ferme_il_y_a_un_mois": dict(status="closed", channel_deleted_at=None, closed_at=now - timedelta(days=30)),
+        "ferme_salon_supprime": dict(status="closed", channel_deleted_at=now, closed_at=now),
+        "statut_inattendu": dict(status="resolved", channel_deleted_at=None, closed_at=None),
+    }
+    expected = {"ouvert": True, "v1_ferme_sans_dates": False, "ferme_hier_salon_present": True,
+                "ferme_il_y_a_un_mois": False, "ferme_salon_supprime": False, "statut_inattendu": False}
+    for name, values in cases.items():
+        owner = 920000000000000000 + len(name)
+        await ins("tickets", user_id=owner, **values)
+        async with database.get_conn() as conn:
+            assert ("ticket_ouvert" in await purge.blockers(conn, owner)) == expected[name], name
+
+
+# Tables dont l'identifiant de membre n'a pas de date d'activité utilisable pour dater un orphelin.
+ORPHAN_EXCLUDED = {
+    "user_voice_data": "un identifiant avec une ligne user_voice_data n'est jamais un orphelin",
+    "user": "traité à part (createdAt, updatedAt et sessions)", "session": "traité avec user",
+    "account": "traité avec user",
+    "push_state": "sans membre", "bump_reminder_state": "sans membre",
+    "media": "uploaded_by a une clé étrangère vers user_voice_data : jamais un orphelin",
+}
+
+
+@live
+async def test_sources_des_orphelins_completes(pool):
+    """Toute table de PURGE qui porte un identifiant de membre ET une date est une source de date d'orphelin
+    (ou figure dans ORPHAN_EXCLUDED avec sa raison) : sinon une activité récente passerait inaperçue."""
+    rows = await database.fetch(
+        "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'")
+    columns: dict[str, dict[str, str]] = {}
+    for r in rows:
+        columns.setdefault(r["table_name"], {})[r["column_name"]] = r["data_type"]
+    covered = {src[0].split()[0] for src in purge._ORPHAN_SOURCES}
+    missing = []
+    for table, rules in purge_rules.PURGE.items():
+        id_columns = [c for c, rule in rules.items()
+                      if rule in ("delete", "sanction", "anonymize") or rule.startswith("custom:")
+                      and rule not in ("custom:own_retention", "custom:follows_row")]
+        has_date = any(t.startswith(("timestamp", "date")) or c == "create_time"
+                       for c, t in columns[table].items())
+        if id_columns and has_date and table not in covered and table not in ORPHAN_EXCLUDED:
+            missing.append(table)
+    assert missing == [], missing
+    assert covered <= set(purge_rules.PURGE), covered - set(purge_rules.PURGE)

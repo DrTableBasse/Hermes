@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 # Pseudo mis à la place de celui d'un membre dont la ligne est réduite (étape 1) : ``username`` est NOT NULL.
 REDUCED_NAME = "Ancien membre"
+# Clé du rapport : noms écartés parce qu'une autre personne les porte (jamais effacés).
+HOMONYMES = "homonymes_ecartes"
 
 
 class Skip(Exception):
@@ -83,12 +85,36 @@ async def _null_id(conn, ctx: Ctx, kind: str) -> None:
         _add(ctx, table, count(status))
 
 
+async def resolve_names(conn, uid: int, row) -> tuple[list[str], int]:
+    """Noms qui désignent le membre pour les règles ``name`` : identifiant en texte et pseudo Discord toujours ;
+    surnom et nom du compte du site seulement si personne d'autre ne les porte (un homonyme ne perd pas son
+    nom). Renvoie (noms, nombre de noms écartés pour homonymie)."""
+    names = [str(uid)]
+    if row is not None and row["username"]:
+        names.append(row["username"])
+    weak = [r["name"] for r in await conn.fetch('SELECT name FROM "user" WHERE "discordId" = $1', str(uid))]
+    if row is not None:
+        weak.append(row["nickname"])
+    weak = [n for n in dict.fromkeys(weak) if n and n not in names]
+    taken = {r["n"] for r in await conn.fetch(
+        "SELECT n FROM (SELECT username AS n FROM user_voice_data WHERE user_id <> $1 "
+        "UNION SELECT nickname FROM user_voice_data WHERE user_id <> $1 "
+        'UNION SELECT name FROM "user" WHERE "discordId" IS DISTINCT FROM $2) t WHERE n = ANY($3::text[])',
+        uid, str(uid), weak)}
+    kept = [n for n in weak if n not in taken]
+    return names + kept, len(weak) - len(kept)
+
+
 async def _null_names(conn, ctx: Ctx) -> None:
-    """``name`` : texte égal au pseudo connu ou à l'identifiant en texte (jamais comparé à un BIGINT)."""
+    """``name`` : texte égal à un nom du membre (jamais comparé à un BIGINT). Dans ``admin_logs``, le nom de
+    l'acteur n'est effacé que sur les lignes dont l'acteur est lui (ou inconnu), avant l'anonymisation de l'id."""
     for table, column in _PLAN.get("name", []):
-        status = await conn.execute(
-            f"UPDATE {_q(table)} SET {_q(column)} = NULL WHERE {_q(column)} = ANY($1::text[])", ctx.names)
-        _add(ctx, table, count(status))
+        sql = f"UPDATE {_q(table)} SET {_q(column)} = NULL WHERE {_q(column)} = ANY($1::text[])"
+        args: tuple = (ctx.names,)
+        if (table, column) == ("admin_logs", "actor_name"):
+            sql += " AND (actor_id = $2 OR actor_id IS NULL)"
+            args = (ctx.names, ctx.uid)
+        _add(ctx, table, count(await conn.execute(sql, *args)))
 
 
 # ── Handlers ``custom:<nom>`` ─────────────────────────────────────────────────
@@ -220,8 +246,8 @@ async def apply_rules(conn, ctx: Ctx) -> None:
     await sanction_ticket(conn, ctx)
     await _delete(conn, ctx, "delete")
     await _null_id(conn, ctx, "anonymize")
+    await _null_names(conn, ctx)   # avant « staff » : admin_logs.actor_name se décide d'après actor_id
     await _null_id(conn, ctx, "staff")
-    await _null_names(conn, ctx)
     if ctx.stage == 2:
         await _delete(conn, ctx, "sanction")
     await member_row(conn, ctx)

@@ -79,6 +79,7 @@ _ORPHAN_SOURCES: list[tuple[str, str, str]] = [
     ("birthdays", "user_id", "updated_at"),
     ("bump_reminder_subscribers", "user_id", "created_at"),
     ("community_event_presence", "user_id", "joined_at"),
+    ("community_event_reminders", "user_id", "sent_at"),
     ("community_event_signups", "user_id", "signed_at"),
     ("community_events", "organizer_id", "created_at"),
     ("endorsements", "from_user_id", "created_at"),
@@ -93,6 +94,7 @@ _ORPHAN_SOURCES: list[tuple[str, str, str]] = [
     ("member_checks", "user_id", "GREATEST(created_at, decided_at)"),
     ("member_tenure", "user_id", "recorded_at"),
     ("push_subscriptions", "user_id", "created_at"),
+    ("quest_payouts", "user_id", "week_start::timestamptz"),
     ("shop_purchases", "user_id", "created_at"),
     ("staff_profiles", "user_id", "updated_at"),
     ("suggestions", "user_id", "created_at"),
@@ -113,7 +115,9 @@ _ORPHAN_SOURCES: list[tuple[str, str, str]] = [
     ("user_xp", "user_id", "updated_at"),
     ("voice_rental_bans", "user_id", "created_at"),
     ("voice_rentals", "user_id", "GREATEST(created_at, ended_at)"),
+    ("wafi_events", "winner_id", "closes_at"),
     ("wafi_ledger", "user_id", "created_at"),
+    ("wafi_stakes s JOIN wafi_events e ON e.id = s.event_id", "s.user_id", "e.closes_at"),
     ("warn", "user_id", "to_timestamp(create_time)"),
 ]
 
@@ -148,7 +152,9 @@ async def blockers(conn, user_id: int) -> list[str]:
     """Raisons de ne pas purger aujourd'hui (le membre est repris au passage suivant)."""
     row = await conn.fetchrow(
         "SELECT EXISTS (SELECT 1 FROM tickets WHERE user_id = $1 "
-        "                AND (status <> 'closed' OR channel_deleted_at IS NULL)) AS ticket_ouvert, "
+        "                AND (status = 'open' OR (status = 'closed' AND channel_deleted_at IS NULL "
+        "                    AND closed_at IS NOT NULL AND closed_at > now() - interval '7 days'))) "
+        "AS ticket_ouvert, "
         "EXISTS (SELECT 1 FROM ad_requests WHERE user_id = $1 "
         "         AND status IN ('pending', 'publishing')) AS publicite_en_attente, "
         "EXISTS (SELECT 1 FROM wafi_stakes s JOIN wafi_events e ON e.id = s.event_id "
@@ -193,13 +199,12 @@ async def purge_member(conn, c: Candidate, apply: bool) -> dict[str, int]:
             if reasons:
                 raise Skip(",".join(reasons))
             # Les noms sont lus avant que la ligne soit réduite : les règles « name » en ont besoin.
-            names = [str(c.user_id)]
+            names, discarded = [str(c.user_id)], 0
             if c.stage == 1:
-                site = await conn.fetch('SELECT name FROM "user" WHERE "discordId" = $1', str(c.user_id))
-                names += [r["name"] for r in site]
-                if row is not None:
-                    names += [row["username"], row["nickname"]]
-            ctx = Ctx(c.user_id, c.stage, list(dict.fromkeys(n for n in names if n)))
+                names, discarded = await handlers.resolve_names(conn, c.user_id, row)
+            ctx = Ctx(c.user_id, c.stage, names)
+            if discarded:
+                ctx.counts[handlers.HOMONYMES] = discarded
             status = await handlers.wallet(conn, ctx)
             if status != "ok":
                 if status in _WALLET_SKIP:
@@ -274,7 +279,7 @@ async def run_once(now: datetime, apply: bool) -> Report:
             continue
         for table, n in counts.items():
             report.rows[table] = report.rows.get(table, 0) + n
-        if c.orphan and not sum(counts.values()):
+        if c.orphan and not sum(n for table, n in counts.items() if table != handlers.HOMONYMES):
             continue  # orphelin sans rien d'autre à effacer (il ne reste que ses sanctions)
         if c.stage == 1:
             report.stage1 += 1
