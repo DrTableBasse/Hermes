@@ -25,6 +25,14 @@ Mesures de sécurité : droits par rôle, web-api et base non exposées, secrets
 
 Répondre sous un mois. Noter ici la date, le type de demande et la suite donnée (sans données du demandeur autres que son identifiant).
 
+Copie des données : le membre connecté la télécharge seul sur `/profil`. Accès sans connexion (par e-mail seulement) :
+
+1. Recevoir la demande par e-mail à contact@saucisse-land.fr.
+2. La faire confirmer par message privé depuis le compte Discord concerné ; si la personne n'y a plus accès, demander une preuve raisonnable, au cas par cas (un e-mail ne prouve pas à qui appartient un compte).
+3. Sur le serveur : `docker compose exec -T web-api python -m rgpd <identifiant Discord> > export.zip`.
+4. Envoyer le fichier en réponse, puis le supprimer.
+5. Noter la demande ici.
+
 ## Violations de données
 
 Noter toute violation (date, faits, effets, mesures). Notifier la CNIL sous 72 h sauf absence de risque.

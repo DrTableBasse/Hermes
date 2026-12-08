@@ -68,7 +68,7 @@ Les durées des journaux sont indiquées plus haut. Les sauvegardes de la base s
 
 ## Vos droits
 
-Vous pouvez demander l'accès à vos données, une copie, leur rectification, leur effacement, la limitation de leur traitement, ou vous opposer à celui-ci, et retirer un consentement. Écrivez à [contact@saucisse-land.fr](mailto:contact@saucisse-land.fr) ou ouvrez un ticket : la réponse vient sous un mois (deux de plus si la demande est complexe, et vous en serez prévenu).
+Vous pouvez demander l'accès à vos données, une copie, leur rectification, leur effacement, la limitation de leur traitement, ou vous opposer à celui-ci, et retirer un consentement. Pour la copie, le bouton « Télécharger mes données » de votre [profil](/profil) la fournit tout de suite. Si vous n'arrivez pas à vous connecter, la demande se fait par e-mail à [contact@saucisse-land.fr](mailto:contact@saucisse-land.fr). Pour les autres droits, écrivez à cette adresse ou ouvrez un ticket : la réponse vient sous un mois (deux de plus si la demande est complexe, et vous en serez prévenu).
 
 Certaines données peuvent être gardées malgré une demande : les journaux de sécurité jusqu'au terme indiqué, les écritures de la boutique, et les sanctions encore utiles à la protection des membres. La raison vous sera donnée.
 
