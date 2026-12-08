@@ -6,6 +6,9 @@ describe("proxyTimeoutFor", () => {
     expect(proxyTimeoutFor("multipart/form-data; boundary=x", "tickets/7/reply", "POST")).toBe(UPLOAD_TIMEOUT_MS)
     expect(proxyTimeoutFor("Multipart/Form-Data; boundary=x")).toBe(UPLOAD_TIMEOUT_MS)
   })
+  it("export des données : web-api a jusqu’à 60 s, le proxy attend plus", () => {
+    expect(proxyTimeoutFor(null, "me/export", "GET")).toBe(GAMES_TIMEOUT_MS)
+  })
   it("autres requêtes : délai court", () => {
     expect(proxyTimeoutFor("application/json")).toBe(PROXY_TIMEOUT_MS)
     expect(proxyTimeoutFor(null)).toBe(PROXY_TIMEOUT_MS)

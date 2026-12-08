@@ -79,10 +79,12 @@ function isSlowEventRoute(path: string, method: string): boolean {
   return method === "POST" && /^community-events(?:\/\d+\/cancel)?\/?$/.test(path)
 }
 
-/** Vrai pour les routes de jeux et de salons qui écrivent sur Discord via le bot (les aperçus restent courts). */
+/** Vrai pour les routes lentes : écritures sur Discord via le bot, et export des données (les aperçus restent courts). */
 function isSlowBotRoute(path: string, method: string): boolean {
   const m = method.toUpperCase()
   if (isSlowEventRoute(path, m)) return true
+  // Export des données : web-api le prépare en 60 s au plus.
+  if (m === "GET" && /^me\/export\/?$/.test(path)) return true
   // Fermer un ticket : le bot relit le salon et envoie la transcription (60 s côté web-api).
   if (m === "POST" && /^tickets\/\d+\/close\/?$/.test(path)) return true
   if (m === "POST" && /^admin\/games\/?$/.test(path)) return true

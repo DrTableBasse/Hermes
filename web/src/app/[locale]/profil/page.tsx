@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { BirthdaySettings } from "@/components/account/birthday-settings"
+import { DataExport } from "@/components/account/data-export"
 import { StreakBadge } from "@/components/account/streak-badge"
 import { AchievementsPanel } from "@/components/members/achievements-panel"
 import { StaffProfileForm } from "@/components/staff/staff-profile-form"
@@ -165,6 +166,11 @@ export default async function ProfilePage() {
         {me && (
           <div className="mt-10">
             <BirthdaySettings />
+          </div>
+        )}
+        {me && (
+          <div className="mt-10">
+            <DataExport />
           </div>
         )}
         {/* Liste périmée : phrase et jeux peuvent y être vides (base illisible). Préremplir le formulaire
