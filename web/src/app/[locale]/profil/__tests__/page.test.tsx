@@ -21,6 +21,7 @@ vi.mock("@/lib/api/client", () => ({ api: { staff: { updateMyProfile: vi.fn() } 
 
 // La section Anniversaire a ses propres tests ; ici, seule sa présence compte.
 vi.mock("@/components/account/birthday-settings", () => ({ BirthdaySettings: () => <h2>Anniversaire</h2> }))
+vi.mock("@/components/account/data-export", () => ({ DataExport: () => <h2>Mes données</h2> }))
 
 import ProfilePage from "@/app/[locale]/profil/page"
 
@@ -96,6 +97,7 @@ describe("page /profil", () => {
     expect(api.getStaff).toHaveBeenCalledWith("tok")
     expect(api.getSessionUser).toHaveBeenCalledWith("tok")
     expect(screen.getByRole("heading", { name: "Anniversaire" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Mes données" })).toBeTruthy()
   })
 
   it("membre hors staff : pas de formulaire, mais sa fiche reste affichée", async () => {

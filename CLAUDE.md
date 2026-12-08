@@ -229,3 +229,11 @@ Design : `docs/superpowers/specs/2026-12-07-journal-du-site-design.md`. Migratio
 - **Panne** : écriture du journal ratée, lot perdu ou file pleine → alerte `journal` dans le salon d'alertes, au plus une par 15 min.
 - **Accès** : droit `journal.view` (« Voir le journal du site ») pour l'onglet Actions ; l'onglet Requêtes (IP, navigateur, corps) et le lien vers la requête sont réservés aux administrateurs (`is_admin`), refusés par web-api à tout autre. Toute consultation du journal est elle-même enregistrée.
 - **RGPD** : finalité sécurité du site et contrôle des actions du staff (intérêt légitime), rien d'autre. Droit d'accès : export des lignes du membre (`site_requests` et `audit_events` filtrés sur son `user_id` / `actor_id` / `target_id`). Effacement : refusable tant que court la durée de conservation de sécurité (90 j / 365 j), à dire au demandeur. Les réponses aux formulaires Discord (tickets, publicités…) et le texte des commentaires supprimés sont dans `audit_events.details` : à inclure dans un export d'accès. Texte d'information pour les mentions légales : `docs/ops/journal-mentions-legales.md`.
+
+---
+
+## Export RGPD
+
+Design : `docs/superpowers/specs/2026-12-08-export-rgpd-design.md`. Le membre télécharge ses données (ZIP) depuis `/profil` : `GET /me/export` (`web-api/routes/me_export.py`, identité de la session seule, 3 par 24 h et par membre, un à la fois, 60 s). Code dans `web-api/rgpd/` : `registry.py` (la liste de ce qui sort), `mask.py` (retire les autres personnes), `export.py` (archive en mémoire, rien d'écrit ni conservé). Sans accès au site : `python -m rgpd <identifiant>` (procédure dans `docs/ops/registre-traitements.md`).
+
+**Toute nouvelle table ou colonne se classe dans `web-api/rgpd/registry.py`** (job `db:export`, `ci/test-export.sh`) ; au déploiement, lancer `docker compose exec -T web-api python -m rgpd --check` (la production peut avoir des tables héritées). Une colonne qui nomme quelqu'un d'autre ne s'exporte pas ; un nouveau menu Discord n'entre dans `mask.SAFE_MENUS` que s'il ne liste jamais de membres.

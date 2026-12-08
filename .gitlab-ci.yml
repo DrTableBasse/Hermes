@@ -10,7 +10,8 @@
 # Prérequis de l'instance auto-hébergée :
 #   - GitLab 16.8 ou plus (workflow:auto_cancel) ;
 #   - un runner Docker qui prend les jobs sans tag ; aucun job n'est privilégié ;
-#   - accès sortant à Docker Hub, ghcr.io et aux bases Trivy (ou miroir de registre).
+#   - accès sortant à Docker Hub, ghcr.io et aux bases Trivy (ou miroir de registre) ;
+#   - le dépôt apt Debian, pour le job db:export (client PostgreSQL).
 #
 # Images épinglées par digest : un tag republié sur un autre contenu ne passe pas.
 # Pour monter de version, changer tag ET digest ensemble
