@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import pytest
 
 import database
-from rgpd import registry
+from rgpd import purge_rules, registry
 from rgpd.export import build_export
 
 live = pytest.mark.skipif(os.getenv("HERMES_TEST_DB") != "1", reason="HERMES_TEST_DB=1 absent")
@@ -36,6 +36,16 @@ async def live_columns() -> dict[str, set[str]]:
 @live
 async def test_toutes_les_colonnes_sont_classees(pool):
     assert registry.unclassified(await live_columns()) == []
+
+
+@live
+async def test_toutes_les_colonnes_ont_une_regle_de_purge(pool):
+    columns = await live_columns()
+    assert purge_rules.unclassified_purge(columns) == []
+    # Une règle ne doit pas viser une colonne qui n'existe plus.
+    stale = [f"{table}.{column}" for table, rules in purge_rules.PURGE.items() for column in rules
+             if column not in columns.get(table, set())]
+    assert stale == []
 
 
 @live

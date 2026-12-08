@@ -93,13 +93,15 @@ class VoiceDataManager:
                   nickname       = EXCLUDED.nickname,
                   discord_avatar = COALESCE(EXCLUDED.discord_avatar, user_voice_data.discord_avatar),
                   is_member      = TRUE,
+                  left_at        = NULL,
+                  purged_at      = NULL,
                   last_seen      = NOW(),
                   updated_at     = NOW()
         """, user_id, username, nickname, avatar)
 
     async def mark_left(self, user_id: int):
         await self.db.execute(
-            "UPDATE user_voice_data SET is_member = FALSE, updated_at = NOW() WHERE user_id = $1",
+            "UPDATE user_voice_data SET is_member = FALSE, left_at = NOW(), updated_at = NOW() WHERE user_id = $1",
             user_id
         )
 

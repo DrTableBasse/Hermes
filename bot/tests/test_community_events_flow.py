@@ -878,3 +878,19 @@ def test_announce_channel_is_created_in_the_animation_category_and_becomes_the_a
 def test_announce_channel_needs_the_category(world):
     store, guild = world
     assert run(flow.create_announce_channel(guild))["status"] == "invalid"
+
+
+# ── Organisateur anonymisé par la purge RGPD (organizer_id NULL) ─────────────
+
+def test_event_without_organizer_is_shown_as_former_member_and_kept_by_staff(world):
+    from utils import community_events_views as views
+    store, guild = world
+    store.add(organizer_id=None)
+    description = views.render(store.events[1], []).description
+    assert "Ancien membre" in description and "<@None>" not in description
+    other, _staff = guild.member(101), guild.member(9)
+    # Personne ne devient organisateur par défaut : refus pour un membre, rien pour le bouton.
+    assert run(flow.modify(guild, 1, {"title": "Autre"}, actor_id=101, now=START - DAY))["status"] == "forbidden"
+    assert run(flow.cancel(guild, 1, actor_id=101))["status"] == "forbidden"
+    assert "Réservé" in run(flow.extend(guild, 1, other, now=START + MIN))
+    assert run(flow.cancel(guild, 1, actor_id=9))["status"] == "ok"  # le staff garde la main

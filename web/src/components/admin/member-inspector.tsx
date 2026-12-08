@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api, ApiError } from "@/lib/api/client"
 import type { ManagedRole, MemberRole, UserSearchResult, UserStats, Warn } from "@/lib/api/types"
-import { formatNumber, formatVoice } from "@/lib/format"
+import { formatNumber, formatVoice, moderatorName } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText, FIELD, LABEL } from "./form"
 import { UserSearchInput } from "./user-search-input"
@@ -121,7 +121,7 @@ export function MemberInspector({ id, member, onMember, refreshKey, onSanction, 
                     <div className="min-w-0">
                       <p className="m-0 text-sm font-medium">{w.reason}</p>
                       <p className="m-0 text-xs text-muted">
-                        {warnDate(w.create_time)} · par {w.moderator_username ?? `#${w.moderator_id}`}
+                        {warnDate(w.create_time)} · par {moderatorName(w) ?? `#${w.moderator_id}`}
                       </p>
                     </div>
                     {onSanction && (

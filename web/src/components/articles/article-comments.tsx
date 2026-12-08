@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Avatar } from "@/components/ui/avatar"
 import { api } from "@/lib/api/client"
 import type { ArticleComment, Snowflake } from "@/lib/api/types"
-import { formatDate } from "@/lib/format"
+import { FORMER_MEMBER, formatDate } from "@/lib/format"
 
 type Props = {
   articleId: number
@@ -115,10 +115,10 @@ export function ArticleComments({ articleId, viewer }: Props) {
       <ul className="space-y-5">
         {comments.map(c => (
           <li key={c.id} className="flex gap-3">
-            <Avatar name={c.username} src={c.discord_avatar} size={32} />
+            <Avatar name={c.username || FORMER_MEMBER} src={c.discord_avatar} size={32} />
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-2">
-                <span className="text-sm font-medium">{c.username}</span>
+                <span className="text-sm font-medium">{c.username || FORMER_MEMBER}</span>
                 <span className="text-xs text-muted">{formatDate(c.created_at)}</span>
               </div>
               <p className="text-sm whitespace-pre-wrap text-msg [overflow-wrap:anywhere]">{c.content}</p>
@@ -127,7 +127,7 @@ export function ArticleComments({ articleId, viewer }: Props) {
                   <button
                     type="button"
                     onClick={() => vote(c.id)}
-                    aria-label={`Voter pour le commentaire de ${c.username}`}
+                    aria-label={`Voter pour le commentaire de ${c.username || FORMER_MEMBER}`}
                     className="text-xs text-muted hover:text-cyan"
                   >
                     👍 {c.vote_count}
@@ -135,7 +135,7 @@ export function ArticleComments({ articleId, viewer }: Props) {
                 ) : (
                   <span className="text-xs text-muted">👍 {c.vote_count}</span>
                 )}
-                {viewer && (String(viewer.user_id) === String(c.user_id) || viewer.is_admin) && (
+                {viewer && ((c.user_id !== null && String(viewer.user_id) === String(c.user_id)) || viewer.is_admin) && (
                   <button type="button" onClick={() => remove(c.id)} className="text-xs text-muted hover:text-[#FF8F8F]">
                     Supprimer
                   </button>

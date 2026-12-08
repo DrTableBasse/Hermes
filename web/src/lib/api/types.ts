@@ -321,14 +321,16 @@ export interface TagInput {
 }
 
 export interface ArticleAuthor {
-  user_id: Snowflake
+  /** `null` : auteur anonymisé (affiché « Ancien membre »). */
+  user_id: Snowflake | null
   username: string
   discord_avatar: string | null
 }
 
 export interface Article {
   id: number
-  author_id: Snowflake
+  /** `null` : auteur anonymisé par la purge RGPD (affiché « Ancien membre »). */
+  author_id: Snowflake | null
   title: string
   slug: string
   content: string
@@ -614,7 +616,8 @@ export interface ReputationEntry extends RankedUser {
 export interface ArticleComment {
   id: number
   article_id: number
-  user_id: Snowflake
+  /** `null` : auteur anonymisé par la purge RGPD (`username` vaut alors « Ancien membre »). */
+  user_id: Snowflake | null
   content: string
   parent_id: number | null
   vote_count: number
@@ -756,7 +759,8 @@ export interface Warn {
   reason: string
   /** Timestamp Unix, en secondes. */
   create_time: number
-  moderator_id: Snowflake
+  /** `null` : modérateur anonymisé par la purge RGPD. */
+  moderator_id: Snowflake | null
   moderator_username: string | null
 }
 

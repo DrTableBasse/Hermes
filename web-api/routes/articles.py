@@ -1,5 +1,6 @@
 from typing import Optional
 import database as db
+from labels import FORMER_MEMBER
 from fastapi import APIRouter, Cookie, Depends, HTTPException
 from pydantic import BaseModel
 from slugify import slugify
@@ -39,7 +40,7 @@ async def _enrich_articles(rows: list) -> list:
     if not rows:
         return []
     article_ids = [r['id'] for r in rows]
-    author_ids  = list({r['author_id'] for r in rows})
+    author_ids  = list({r['author_id'] for r in rows if r['author_id'] is not None})
 
     all_tags = await db.fetch("""
         SELECT t.id, t.name, t.slug, t.color, at.article_id
@@ -64,7 +65,9 @@ async def _enrich_articles(rows: list) -> list:
     for r in rows:
         d = dict(r)
         d['tags']   = tags_by_article.get(r['id'], [])
-        d['author'] = authors_by_id.get(r['author_id'])
+        # Auteur anonymisé par la purge RGPD (author_id NULL) : « Ancien membre », sans avatar.
+        d['author'] = (authors_by_id.get(r['author_id']) if r['author_id'] is not None
+                       else {'user_id': None, 'username': FORMER_MEMBER, 'discord_avatar': None})
         result.append(d)
     return result
 

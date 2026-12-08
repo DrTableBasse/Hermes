@@ -157,10 +157,10 @@ describe("page /articles/[slug]", () => {
     expect(screen.queryByRole("heading", { name: /Commentaires/ })).toBeNull()
   })
 
-  it("auteur inconnu (a quitté la base) : tiret, page affichée", async () => {
+  it("auteur inconnu ou anonymisé : « Ancien membre », page affichée", async () => {
     api.getArticle.mockResolvedValue(article(4, { author: null }))
     render(await show())
-    expect(screen.getByText(/Par/).textContent).toContain("—")
+    expect(screen.getByText(/Par/).textContent).toContain("Ancien membre")
   })
 
   it("article inconnu ou brouillon d'un autre (404) : notFound ; API muette : message dégradé", async () => {

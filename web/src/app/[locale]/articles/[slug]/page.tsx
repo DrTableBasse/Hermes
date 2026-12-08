@@ -12,7 +12,7 @@ import { Chip } from "@/components/ui/chip"
 import { getArticle, getSessionUser } from "@/lib/api/server"
 import type { Article } from "@/lib/api/types"
 import { canEdit, excerpt, safeImageSrc } from "@/lib/articles"
-import { formatDate } from "@/lib/format"
+import { FORMER_MEMBER, formatDate } from "@/lib/format"
 import { isUnknownMember } from "@/lib/members"
 import { sessionToken } from "@/lib/session"
 
@@ -102,7 +102,7 @@ export default async function ArticlePage({ params }: Props) {
         <p className="mt-4 mb-10 flex items-center gap-2 text-sm text-muted">
           {article.author && <Avatar name={article.author.username} src={article.author.discord_avatar} size={26} />}
           <span>
-            Par <span className="font-medium text-fg">{article.author?.username ?? "—"}</span> · {formatDate(article.created_at)}
+            Par <span className="font-medium text-fg">{article.author?.username ?? FORMER_MEMBER}</span> · {formatDate(article.created_at)}
           </span>
         </p>
 

@@ -12,7 +12,7 @@ from utils.database import (
     db_manager, bump_manager, invite_manager,
 )
 from utils.decorators import administration_only
-from utils.embed_style import hermes_embed, Colors
+from utils.embed_style import hermes_embed, Colors, user_mention
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,11 @@ ACTION_ICONS = {
     'untimeout': '🔊',
     'unban':    '🔓',
 }
+
+
+def warn_line(w) -> str:
+    """Une ligne de sanction récente ; modérateur anonymisé (NULL) : « Ancien membre »."""
+    return f"⚠️ <t:{w['create_time']}:R> — {w['reason'][:60]} · par {user_mention(w.get('moderator_id'))}"
 
 
 class AuditCog(commands.Cog):
@@ -121,8 +126,7 @@ class AuditCog(commands.Cog):
         if recent_warns:
             warn_lines = []
             for w in recent_warns:
-                mod = f"<@{w['moderator_id']}>" if w.get('moderator_id') else "?"
-                warn_lines.append(f"⚠️ <t:{w['create_time']}:R> — {w['reason'][:60]} · par {mod}")
+                warn_lines.append(warn_line(w))
             embed.add_field(name="⚠️ Sanctions récentes", value="\n".join(warn_lines), inline=False)
 
         # ── Historique admin ──────────────────────────────────────────────

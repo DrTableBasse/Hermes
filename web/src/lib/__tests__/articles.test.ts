@@ -63,6 +63,11 @@ describe("droits", () => {
     expect(canEdit(me({ is_redacteur: true }), { author_id: "42" })).toBe(false)
     expect(canEdit(null, { author_id: "42" })).toBe(false)
   })
+
+  it("canEdit : un auteur anonymisé (null) ne donne aucun droit, sauf à un administrateur", () => {
+    expect(canEdit(me({ user_id: "null", is_redacteur: true }), { author_id: null })).toBe(false)
+    expect(canEdit(me({ is_admin: true }), { author_id: null })).toBe(true)
+  })
 })
 
 describe("tagColor", () => {

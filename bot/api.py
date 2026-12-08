@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Annotated, Literal, Optional
 
+import aiohttp
 import discord
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Security, Query
@@ -803,6 +804,44 @@ async def discord_games_presence():
             "online": sum(1 for m in holders if m.status != discord.Status.offline),
         })
     return {"games": games}
+
+
+_BANS_TTL = 300
+_bans_cache: tuple[float, set[int]] | None = None  # (instant de lecture, identifiants bannis)
+
+
+async def _banned_ids(guild) -> set[int]:
+    """Bans du serveur, gardés 5 min en mémoire (web-api rappelle par lots de 500 : pas de 429
+    Discord). Un échec de lecture donne 503 et n'est jamais mis en cache."""
+    global _bans_cache
+    now = time.monotonic()
+    if _bans_cache is not None and now - _bans_cache[0] < _BANS_TTL:
+        return _bans_cache[1]
+    try:
+        ids = {entry.user.id async for entry in guild.bans(limit=None)}
+    except (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError):
+        raise HTTPException(status_code=503, detail="Liste des bans illisible")
+    _bans_cache = (now, ids)
+    return ids
+
+
+class PresentRequest(BaseModel):
+    ids: list[int] = Field(max_length=500)
+
+
+@app.post("/members/present", dependencies=[Depends(_require_token)])
+async def members_present(req: PresentRequest):
+    """Parmi `ids`, ceux présents sur le serveur et ceux bannis (purge RGPD : ne jamais effacer
+    un membre présent). 503 si le cache des membres est incomplet ou la liste des bans illisible :
+    web-api ne purge alors rien. Aucun appel réseau par identifiant."""
+    guild = _get_guild()
+    if not guild.chunked:
+        raise HTTPException(status_code=503, detail="Liste des membres incomplète")
+    banned_ids = await _banned_ids(guild)
+    return {
+        "present": [i for i in req.ids if guild.get_member(i) is not None],
+        "banned": [i for i in req.ids if i in banned_ids],
+    }
 
 
 @app.get("/discord/members/{user_id}/rank", dependencies=[Depends(_require_token)])

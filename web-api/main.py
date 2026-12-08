@@ -21,6 +21,7 @@ import database as db
 import health_watch
 import push_jobs
 import journal
+from rgpd import purge_loop
 from journal_middleware import RequestJournal
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
 from routes import journal as journal_routes
@@ -34,7 +35,8 @@ async def lifespan(app: FastAPI):
     tasks = []
     if os.getenv("HERMES_BACKGROUND_TASKS", "1") != "0":
         tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop()),
-                 asyncio.create_task(journal.journal_loop())]
+                 asyncio.create_task(journal.journal_loop()),
+                 asyncio.create_task(purge_loop.purge_loop())]
     yield
     for task in tasks:
         task.cancel()

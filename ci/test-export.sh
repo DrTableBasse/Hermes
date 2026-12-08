@@ -21,4 +21,4 @@ MIGRATE_ALLOW_REPLAY=1 sh db/migrate.sh
 cd web-api
 pip install -q -r requirements.txt -r requirements-dev.txt
 HERMES_TEST_DB=1 PG_HOST=db PG_USER="$PGUSER" PG_PASSWORD="$PGPASSWORD" PG_DB="$PGDATABASE" \
-  python -m pytest -q -p no:cacheprovider tests/test_rgpd_schema.py
+  python -m pytest -q -p no:cacheprovider tests/test_rgpd_schema.py tests/test_rgpd_purge_live.py

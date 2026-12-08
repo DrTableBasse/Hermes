@@ -56,7 +56,7 @@ def test_redacteur_non_auteur_refuse(client, fake_db, as_user):
 
 def _comments(fake_db, published):
     fake_db.on("SELECT author_id, published FROM articles", {"author_id": 5, "published": published})
-    fake_db.on("FROM article_comments", [{"id": 1, "content": "x", "username": "u"}])
+    fake_db.on("FROM article_comments", [{"id": 1, "user_id": 5, "content": "x", "username": "u"}])
 
 
 def test_commentaires_article_publie_publics(client, fake_db):

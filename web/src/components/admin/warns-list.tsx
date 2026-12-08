@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { AdminWarn } from "@/lib/api/types"
+import { moderatorName } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText, FIELD } from "./form"
 
@@ -96,7 +97,7 @@ export function WarnsList({ refreshKey, canAct = true }: { refreshKey: number; c
                 <p className="m-0 truncate text-sm text-msg">{w.reason}</p>
                 <p className="m-0 text-xs text-muted">
                   {warnDate(w.create_time)}
-                  {w.moderator_username ? ` · par ${w.moderator_username}` : ""}
+                  {moderatorName(w) ? ` · par ${moderatorName(w)}` : ""}
                 </p>
               </div>
               {canAct && (

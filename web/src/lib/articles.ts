@@ -37,7 +37,7 @@ export const canWrite = (me: SessionUser | null): boolean => !!me && (me.is_reda
 
 /** Modification et suppression : l'auteur ou un administrateur (même règle que `PUT/DELETE /articles/{id}`). */
 export const canEdit = (me: SessionUser | null, article: Pick<Article, "author_id">): boolean =>
-  !!me && (me.is_admin || String(me.user_id) === String(article.author_id))
+  !!me && (me.is_admin || (article.author_id !== null && String(me.user_id) === String(article.author_id)))
 
 /** Couleur de tag venue de la base : seule une couleur hexadécimale est injectée dans un style. */
 export function tagColor(color: string | null | undefined): string {
