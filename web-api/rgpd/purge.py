@@ -223,7 +223,7 @@ async def purge_member(conn, c: Candidate, apply: bool) -> dict[str, int]:
             names, discarded = [str(c.user_id)], 0
             if c.stage == 1:
                 names, discarded = await handlers.resolve_names(conn, c.user_id, row)
-            ctx = Ctx(c.user_id, c.stage, names)
+            ctx = Ctx(c.user_id, c.stage, names, orphan=c.orphan, left_at=c.left_at)
             if discarded:
                 ctx.counts[handlers.HOMONYMES] = discarded
             status = await handlers.wallet(conn, ctx)

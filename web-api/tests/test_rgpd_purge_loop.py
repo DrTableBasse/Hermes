@@ -143,6 +143,49 @@ async def test_exception_alerte_sans_planter(monkeypatch, fake_db, emitted):
     assert report.aborted == "erreur" and len(emitted) == 1 and emitted[0][1] == "rgpd_purge"
 
 
+async def test_membres_en_erreur_alertent_une_fois_sans_identifiant(monkeypatch, fake_db, emitted):
+    async def fake(now, apply):
+        return Report(stage1=1, skipped=[(910000000000000001, "erreur"), (910000000000000002, "erreur"),
+                                         (910000000000000003, "banni")])
+
+    monkeypatch.setattr(purge, "run_once", fake)
+    await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert len(emitted) == 1 and emitted[0][1] == "rgpd_purge"
+    assert "2 erreur" in emitted[0][0] and "9100" not in repr(emitted[0])
+
+
+async def test_sans_erreur_pas_d_alerte(monkeypatch, fake_db, emitted):
+    async def fake(now, apply):
+        return Report(skipped=[(1, "ticket_ouvert"), (2, "banni")])
+
+    monkeypatch.setattr(purge, "run_once", fake)
+    await purge_loop.run_and_report(datetime(2026, 12, 8, tzinfo=UTC))
+    assert emitted == []
+
+
+# ── --check ───────────────────────────────────────────────────────────────────
+
+async def test_check_signale_tout(fake_db):
+    fake_db.on("information_schema.columns", [
+        {"table_name": "warn", "column_name": "user_id"}, {"table_name": "warn", "column_name": "moderator_id"},
+        {"table_name": "warn", "column_name": "reviewer_id"}, {"table_name": "nouvelle", "column_name": "x"}])
+    fake_db.on("confdeltype", [{"tbl": "lfg_joins", "conname": "c1", "confdeltype": "a"}])
+    fake_db.on("select count(*)", lambda sql, *a: 3 if 'FROM "warn"' in sql else 0)
+    found = await cli._findings()
+    assert await cli._check() == 1
+    assert "export : nouvelle" in found and "purge : nouvelle" in found and "purge : warn.reviewer_id" in found
+    assert any("lfg_joins.c1" in line for line in found)
+    assert any(line.startswith("warn.user_id : 3 ligne(s)") for line in found)
+
+
+async def test_check_propre_sort_zero(fake_db, capsys):
+    from rgpd import purge_rules, registry
+    fake_db.on("information_schema.columns", [{"table_name": "wallets", "column_name": "user_id"}])
+    fake_db.on("select count(*)", 0)
+    assert await cli._findings() == []
+    assert await cli._check() == 0 and capsys.readouterr().out == ""
+
+
 # ── Aperçu ────────────────────────────────────────────────────────────────────
 
 def test_apercu_cli(monkeypatch, capsys):

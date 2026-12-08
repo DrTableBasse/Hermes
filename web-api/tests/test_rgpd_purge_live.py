@@ -411,6 +411,54 @@ async def test_homonyme_epargne(world):
 
 
 @live
+async def test_pseudo_discord_identique_a_celui_d_un_autre_epargne(world):
+    """Un pseudo d'avant les pseudos uniques peut égaler celui d'un autre membre : celui-ci garde ses mentions,
+    l'identifiant en texte reste effacé."""
+    await database.execute("UPDATE user_voice_data SET username = $2 WHERE user_id = $1", H, PSEUDO_X)
+
+    async def n(form):
+        return {(t, c): await database.fetchval(f'SELECT count(*) FROM "{t}" WHERE "{c}" = $1', form)
+                for t, c in NAME_COLUMNS}
+
+    pseudo_before = await n(PSEUDO_X)
+    assert all(pseudo_before.values())
+    report = await purge.run_once(NOW, apply=True)
+    assert await n(PSEUDO_X) == pseudo_before
+    assert not any((await n(str(X))).values())
+    assert report.homonyms >= 1
+
+
+@live
+async def test_orphelin_date_figee_sur_deux_passages(world):
+    """Étape 1 d'un orphelin : une ligne réduite fige sa date ; les passages suivants ne recalculent rien et
+    l'étape 2 vient 3 ans après son départ, pas 3 ans après sa plus vieille sanction."""
+    left = NOW - 2 * YEAR - timedelta(days=1)
+    await ins("user", id=f"u-{ORPHAN}", name="Fantome", discordId=str(ORPHAN), createdAt=OLD, updatedAt=left)
+    await ins("session", userId=f"u-{ORPHAN}", createdAt=OLD, updatedAt=left)
+    await ins("admin_logs", target_id=ORPHAN, created_at=NOW - 5 * YEAR)   # sanction très ancienne
+
+    first = await purge.run_once(NOW, apply=True)
+    assert first.stage1 >= 1
+    row = await database.fetchrow("SELECT * FROM user_voice_data WHERE user_id = $1", ORPHAN)
+    assert row["is_member"] is False and row["purged_at"] is not None and row["left_at"] == left
+    assert await database.fetchval('SELECT count(*) FROM "user" WHERE "discordId" = $1', str(ORPHAN)) == 0
+
+    await purge.run_once(NOW + timedelta(days=1), apply=True)   # lendemain : rien de plus pour lui
+    assert await database.fetchval("SELECT count(*) FROM admin_logs WHERE target_id = $1", ORPHAN) == 1
+    assert (await database.fetchrow("SELECT left_at FROM user_voice_data WHERE user_id = $1", ORPHAN))["left_at"] == left
+
+    await purge.run_once(NOW + YEAR + timedelta(days=2), apply=True)    # 3 ans + 1 j après son départ
+    assert await database.fetchval("SELECT count(*) FROM admin_logs WHERE target_id = $1", ORPHAN) == 0
+    assert await database.fetchval("SELECT count(*) FROM user_voice_data WHERE user_id = $1", ORPHAN) == 0
+
+
+@live
+async def test_check_sur_base_reelle_ne_signale_rien(pool):
+    from rgpd.__main__ import _findings
+    assert await _findings() == []
+
+
+@live
 async def test_bloqueur_ticket(pool):
     now = datetime.now(timezone.utc)
     cases = {

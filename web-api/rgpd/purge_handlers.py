@@ -9,7 +9,8 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from datetime import datetime
+from typing import Any, Optional
 
 from rgpd.purge_rules import PURGE
 
@@ -38,6 +39,8 @@ class Ctx:
     names: list[str]
     counts: dict[str, int] = field(default_factory=dict)
     files: list[str] = field(default_factory=list)  # fichiers de galerie, supprimés après le commit
+    orphan: bool = False                            # sans ligne user_voice_data : l'étape 1 en crée une, réduite
+    left_at: Optional[datetime] = None              # date de départ retenue (celle de l'orphelin, à figer)
 
 
 def count(status: Any) -> int:
@@ -86,13 +89,12 @@ async def _null_id(conn, ctx: Ctx, kind: str) -> None:
 
 
 async def resolve_names(conn, uid: int, row) -> tuple[list[str], int]:
-    """Noms qui désignent le membre pour les règles ``name`` : identifiant en texte et pseudo Discord toujours ;
-    surnom et nom du compte du site seulement si personne d'autre ne les porte (un homonyme ne perd pas son
-    nom). Renvoie (noms, nombre de noms écartés pour homonymie)."""
+    """Noms qui désignent le membre pour les règles ``name`` : l'identifiant en texte toujours ; pseudo Discord,
+    surnom et nom du compte du site seulement si personne d'autre ne les porte (un pseudo d'avant les pseudos
+    uniques peut égaler celui d'un autre : l'homonyme ne perd pas son nom). Renvoie (noms, noms écartés)."""
     names = [str(uid)]
-    if row is not None and row["username"]:
-        names.append(row["username"])
-    weak = [r["name"] for r in await conn.fetch('SELECT name FROM "user" WHERE "discordId" = $1', str(uid))]
+    weak = [row["username"]] if row is not None else []
+    weak += [r["name"] for r in await conn.fetch('SELECT name FROM "user" WHERE "discordId" = $1', str(uid))]
     if row is not None:
         weak.append(row["nickname"])
     weak = [n for n in dict.fromkeys(weak) if n and n not in names]
@@ -219,6 +221,15 @@ async def member_check(conn, ctx: Ctx) -> None:
 
 async def member_row(conn, ctx: Ctx) -> None:
     """``user_voice_data`` : réduite à l'étape 1 (identifiant, départ, présence), supprimée à l'étape 2."""
+    if ctx.stage == 1 and ctx.orphan:
+        # Un orphelin n'a pas de ligne : on en crée une réduite qui fige sa date de départ. Sans elle, la date
+        # serait recalculée chaque jour d'après ses lignes restantes (une vieille sanction) et l'étape 2 viendrait
+        # trop tôt. Rien n'est compté : ce n'est pas une ligne effacée. Un retour la remet à NULL (sync_member).
+        await conn.execute(
+            "INSERT INTO user_voice_data (user_id, username, is_member, left_at, purged_at) "
+            "VALUES ($1, $2, FALSE, $3, now()) ON CONFLICT (user_id) DO NOTHING",
+            ctx.uid, REDUCED_NAME, ctx.left_at)
+        return
     if ctx.stage == 1:
         status = await conn.execute(
             "UPDATE user_voice_data SET username = $2, nickname = NULL, discord_avatar = NULL, total_time = 0, "

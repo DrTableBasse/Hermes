@@ -40,7 +40,7 @@ def mode() -> Optional[str]:
     return value if value in ("essai", "actif") else None
 
 
-async def _alert(text: str, failures: int) -> None:
+async def _alert(text: str, failures: int, label: str = "Passages en échec de suite") -> None:
     """Alerte dans le salon d'alertes, sans ping (kind ``rgpd_purge``) ; ne lève jamais."""
     try:
         import health_watch  # tardif : évite tout cycle d'import
@@ -49,7 +49,7 @@ async def _alert(text: str, failures: int) -> None:
             text, "rgpd_purge",
             fields=[("Service", "web-api"),
                     ("Détecté à", when.astimezone(health_watch.PARIS).strftime("%H:%M")),
-                    ("Passages en échec de suite", str(failures)),
+                    (label, str(failures)),
                     ("Version", os.getenv("GIT_SHA") or "inconnue")],
             log_files=health_watch.log_paths("web-api.log"), service="web-api")
     except Exception:
@@ -87,6 +87,10 @@ async def run_and_report(now: datetime) -> Report:
                          _bot_failures)
         return report
     _bot_failures = 0
+    errors = sum(1 for _, reason in report.skipped if reason == "erreur")
+    if errors:  # une alerte au plus par passage, le nombre seulement (le détail est dans web-api.log)
+        await _alert(f"🟠 La purge RGPD a rencontré {errors} erreur(s) sur des membres : "
+                     "consulter les journaux de web-api.", errors, label="Membres en erreur")
     if chosen == "actif" and report.aborted is None:
         try:
             await _write_report(report)

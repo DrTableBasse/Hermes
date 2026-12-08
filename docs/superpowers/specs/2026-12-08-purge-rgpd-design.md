@@ -153,8 +153,10 @@ justifie de garder ces lignes.
 
 ### 6. États non finaux : on saute le membre
 
-Un membre n'est pas purgé (ni à l'étape 1 ni à l'étape 2) s'il a : un ticket non fermé ou dont le salon
-n'est pas supprimé, une publicité en attente ou en cours de publication, une mise sur une tombola ou un pari
+Un membre n'est pas purgé (ni à l'étape 1 ni à l'étape 2) s'il a : un ticket ouvert (`status = 'open'`),
+ou fermé dont le salon n'est pas encore supprimé tant que la fermeture date de moins de 7 jours
+(`closed_at` renseigné ; au-delà, ou sans `closed_at`, le bot ne reprend plus le ticket et il ne bloque
+plus : un ticket v1 sans dates ou un statut inattendu ne bloque donc jamais), une publicité en attente ou en cours de publication, une mise sur une tombola ou un pari
 ouvert, une location de salon vocal en cours, un cas automod ou une contestation ouverts, un événement à
 venir qu'il organise. Il est repris au passage suivant, quand l'état est final. L'aperçu et le rapport le
 listent avec la raison.
@@ -181,6 +183,12 @@ listent avec la raison.
 - Les sauvegardes gardent tout au plus 6 mois de plus.
 - Les commentaires, articles et suggestions anonymisés gardent leur texte : s'il contient le nom du membre,
   il y reste.
+- Le texte libre écrit par un membre peut subsister dans les lignes d'autres personnes : l'aperçu d'une
+  réponse de ticket dans la notification d'un autre membre, le motif d'un mouvement de pièces.
+- Pour les départs antérieurs au déploiement, la date de départ est **estimée** (dernière fois vu) : la purge
+  peut venir un peu avant les 2 ans réels.
+- Un identifiant sans ligne `user_voice_data` (orphelin) reçoit à l'étape 1 une ligne réduite qui fige sa date
+  de départ ; les délais suivants partent de cette date.
 
 ### 9. Règles écrites que cette purge renverse (à mettre à jour dans CLAUDE.md)
 

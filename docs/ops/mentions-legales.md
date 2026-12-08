@@ -78,6 +78,8 @@ Limites, par honnêteté :
 - Un commentaire, un article ou une suggestion anonymisé garde son texte. Si vous y avez écrit votre nom, il y reste.
 - Quand un pseudo est aussi porté par un autre membre, il n'est pas effacé des lignes où il figure en simple texte, pour ne pas effacer le nom de l'autre personne.
 - Une mention de vous sous un ancien pseudo n'est pas retrouvée.
+- Un texte libre que vous avez écrit peut subsister dans les données d'une autre personne : l'aperçu d'une réponse de ticket dans sa notification, ou le motif d'un mouvement de pièces.
+- Pour les personnes parties avant la mise en place de la purge, la date de départ est estimée d'après la dernière fois où nous les avons vues sur le serveur : l'effacement peut donc intervenir un peu avant les deux ans réels.
 - Les messages que vous avez écrits sur Discord restent sur Discord, qui en est responsable. Cela vaut aussi pour la transcription d'un ticket envoyée dans le salon de transcriptions de l'équipe : elle n'est pas effacée par cette purge.
 - Les journaux (actions sur Discord et sur le site, requêtes au site) gardent leur propre durée, indiquée plus haut.
 

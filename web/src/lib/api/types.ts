@@ -321,7 +321,8 @@ export interface TagInput {
 }
 
 export interface ArticleAuthor {
-  user_id: Snowflake
+  /** `null` : auteur anonymisé (affiché « Ancien membre »). */
+  user_id: Snowflake | null
   username: string
   discord_avatar: string | null
 }

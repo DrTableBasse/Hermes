@@ -1,7 +1,7 @@
 """Export RGPD en ligne de commande, dans le conteneur web-api.
 
     python -m rgpd <identifiant Discord> > export.zip   # archive sur la sortie standard
-    python -m rgpd --check                              # colonnes non classées de la base courante
+    python -m rgpd --check                              # colonnes non classées, clés étrangères et lignes sans membre
     python -m rgpd --purge-apercu                       # ce que la purge ferait (jamais d'effacement)
 """
 import asyncio
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 
 import database
-from rgpd import purge, registry
+from rgpd import purge, purge_rules, registry
 from rgpd.export import build_export
 
 
@@ -19,15 +19,41 @@ _KNOWN = ('SELECT EXISTS (SELECT 1 FROM user_voice_data WHERE user_id = $1) '
           'OR EXISTS (SELECT 1 FROM "user" WHERE "discordId" = $1::bigint::text)')
 
 
-async def _check() -> int:
+# Tables et colonnes dont la migration 063 recrée la clé étrangère vers user_voice_data : si des lignes
+# pointent vers un identifiant absent, ADD CONSTRAINT échouera en production.
+_FK_063 = (("warn", "user_id"), ("user_message_stats", "user_id"), ("articles", "author_id"),
+           ("media", "uploaded_by"), ("article_comments", "user_id"))
+
+
+async def _findings() -> list[str]:
+    """Ce que ``--check`` signale (une ligne par problème) : colonnes non classées (export et purge), clés
+    étrangères vers ``user_voice_data`` sans CASCADE ni SET NULL, lignes sans membre qui feraient échouer la 063."""
     columns: dict[str, set[str]] = {}
     for row in await database.fetch(
             "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"):
         columns.setdefault(row["table_name"], set()).add(row["column_name"])
-    missing = registry.unclassified(columns)
-    for name in missing:
-        print(name)
-    return 1 if missing else 0
+    found = [f"export : {name}" for name in registry.unclassified(columns)]
+    found += [f"purge : {name}" for name in purge_rules.unclassified_purge(columns)]
+    for row in await database.fetch(
+            "SELECT conrelid::regclass::text AS tbl, conname, confdeltype FROM pg_constraint "
+            "WHERE contype = 'f' AND confrelid = 'user_voice_data'::regclass AND confdeltype NOT IN ('c', 'n')"):
+        found.append(f"clé étrangère sans CASCADE ni SET NULL : {row['tbl']}.{row['conname']}")
+    for table, column in _FK_063:
+        if columns and table not in columns:
+            continue
+        n = await database.fetchval(
+            f'SELECT count(*) FROM "{table}" t WHERE t."{column}" IS NOT NULL '
+            f'AND NOT EXISTS (SELECT 1 FROM user_voice_data v WHERE v.user_id = t."{column}")')
+        if n:
+            found.append(f"{table}.{column} : {n} ligne(s) sans membre (la migration 063 échouera)")
+    return found
+
+
+async def _check() -> int:
+    findings = await _findings()
+    for line in findings:
+        print(line)
+    return 1 if findings else 0
 
 
 async def _purge_apercu() -> int:

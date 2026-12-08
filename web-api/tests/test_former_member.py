@@ -113,6 +113,12 @@ def test_commentaire_anonymisé_supprimé_par_le_staff(admin_session, fake_db):
     fake_db.on("SELECT * FROM article_comments", COMMENT)
     assert admin_session.delete("/comments/1").status_code == 204
     assert any(c[0] == "execute" and "DELETE FROM article_comments" in c[1] for c in fake_db.calls)
+    # Règle des routes de gestion : la ligne d'audit existe, sans cible (auteur anonymisé), texte gardé.
+    from tests.test_journal_staff_on_member import audit
+    rows = audit(fake_db)
+    assert len(rows) == 1
+    assert (rows[0]["action"], rows[0]["kind"], rows[0]["actor_id"], rows[0]["target_id"]) ==         ("comment_delete", "content", 1, None)
+    assert rows[0]["details"] == {"article": COMMENT["article_id"], "texte": COMMENT["content"]}
 
 
 def test_commentaire_anonymisé_refusé_à_un_membre(member_session, fake_db):
