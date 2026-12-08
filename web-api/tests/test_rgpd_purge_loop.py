@@ -178,8 +178,17 @@ async def test_check_signale_tout(fake_db):
     assert any(line.startswith("warn.user_id : 3 ligne(s)") for line in found)
 
 
+async def test_check_colonne_absente(fake_db):
+    fake_db.on("information_schema.columns", [{"table_name": "warn", "column_name": "moderator_id"}])
+
+    def count(sql, *a):
+        raise AssertionError(f"colonne absente interrogée : {sql}")
+
+    fake_db.on("select count(*)", count)
+    assert "warn.user_id : colonne absente (la migration 063 échouera)" in await cli._findings()
+
+
 async def test_check_propre_sort_zero(fake_db, capsys):
-    from rgpd import purge_rules, registry
     fake_db.on("information_schema.columns", [{"table_name": "wallets", "column_name": "user_id"}])
     fake_db.on("select count(*)", 0)
     assert await cli._findings() == []

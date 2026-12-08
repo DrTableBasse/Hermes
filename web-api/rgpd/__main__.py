@@ -41,6 +41,9 @@ async def _findings() -> list[str]:
     for table, column in _FK_063:
         if columns and table not in columns:
             continue
+        if columns and column not in columns[table]:
+            found.append(f"{table}.{column} : colonne absente (la migration 063 échouera)")
+            continue
         n = await database.fetchval(
             f'SELECT count(*) FROM "{table}" t WHERE t."{column}" IS NOT NULL '
             f'AND NOT EXISTS (SELECT 1 FROM user_voice_data v WHERE v.user_id = t."{column}")')
