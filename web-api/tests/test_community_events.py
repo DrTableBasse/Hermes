@@ -191,7 +191,7 @@ def test_member_refusals_keep_the_bot_message(member_session, bot, status, code)
 
 
 def test_organizer_updates_and_cancels_own_event(member_session, fake_db, bot):
-    fake_db.on("SELECT organizer_id", 1)
+    fake_db.on("SELECT organizer_id", {"organizer_id": 1})
     assert member_session.patch("/community-events/3", json={"title": "Neuf"}).status_code == 200
     assert member_session.post("/community-events/3/cancel").status_code == 200
     assert bot[0] == [("/community-events/3/update", {"title": "Neuf", "actor_id": 1}),
@@ -199,7 +199,7 @@ def test_organizer_updates_and_cancels_own_event(member_session, fake_db, bot):
 
 
 def test_member_cannot_touch_someone_elses_event(member_session, fake_db, bot):
-    organizer = {"value": 9}
+    organizer = {"value": {"organizer_id": 9}}
     fake_db.on("SELECT organizer_id", lambda *_: organizer["value"])
     assert member_session.patch("/community-events/3", json={"title": "x"}).status_code == 403
     assert member_session.post("/community-events/3/cancel").status_code == 403

@@ -8,7 +8,7 @@ from utils.audit_events import record
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
 from utils.logging import log_command, log_admin_action
-from utils.embed_style import hermes_embed, moderation_embed, Colors
+from utils.embed_style import hermes_embed, moderation_embed, Colors, user_mention
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ class WarnCog(commands.Cog):
             thumbnail_url=user.display_avatar.url,
         )
         for i, w in enumerate(data[:5], 1):
-            mod_mention = f"<@{w['moderator_id']}>" if w.get('moderator_id') else "Inconnu"
+            mod_mention = user_mention(w.get('moderator_id'))
             embed.add_field(
                 name=f"#{i}  ─  <t:{w['create_time']}:R>",
                 value=f"**Raison :** {w['reason']}\n**Par :** {mod_mention}",

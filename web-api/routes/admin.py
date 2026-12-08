@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from middleware.auth_middleware import get_current_user, require_permission
 import database as db
 import journal
+from labels import FORMER_MEMBER
 from media_files import invalidate_hidden_gallery
 from routes import gallery
 
@@ -274,6 +275,15 @@ async def timeout(body: ModerationAction, user: dict = Depends(get_current_user)
 
 # ── Warns ─────────────────────────────────────────────────────────────────────
 
+def _moderator_id(warn) -> str | None:
+    """``None`` quand la purge RGPD a anonymisé le modérateur (colonne à NULL)."""
+    return None if warn["moderator_id"] is None else str(warn["moderator_id"])
+
+
+def _moderator_name(warn) -> str | None:
+    return FORMER_MEMBER if warn["moderator_id"] is None else warn["moderator_username"]
+
+
 @router.get("/warns")
 async def get_all_warns(user: dict = Depends(get_current_user)):
     require_permission(user, "moderation.view")
@@ -295,8 +305,8 @@ async def get_all_warns(user: dict = Depends(get_current_user)):
             "discord_avatar":     w["discord_avatar"],
             "reason":             w["reason"],
             "create_time":        w["create_time"],
-            "moderator_id":       str(w["moderator_id"]),
-            "moderator_username": w["moderator_username"],
+            "moderator_id":       _moderator_id(w),
+            "moderator_username": _moderator_name(w),
         }
         for w in warns
     ]}
@@ -315,8 +325,8 @@ async def get_warns(user_id: str, user: dict = Depends(get_current_user)):
     return {"warns": [
         dict(w) | {
             "user_id":            str(w["user_id"]),
-            "moderator_id":       str(w["moderator_id"]),
-            "moderator_username": w["moderator_username"],
+            "moderator_id":       _moderator_id(w),
+            "moderator_username": _moderator_name(w),
         }
         for w in warns
     ]}

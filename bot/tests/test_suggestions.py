@@ -284,3 +284,17 @@ def test_channel_overwrites_let_everyone_read_and_answer_in_threads_only():
     assert result["bot"].manage_threads and result["bot"].create_public_threads and result["bot"].send_messages
     assert result["mute"].send_messages_in_threads is False
     assert "mute" not in suggestions.channel_overwrites(guild, existing, None)
+
+
+# ── Auteur anonymisé par la purge RGPD (user_id NULL) ────────────────────────
+
+def test_suggestion_without_author_is_shown_as_former_member(world):
+    s, guild = world
+    run(suggestions.propose(guild, member(7), "Un salon pour les screenshots"))
+    s.suggestions[1]["user_id"] = None
+    voter = member(8)
+    assert run(suggestions.vote(guild, voter, 1, 1)) == "Vote enregistré."
+    embed = guild.channels[10].store[1000].edits[-1]["embed"]
+    assert embed.footer.text == "Proposée par Ancien membre"
+    assert run(suggestions.set_status(guild, member(9, staff=True), 1, "approved", None)).startswith("Suggestion n° 1")
+    assert guild.channels[10].store[1000].edits[-1]["embed"].footer.text == "Proposée par Ancien membre"

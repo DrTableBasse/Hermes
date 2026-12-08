@@ -384,6 +384,16 @@ describe("fiche d’un membre : rôles", () => {
     roles: roles.map(([id, name, editable], i) => ({ id, name, color: 0x9b59b6, position: 20 - i, managed: false, editable })),
   })
 
+  it("sanction dont le modérateur est anonymisé : « par Ancien membre »", async () => {
+    client.api.admin.getWarns.mockResolvedValue({
+      warns: [{ id: 1, user_id: "11", reason: "Spam", create_time: 1_700_000_000, moderator_id: null, moderator_username: null }],
+    })
+    client.api.admin.memberRoles.mockResolvedValue(held())
+    render(<MemberInspector member={CAM} onMember={vi.fn()} refreshKey={0} />)
+    expect((await screen.findByText(/par Ancien membre/)).textContent).toMatch(/par Ancien membre/)
+    expect(screen.queryByText(/#null/)).toBeNull()
+  })
+
   it("sans members.roles : rôles portés en lecture seule", async () => {
     client.api.admin.memberRoles.mockResolvedValue(held(["900", "Chef", false], ["400", "Fortnite", false]))
     render(<MemberInspector member={CAM} onMember={vi.fn()} refreshKey={0} />)

@@ -19,6 +19,14 @@ export function formatCountdown(target: Date, now: Date): Countdown {
   }
 }
 
+/** Affiché à la place d'un auteur anonymisé par la purge RGPD (colonne à NULL côté base). */
+export const FORMER_MEMBER = "Ancien membre"
+
+/** Modérateur d'une sanction : « Ancien membre » une fois anonymisé, `null` si son pseudo manque. */
+export function moderatorName(w: { moderator_id: string | null; moderator_username: string | null }): string | null {
+  return w.moderator_id === null ? FORMER_MEMBER : w.moderator_username
+}
+
 const numberFormat = new Intl.NumberFormat("fr-FR")
 
 /** Nombre à la française : « 1 234 » (espace fine insécable). */

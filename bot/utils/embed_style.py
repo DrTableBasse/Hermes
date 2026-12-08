@@ -21,6 +21,15 @@ class Colors:
 FOOTER_TEXT = "Hermes · SaucisseLand"
 
 
+# Affiché à la place d'un auteur dont la colonne a été mise à NULL par la purge RGPD.
+FORMER_MEMBER = "Ancien membre"
+
+
+def user_mention(user_id) -> str:
+    """Mention d'un membre, ou « Ancien membre » quand l'identifiant a été anonymisé (NULL)."""
+    return FORMER_MEMBER if user_id is None else f"<@{user_id}>"
+
+
 def voice_time(seconds) -> str:
     """Temps vocal affiché de la même façon que sur le site : « 3 h 05 »."""
     minutes = int(seconds or 0) // 60

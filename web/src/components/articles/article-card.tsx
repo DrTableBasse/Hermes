@@ -4,7 +4,7 @@ import { Chip } from "@/components/ui/chip"
 import { seg } from "@/lib/api/query"
 import type { Article } from "@/lib/api/types"
 import { safeImageSrc, tagColor } from "@/lib/articles"
-import { formatDate } from "@/lib/format"
+import { FORMER_MEMBER, formatDate } from "@/lib/format"
 
 export function TagChips({ tags }: { tags: Article["tags"] }) {
   return tags.map(tag => (
@@ -44,7 +44,7 @@ export function ArticleCard({ article, draft = false }: { article: Article; draf
           </Link>
         </h3>
         <p className="mb-4 text-sm text-muted">
-          Par <span className="font-medium text-fg">{article.author?.username ?? "—"}</span> ·{" "}
+          Par <span className="font-medium text-fg">{article.author?.username ?? FORMER_MEMBER}</span> ·{" "}
           {formatDate(article.created_at)}
         </p>
         <div className="mt-auto flex items-center justify-between">

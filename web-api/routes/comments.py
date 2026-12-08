@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from middleware.auth_middleware import get_current_user, get_optional_user
 import database as db
 from routes.admin import _log
+from labels import FORMER_MEMBER
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
@@ -12,6 +13,14 @@ class CommentCreate(BaseModel):
     article_id: int
     content: str
     parent_id: Optional[int] = None
+
+
+def _comment(row) -> dict:
+    """Auteur anonymisé par la purge RGPD (user_id NULL) : « Ancien membre », sans avatar."""
+    comment = dict(row)
+    if comment["user_id"] is None:
+        comment["username"], comment["discord_avatar"] = FORMER_MEMBER, None
+    return comment
 
 
 @router.get("/article/{article_id}")
@@ -32,11 +41,11 @@ async def get_comments(article_id: int, user: Optional[dict] = Depends(get_optio
     rows = await db.fetch("""
         SELECT c.*, v.username, v.discord_avatar
         FROM article_comments c
-        JOIN user_voice_data v ON c.user_id = v.user_id
+        LEFT JOIN user_voice_data v ON c.user_id = v.user_id
         WHERE c.article_id = $1
         ORDER BY c.created_at ASC
     """, article_id)
-    return {"comments": [dict(r) for r in rows]}
+    return {"comments": [_comment(r) for r in rows]}
 
 
 @router.post("")
@@ -50,9 +59,9 @@ async def create_comment(body: CommentCreate, user: dict = Depends(get_current_u
     """, body.article_id, int(user['sub']), content, body.parent_id)
     row = await db.fetchrow("""
         SELECT c.*, v.username, v.discord_avatar FROM article_comments c
-        JOIN user_voice_data v ON c.user_id = v.user_id WHERE c.id = $1
+        LEFT JOIN user_voice_data v ON c.user_id = v.user_id WHERE c.id = $1
     """, comment_id)
-    return dict(row)
+    return _comment(row)
 
 
 @router.delete("/{comment_id}", status_code=204)
@@ -65,7 +74,8 @@ async def delete_comment(comment_id: int, user: dict = Depends(get_current_user)
     await db.execute("DELETE FROM article_comments WHERE id=$1", comment_id)
     if str(comment['user_id']) != user['sub']:
         # Le texte est gardé (choix du propriétaire) : on doit voir ce que le staff a supprimé.
-        await _log("comment_delete", int(user['sub']), int(comment['user_id']),
+        author = comment['user_id']  # NULL : auteur anonymisé par la purge, aucune cible à nommer
+        await _log("comment_delete", int(user['sub']), int(author) if author is not None else None,
                    {"article": comment['article_id'], "texte": comment['content'] or ""})
 
 

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 import bot_client
 import database as db
 import journal
+from labels import FORMER_MEMBER
 from limiter import limiter
 from middleware.auth_middleware import (get_current_user, get_optional_user, has_permission,
                                         require_any_permission, require_permission)
@@ -49,13 +50,18 @@ def _user_id(user: Optional[dict]) -> Optional[int]:
     return int(user["sub"]) if user else None
 
 
+def _organizer_name(row) -> str | None:
+    """Organisateur anonymisé par la purge RGPD (organizer_id NULL) : « Ancien membre »."""
+    return FORMER_MEMBER if row["organizer_id"] is None else row["organizer_name"]
+
+
 def _event(row, user: Optional[dict]) -> dict:
     voice = row["voice_channel_id"] if user else None  # lien réservé aux personnes connectées
     return {
         "id": row["id"], "title": row["title"], "description": row["description"],
         "game_key": row["game_key"], "game_name": row["game_name"],
         "starts_at": row["starts_at"].isoformat(), "ends_at": row["ends_at"].isoformat(),
-        "capacity": row["capacity"], "organizer_name": row["organizer_name"] if user else None, "status": row["status"],
+        "capacity": row["capacity"], "organizer_name": _organizer_name(row) if user else None, "status": row["status"],
         "is_mine": bool(user) and row["organizer_id"] == int(user["sub"]),
         "yes_count": row["yes_count"], "maybe_count": row["maybe_count"], "my_answer": row["my_answer"],
         "voice_url": (f"https://discord.com/channels/{row['guild_id']}/{voice}"
@@ -292,10 +298,12 @@ async def _own_or_staff(user: dict, event_id: int) -> int | None:
             return await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
         except Exception:  # le journal ne bloque jamais l'action du staff
             return None
-    organizer = await db.fetchval("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
-    if organizer is None:
+    row = await db.fetchrow("SELECT organizer_id FROM community_events WHERE id = $1", event_id)
+    if row is None:
         raise HTTPException(status_code=404, detail="Événement introuvable.")
-    if organizer != int(user["sub"]):
+    organizer = row["organizer_id"]
+    # Organisateur anonymisé (NULL) : jamais l'organisateur, seul le staff garde la main.
+    if organizer is None or organizer != int(user["sub"]):
         raise HTTPException(status_code=403, detail="Seuls l'organisateur et le staff peuvent changer cet événement.")
     return organizer
 

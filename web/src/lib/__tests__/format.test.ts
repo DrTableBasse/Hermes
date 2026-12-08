@@ -8,6 +8,8 @@ import {
   formatEventWhen,
   formatMemberSince,
   formatNumber,
+  FORMER_MEMBER,
+  moderatorName,
   formatSince,
   xpForLevel,
   xpProgress,
@@ -145,5 +147,17 @@ describe("formatMemberSince", () => {
     ["2027-01-01T12:00:00Z", "2026-06-01T12:00:00Z", "Membre depuis le 01/01/2027 (moins d'un an)"],
   ])("%s lu le %s", (iso, now, expected) => {
     expect(formatMemberSince(iso, new Date(now))).toBe(expected)
+  })
+})
+
+describe("moderatorName", () => {
+  it("modérateur anonymisé par la purge RGPD : « Ancien membre »", () => {
+    expect(FORMER_MEMBER).toBe("Ancien membre")
+    expect(moderatorName({ moderator_id: null, moderator_username: null })).toBe("Ancien membre")
+  })
+
+  it("modérateur connu : son pseudo, ou rien s'il manque", () => {
+    expect(moderatorName({ moderator_id: "3", moderator_username: "Modo" })).toBe("Modo")
+    expect(moderatorName({ moderator_id: "3", moderator_username: null })).toBeNull()
   })
 })

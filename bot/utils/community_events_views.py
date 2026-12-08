@@ -4,7 +4,7 @@ from __future__ import annotations
 import discord
 
 from utils import community_events as ce
-from utils.embed_style import Colors, hermes_embed, voice_time
+from utils.embed_style import Colors, hermes_embed, user_mention, voice_time
 
 REFUSALS = {
     "full": "L'événement est complet.",
@@ -32,7 +32,7 @@ def render(event, signups) -> discord.Embed:
     lines.append(f"⏱️ {voice_time(minutes * 60)}")
     if event.get("game_name"):
         lines.append(f"🎮 {event['game_name']}")
-    lines.append(f"Organisé par <@{event['organizer_id']}>")
+    lines.append(f"Organisé par {user_mention(event['organizer_id'])}")
     title = event["title"]
     if event["status"] == "cancelled":
         title = f"Annulé · {title}"

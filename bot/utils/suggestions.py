@@ -13,7 +13,7 @@ import discord
 from utils import ads, settings
 from utils.automod_actions import is_staff
 from utils.database import db_manager
-from utils.embed_style import Colors
+from utils.embed_style import Colors, FORMER_MEMBER
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +130,13 @@ async def prepare_channel(guild) -> dict:
 
 # ── Affichage ────────────────────────────────────────────────────────────────
 
+def author_label(row, member) -> str:
+    """Nom de l'auteur : « Ancien membre » une fois anonymisé par la purge RGPD (user_id NULL)."""
+    if row["user_id"] is None:
+        return FORMER_MEMBER
+    return member.display_name if member else "un membre"
+
+
 def render(row, up: int, down: int, author_name: str) -> discord.Embed:
     label, color = STATUSES[row["status"]]
     embed = discord.Embed(title=f"💡 Suggestion n° {row['id']}", description=row["content"], color=color)
@@ -160,10 +167,10 @@ async def refresh(guild, suggestion_id: int) -> None:
     if channel is None:
         return
     up, down = await counts(suggestion_id)
-    member = guild.get_member(row["user_id"])
+    member = guild.get_member(row["user_id"]) if row["user_id"] is not None else None
     try:
         await channel.get_partial_message(row["message_id"]).edit(
-            embed=render(row, up, down, member.display_name if member else "un membre"),
+            embed=render(row, up, down, author_label(row, member)),
             view=view_for(row), allowed_mentions=NONE)
     except discord.HTTPException as e:
         logger.warning("Suggestion %s : message non mis à jour : %s", suggestion_id, e)
@@ -243,7 +250,7 @@ async def set_status(guild, staff, suggestion_id: int, status: str, note: str | 
     await refresh(guild, suggestion_id)
     row = await get(suggestion_id)
     await _close_thread(guild, row, status, (note or "").strip())
-    author = guild.get_member(row["user_id"])
+    author = guild.get_member(row["user_id"]) if row["user_id"] is not None else None
     if author is not None and not author.bot:
         try:
             await author.send(f"💡 Ta suggestion n° {suggestion_id} est passée en « {STATUSES[status][0]} ».",
