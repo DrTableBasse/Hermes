@@ -14,6 +14,7 @@ from rgpd.export import archive_name, build_export
 router = APIRouter(prefix="/me", tags=["me"])
 
 LIMIT, WINDOW_S, TIMEOUT_S = 3, 24 * 3600, 60
+MAX_RUNNING = 2  # tous membres confondus : un export charge tout en mémoire
 
 # Par membre (le limiteur slowapi compte par adresse IP). En mémoire : remis à zéro au redémarrage.
 _done: dict[str, list[float]] = {}
@@ -30,6 +31,8 @@ async def export_me(user: dict = Depends(get_current_user)) -> Response:
     sub = str(user["sub"])
     if sub in _running:
         raise HTTPException(status_code=409, detail="Un export est déjà en préparation.")
+    if len(_running) >= MAX_RUNNING:
+        raise HTTPException(status_code=503, detail="Trop d'exports en cours, réessaie dans une minute.")
     recent = [t for t in _done.get(sub, []) if time.monotonic() - t < WINDOW_S]
     if len(recent) >= LIMIT:
         raise HTTPException(status_code=429, detail="Limite de 3 exports par 24 h atteinte.")

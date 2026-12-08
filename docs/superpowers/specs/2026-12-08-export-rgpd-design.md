@@ -62,7 +62,7 @@ Deux identités : l'identifiant Discord de la session (`sub`) pour les tables du
 **Journal (`audit_events`)** :
 - acteur = lui : `details` gardés pour les genres `command`, `interaction`, `message`, `voice`, `member` ; les autres genres et les actions de gestion du site sortent sans `details` ;
 - **priorité sur la ligne précédente** : si `target_id` est un autre membre, ou si une option, un choix ou un champ structuré d'une commande ou d'une interaction désigne un autre membre (`/warn`, `/kick`, changement de pseudo d'autrui…), la ligne sort sans aucun `details` ;
-- cible = lui seulement : date, action, résultat et **motif (`reason`)**, comme pour les avertissements ; jamais l'acteur ni le reste de `details` ;
+- cible = lui seulement : date, action, résultat et **motif (`reason`)**, comme pour les avertissements ; jamais l'acteur ni le reste de `details`. Après relecture : le motif ne sort que pour les sanctions et jamais quand c'est une raison écrite par le bot qui nomme l'équipe (« via le site par … ») ; le texte de son commentaire supprimé par l'équipe sort ; le nom du salon d'un ticket ouvert au nom d'un autre est retiré ;
 - confessions et réponses de formulaire : **incluses en clair** pour leur auteur. Ne pas réutiliser le masquage de `routes/audit.py`, fait pour l'équipe ;
 - masquage des **champs structurés seulement** : tout identifiant autre que le sien, et le nom d'un autre membre, dans `details`, `query` et `path`, forme « nom (id) » comprise ; `inviter_id` / `inviter_name` retirés. **Le texte libre écrit par le membre** (messages, confessions, réponses de formulaire, raisons qu'il a saisies sur ses propres affaires) **sort intact**, même s'il nomme quelqu'un.
 

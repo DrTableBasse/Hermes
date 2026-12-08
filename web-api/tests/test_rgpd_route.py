@@ -108,3 +108,8 @@ async def test_delai_depasse_puis_libere(monkeypatch):
             await me_export.export_me(user=USER)
         assert refused.value.status_code == 504
         assert refused.value.detail == "La préparation a pris trop de temps."
+
+
+def test_plafond_global(member_session, built):
+    me_export._running.update({"a", "b"})
+    assert member_session.get("/me/export").status_code == 503

@@ -18,12 +18,20 @@ _NAMED = re.compile(r"(?:.*\((\d{17,20})\)|<@!?(\d{17,20})>|(\d{17,20}))", re.DO
 SAFE_MENUS = {"ticket_panel_select"}
 _OWN_KINDS = {"command", "interaction", "message", "voice", "member"}
 _OTHERS_KEYS = ("deleted_by", "deleted_by_name", "inviter_id", "inviter_name", "invite_code")
+# Raisons d'audit Discord écrites par le bot : elles nomment le membre de l'équipe qui a agi
+# (bot/api.py, utils/automod_actions.py, utils/member_check_actions.py).
+_NAMING_REASONS = ("via le site par ", "Automod : décision de ", "Vérification des nouveaux (")
 
 
 @dataclass(frozen=True)
 class Others:
     me: int
     names: frozenset[str]     # pseudos et surnoms des autres, en minuscules ; sans ceux de `me`
+    ticket_channels: frozenset[int] = frozenset()   # salons des tickets des autres (nom = leur pseudo)
+
+
+def _channel(row: dict, others: Others) -> object:
+    return None if row.get("channel_id") in others.ticket_channels else row.get("channel_name")
 
 
 def _is_other(value: object, others: Others) -> bool:
@@ -56,7 +64,8 @@ def _audit_actor(row: dict, others: Others) -> list[dict]:
             and not designates_other(details, others))
     # Le nom du salon peut désigner la personne visée (ticket, salon) : il suit les détails.
     if keep:
-        out["salon"] = row.get("channel_name")
+        if row.get("channel_id") not in others.ticket_channels:
+            out["salon"] = row.get("channel_name")
         if isinstance(details, dict):
             details = {k: v for k, v in details.items() if k not in _OTHERS_KEYS}
             custom_id = details.get("custom_id")
@@ -69,8 +78,13 @@ def _audit_actor(row: dict, others: Others) -> list[dict]:
 def _audit_target(row: dict, others: Others) -> list[dict]:
     out = {"date": row.get("occurred_at"), "action": row.get("action"), "reussi": row.get("success")}
     details = row.get("details")
-    if isinstance(details, dict) and details.get("reason") is not None:
-        out["motif"] = details["reason"]
+    if not isinstance(details, dict):
+        return [out]
+    reason = details.get("reason")
+    if row.get("kind") == "sanction" and reason is not None and not str(reason).startswith(_NAMING_REASONS):
+        out["motif"] = reason
+    if row.get("action") == "comment_delete":  # son propre commentaire, supprimé par l'équipe
+        out["texte"] = details.get("texte")
     return [out]
 
 
@@ -83,7 +97,7 @@ def _entries(value: object, key: str, mine: object) -> list[dict]:
 def _bulk_delete(row: dict, others: Others) -> list[dict]:
     details = row.get("details")
     messages = details.get("messages") if isinstance(details, dict) else None
-    return [{"date": row.get("occurred_at"), "salon": row.get("channel_name"), "contenu": m.get("content"),
+    return [{"date": row.get("occurred_at"), "salon": _channel(row, others), "contenu": m.get("content"),
              "pieces_jointes": m.get("attachments"), "embeds": m.get("embeds")}
             for m in _entries(messages, "author_id", others.me)]
 

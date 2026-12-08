@@ -88,7 +88,7 @@ def test_arrivee_sans_inviteur_ni_code():
 
 
 def test_cible_ne_garde_que_le_motif():
-    row = _row(action="timeout", details={"reason": "spam", "duration_minutes": 5, "nom": "Mod"})
+    row = _row(kind="sanction", action="timeout", details={"reason": "spam", "duration_minutes": 5, "nom": "Mod"})
     row["actor_name"] = "Mod"
     assert TRANSFORMS["audit_target"](row, others) == [
         {"date": "d", "action": "timeout", "reussi": True, "motif": "spam"}]
@@ -134,3 +134,33 @@ def test_details_nuls_ou_inattendus(details):
     assert TRANSFORMS["audit_target"](_row(details=details), others)[0].get("motif") is None
     assert TRANSFORMS["bulk_delete"](_row(details=details), others) == []
     assert TRANSFORMS["event_transcript"]({"evenement": "e", "transcript": details}, others) == []
+
+
+@pytest.mark.parametrize("reason", ["via le site par Alice", "Automod : décision de Alice",
+                                    "Vérification des nouveaux (Alice)"])
+def test_motif_technique_qui_nomme_l_equipe(reason):
+    [out] = TRANSFORMS["audit_target"](_row(kind="sanction", action="kick", details={"reason": reason}), others)
+    assert "motif" not in out
+
+
+def test_motif_reserve_aux_sanctions():
+    [out] = TRANSFORMS["audit_target"](_row(kind="role", details={"reason": "demandé par Alice"}), others)
+    assert "motif" not in out
+
+
+def test_commentaire_supprime_rend_son_texte():
+    row = _row(kind="content", action="comment_delete", details={"article": 3, "texte": "mon avis"})
+    [out] = TRANSFORMS["audit_target"](row, others)
+    assert out["texte"] == "mon avis" and "article" not in out
+
+
+def test_salon_du_ticket_d_autrui_retire():
+    ctx = Others(me=ME, names=frozenset(), ticket_channels=frozenset({55}))
+    [out] = TRANSFORMS["audit_actor"](_row(channel_id=55, channel_name="signalement-bob"), ctx)
+    assert "salon" not in out and out["details"] == {}
+    [out] = TRANSFORMS["audit_actor"](_row(channel_id=56), ctx)
+    assert out["salon"] == "général"
+    row = {"occurred_at": "d", "channel_id": 55, "channel_name": "signalement-bob",
+           "details": {"messages": [{"author_id": ME, "content": "x"}]}}
+    [out] = TRANSFORMS["bulk_delete"](row, ctx)
+    assert out["salon"] is None

@@ -230,18 +230,18 @@ _CONTRIBUTIONS = (
 
 _JOURNAUX = (
     _src("journaux", "mes_actions", "audit_events",
-         "actor_id occurred_at kind action source channel_name success target_id details",
-         "SELECT occurred_at, kind, action, source, channel_name, success, target_id, details "
+         "actor_id occurred_at kind action source channel_id channel_name success target_id details",
+         "SELECT occurred_at, kind, action, source, channel_id, channel_name, success, target_id, details "
          "FROM audit_events WHERE actor_id = $1 ORDER BY occurred_at",
          json_columns=("details",), transform="audit_actor"),
     _src("journaux", "actions_me_concernant", "audit_events",
-         "target_id actor_id occurred_at action success details",
-         "SELECT occurred_at, action, success, details FROM audit_events "
+         "target_id actor_id occurred_at kind action success details",
+         "SELECT occurred_at, kind, action, success, details FROM audit_events "
          "WHERE target_id = $1 AND actor_id IS DISTINCT FROM $1 ORDER BY occurred_at",
          json_columns=("details",), transform="audit_target"),
     _src("journaux", "messages_supprimes_en_groupe", "audit_events",
-         "kind action occurred_at channel_name details",
-         "SELECT occurred_at, channel_name, details FROM audit_events "
+         "kind action occurred_at channel_id channel_name details",
+         "SELECT occurred_at, channel_id, channel_name, details FROM audit_events "
          "WHERE kind = 'message' AND action = 'bulk_delete' "
          "AND details->'messages' @> jsonb_build_array(jsonb_build_object('author_id', $1::bigint)) "
          "ORDER BY occurred_at",

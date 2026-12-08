@@ -52,16 +52,30 @@ def _decode(value):
     return value
 
 
+# Salons ouverts au nom d'un autre membre : leur nom reprend son pseudo.
+_OTHERS_TICKETS = (
+    "SELECT channel_id FROM tickets WHERE user_id <> $1 AND channel_id IS NOT NULL "
+    "UNION SELECT ticket_channel_id FROM automod_cases WHERE user_id <> $1 AND ticket_channel_id IS NOT NULL "
+    "UNION SELECT ticket_channel_id FROM appeals WHERE user_id <> $1 AND ticket_channel_id IS NOT NULL "
+    "UNION SELECT review_channel_id FROM ad_requests WHERE user_id <> $1 AND review_channel_id IS NOT NULL"
+)
+
+
 async def _others(discord_id: int) -> Others:
     mine: set[str] = set()
     names: set[str] = set()
     for row in await database.fetch("SELECT user_id, username, nickname FROM user_voice_data"):
         target = mine if row["user_id"] == discord_id else names
         target.update(n.strip().lower() for n in (row["username"], row["nickname"]) if n)
-    return Others(me=discord_id, names=frozenset(names - mine))
+    channels = await database.fetch(_OTHERS_TICKETS, discord_id)
+    return Others(me=discord_id, names=frozenset(names - mine),
+                  ticket_channels=frozenset(r["channel_id"] for r in channels))
 
 
-def _zip(files: dict[str, str]) -> bytes:
+def _zip(files: dict[str, str], documents: dict[str, dict]) -> bytes:
+    """Sérialise et compresse : appelée hors de la boucle d'événements."""
+    for name, content in documents.items():
+        files[f"{name}.json"] = json.dumps(_plain(content), ensure_ascii=False, indent=2)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, content in files.items():
@@ -91,7 +105,5 @@ async def build_export(discord_id: int, now: datetime) -> bytes:
         documents.setdefault(source.file, {}).setdefault(source.key, []).extend(rows)
 
     files = {"LISEZ-MOI.txt": TEXT.format(date=f"{now.astimezone(PARIS):%d/%m/%Y}")}
-    for name, content in documents.items():
-        files[f"{name}.json"] = json.dumps(_plain(content), ensure_ascii=False, indent=2)
     files.update(transcripts)
-    return await asyncio.to_thread(_zip, files)
+    return await asyncio.to_thread(_zip, files, documents)

@@ -14,6 +14,10 @@ from rgpd import registry
 from rgpd.export import build_export
 
 
+_KNOWN = ('SELECT EXISTS (SELECT 1 FROM user_voice_data WHERE user_id = $1) '
+          'OR EXISTS (SELECT 1 FROM "user" WHERE "discordId" = $1::bigint::text)')
+
+
 async def _check() -> int:
     columns: dict[str, set[str]] = {}
     for row in await database.fetch(
@@ -30,6 +34,9 @@ async def _run(argument: str) -> int:
     try:
         if argument == "--check":
             return await _check()
+        if not await database.fetchval(_KNOWN, int(argument)):
+            print("Identifiant inconnu : aucun membre ni compte, rien n'a été produit.", file=sys.stderr)
+            return 1
         sys.stdout.buffer.write(await build_export(int(argument), datetime.now(timezone.utc)))
         return 0
     finally:

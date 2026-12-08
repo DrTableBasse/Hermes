@@ -14,7 +14,9 @@ Contenu
 
 Ce qui n'y est pas
 - Les données des autres personnes : leur nom est retiré ou remplacé par « l'équipe ».
-- Les jetons et secrets de connexion.
+- Les jetons et secrets de connexion, ni l'adresse technique d'envoi des notifications.
+- Le détail de tes actions qui visent quelqu'un d'autre, et la plupart des choix faits dans les
+  menus Discord : ils peuvent désigner d'autres personnes.
 - Ce qui n'existe que sur Discord : tes messages, le salon des transcriptions, le journal des
   confessions, les salons de l'équipe. Discord propose son propre export (Paramètres, Données et
   confidentialité).
