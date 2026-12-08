@@ -103,6 +103,8 @@ services:
       PG_HOST: db
       BOT_API_URL: "http://bot:8001"
       MEDIA_DIR: /app/media
+      # Le bot seul chiffre et déchiffre les clés des plateformes.
+      SECRETS_KEY: ""
       # Purge RGPD : essai (défaut, n'efface rien) | actif | autre valeur = rien. Voir .env.example.
       RGPD_PURGE: ${RGPD_PURGE:-essai}
     # Port 8000 non exposé — uniquement accessible depuis le réseau Docker interne

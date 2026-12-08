@@ -15,6 +15,8 @@ TOKEN_BLAGUE_API       = BLAGUES_API_TOKEN
 DISCORD_WEBHOOK_URL    = os.getenv('DISCORD_WEBHOOK_URL', '')
 
 BOT_API_TOKEN = os.getenv('BOT_API_TOKEN', '')
+# Chiffre les clés Twitch/YouTube en base (utils/live_keys.py). Vide : dérivée de BOT_API_TOKEN.
+SECRETS_KEY = os.getenv('SECRETS_KEY', '')
 BOT_API_PORT  = int(os.getenv('BOT_API_PORT', '8001'))
 
 

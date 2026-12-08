@@ -5,6 +5,7 @@ import os
 from discord.ext import commands, tasks
 
 from utils import live_alerts as live
+from utils import live_keys
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +15,10 @@ class LiveAlerts(commands.Cog):
         self.bot = bot
 
     async def cog_load(self):
+        try:
+            await live_keys.migrate()
+        except Exception as e:
+            logger.error("Rechiffrement des clés : %s", e, exc_info=True)
         self.twitch_loop.start()
         self.youtube_loop.start()
 

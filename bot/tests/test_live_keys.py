@@ -28,6 +28,10 @@ class FakeDB:
     async def execute(self, sql, *args):
         if sql.startswith("DELETE"):
             self.rows.pop(args[0], None)
+        elif sql.startswith("UPDATE"):
+            key, value, old = args
+            if self.rows.get(key, {}).get("value") == old:
+                self.rows[key]["value"] = value
         else:
             key, value, user = args
             self.rows[key] = {"value": value, "updated_at": datetime(2026, 12, 7, tzinfo=timezone.utc)}
@@ -41,6 +45,7 @@ def db(monkeypatch):
     fake = FakeDB()
     monkeypatch.setattr(keys, "db_manager", fake)
     monkeypatch.setattr(keys, "BOT_API_TOKEN", "t")
+    monkeypatch.setattr(keys, "SECRETS_KEY", "")
     return fake
 
 
@@ -127,3 +132,41 @@ def test_internal_api(db, monkeypatch):
     assert answer.json()["twitch"]["configured"] is True and SECRET not in answer.text
     assert client.post("/integrations/twitch/clear", headers=H).json() == {"status": "ok"}
     assert db.rows == {}
+
+
+def test_dedicated_key_survives_a_server_token_change(db, monkeypatch):
+    platform_answers(monkeypatch, 200)
+    monkeypatch.setattr(keys, "SECRETS_KEY", "s" * 64)
+    run(keys.save_youtube(YT_KEY, 42))
+    monkeypatch.setattr(keys, "BOT_API_TOKEN", "autre")
+    assert run(keys.youtube()) == YT_KEY
+
+
+def test_old_keys_are_re_encrypted_with_the_dedicated_key(db, monkeypatch):
+    platform_answers(monkeypatch, 200)
+    run(keys.save_twitch(CID, SECRET, 42))
+    run(keys.save_youtube(YT_KEY, 42))
+    before = {k: dict(v) for k, v in db.rows.items()}
+    monkeypatch.setattr(keys, "SECRETS_KEY", "s" * 64)
+    run(keys.migrate())
+    for k, row in db.rows.items():
+        assert row["value"] != before[k]["value"] and row["updated_at"] == before[k]["updated_at"]
+    monkeypatch.setattr(keys, "BOT_API_TOKEN", "autre")
+    assert run(keys.twitch()) == (CID, SECRET) and run(keys.youtube()) == YT_KEY
+
+
+def test_without_dedicated_key_nothing_is_rewritten(db, monkeypatch):
+    platform_answers(monkeypatch, 200)
+    run(keys.save_youtube(YT_KEY, 42))
+    before = db.rows[keys.YOUTUBE]["value"]
+    run(keys.migrate())
+    assert db.rows[keys.YOUTUBE]["value"] == before
+
+
+def test_wrong_dedicated_key_leaves_the_stored_value_alone(db, monkeypatch):
+    platform_answers(monkeypatch, 200)
+    monkeypatch.setattr(keys, "SECRETS_KEY", "s" * 64)
+    run(keys.save_youtube(YT_KEY, 42))
+    before = db.rows[keys.YOUTUBE]["value"]
+    monkeypatch.setattr(keys, "SECRETS_KEY", "r" * 64)
+    assert run(keys.youtube()) is None and db.rows[keys.YOUTUBE]["value"] == before
