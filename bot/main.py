@@ -19,12 +19,18 @@ load_dotenv()
 from utils.alert_format import setup_file_logging
 setup_file_logging("bot")
 
+# Toute erreur journalisée part au salon d'alertes (cog health_watch).
+from utils.error_reports import install as install_error_capture
+from utils.health_alerts import error_capture
+install_error_capture(error_capture)
+
 from config import validate_config, BOT_API_PORT
 from utils.constants import cogs_names
 from utils import runtime  # noqa: F401 — fixe STARTED_AT au démarrage du processus
 from utils.database import init_database, voice_manager, message_stats_manager, db_manager, achievement_manager, command_stats_manager
 from utils.command_manager import init_command_status_table
 from utils import command_permissions
+from utils import crash_notice
 from utils.audit_events import record_command, record_interaction
 from utils.embed_style import hermes_embed, Colors
 
@@ -33,6 +39,8 @@ intents  = discord.Intents.all()
 bot      = commands.Bot(command_prefix='!', intents=intents,
                         tree_cls=command_permissions.HermesCommandTree)
 _first_ready = True
+crash_notice.install()
+bot.event(crash_notice.on_command_error)
 
 
 # ── Cog loading ───────────────────────────────────────────────────────────────
@@ -49,6 +57,7 @@ async def load_cogs():
             table.add_row(cog, "[green]✅")
             ok += 1
         except Exception as e:
+            logger.exception("Cog %s non chargée", cog)
             table.add_row(cog, f"[red]❌ {str(e)[:40]}")
             console.print(f"[red]Detail {cog}: {e}[/red]")
     console.print(table)
@@ -273,9 +282,13 @@ _default_app_command_error = bot.tree.on_error
 
 @bot.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error: discord.app_commands.AppCommandError):
+    if crash_notice.is_crash(error):
+        await _default_app_command_error(interaction, error)  # journalise en ERROR avec la trace
+        await crash_notice.tell(interaction)  # avant le journal : la base peut être figée
+    else:  # refus normal : pas d'alerte
+        logger.warning("Commande %s refusée : %s", getattr(interaction.command, "qualified_name", "?"), error)
     if not interaction.user.bot:
         await record_command(interaction, interaction.command, success=False)
-    await _default_app_command_error(interaction, error)
 
 
 @bot.listen("on_interaction")
@@ -326,6 +339,7 @@ async def main():
     from api import app as api_app
     uvicorn_config = uvicorn.Config(api_app, host="0.0.0.0", port=BOT_API_PORT, log_level="warning")
     uvicorn_server = uvicorn.Server(uvicorn_config)
+    install_error_capture(error_capture)  # Config vient de remettre les loggers d'uvicorn à zéro
     console.print(f"[green]✅ API interne démarrée sur :{BOT_API_PORT}[/green]")
 
     # Métriques Prometheus seules (lecture, sans aucune action) sur un port dédié,

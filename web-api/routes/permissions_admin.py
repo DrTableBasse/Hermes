@@ -20,6 +20,7 @@ se l'interdit pas.
 
 Toute écriture est journalisée dans ``audit_events`` (kind ``permission``), échecs compris.
 """
+import logging
 from typing import Annotated
 
 import httpx
@@ -34,6 +35,7 @@ from middleware.auth_middleware import get_current_user, require_permission
 from routes import admin
 from routes.roles import _actor_name, _roles
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/permissions", tags=["permissions"])
 
 Snowflake = Annotated[str, StringConstraints(pattern=r"^\d{1,20}$")]
@@ -288,6 +290,7 @@ async def update_command_permissions(name: str, body: CommandPermissionsUpdate,
     try:
         await _replace_allowed(name, new_ids)
     except Exception:
+        logger.exception("Liste des rôles de /%s non enregistrée", name)
         await admin._log("command_permissions_update", actor_id, None,
                          {**details, "error": "Échec de l'enregistrement"}, success=False, target_name=f"/{name}")
         raise HTTPException(500, "Échec de l'enregistrement de la liste : rien n'a été modifié")

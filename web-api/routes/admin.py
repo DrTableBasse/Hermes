@@ -6,6 +6,8 @@ import os
 from typing import Literal, Optional
 
 import httpx
+
+import bot_client
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -31,8 +33,12 @@ def _bot_headers():
 async def _bot(method: str, path: str, *, timeout: float = 10, **kwargs):
     async with httpx.AsyncClient(timeout=timeout) as client:
         # request() plutôt que get()/delete()… : httpx refuse un corps JSON sur client.delete().
-        r = await client.request(method.upper(), f"{BOT_API_URL}{path}",
-                                 headers=_bot_headers(), **kwargs)
+        try:
+            r = await client.request(method.upper(), f"{BOT_API_URL}{path}",
+                                     headers=_bot_headers(), **kwargs)
+        except httpx.TransportError as e:
+            bot_client.report_silence(method, path, e)
+            raise
         if r.status_code >= 400:
             try:
                 detail = r.json().get("detail", r.text)

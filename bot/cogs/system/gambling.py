@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from utils.crash_notice import guard, tell
 from utils import events, shop
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
@@ -135,9 +136,9 @@ class AmountModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True)
         try:
             result = await events.stake(interaction.user.id, self.event_id, self.choice, int(value))
-        except Exception as e:
-            logger.error("Participation de %s à %s : %s", interaction.user.id, self.event_id, e)
-            await interaction.followup.send("Impossible pour le moment. Vérifie ton /portefeuille.", ephemeral=True)
+        except Exception:
+            logger.exception("Participation de %s à %s", interaction.user.id, self.event_id)
+            await tell(interaction, "Impossible pour le moment. Vérifie ton /portefeuille.")
             return
         if result["status"] != "ok":
             await interaction.followup.send(STAKE_REFUSALS.get(result["status"], "Impossible."), ephemeral=True)
@@ -158,6 +159,7 @@ class JoinButton(discord.ui.DynamicItem[discord.ui.Button], template=r"wafi:(?P<
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["event"]), int(match["choice"]), item.label)
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         event = await events.get(self.event_id)
         if event is None or event["status"] != "open" or event["expired"]:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import discord
 
+from utils.crash_notice import guard
 from utils import community_events as ce
 from utils.embed_style import Colors, hermes_embed, user_mention, voice_time
 
@@ -72,6 +73,7 @@ class SignupButton(discord.ui.DynamicItem[discord.ui.Button],
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["event"]), match["answer"])
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         from utils import community_events_flow as flow
         await interaction.response.defer(ephemeral=True)
@@ -90,6 +92,7 @@ class ExtendButton(discord.ui.DynamicItem[discord.ui.Button], template=r"cevent:
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["event"]))
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         from utils import community_events_flow as flow
         await interaction.response.defer(ephemeral=True)

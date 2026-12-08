@@ -1,8 +1,8 @@
-"""Surveillance croisée : le bot guette web-api et signale ses propres erreurs en rafale.
+"""Surveillance croisée : le bot guette web-api et signale ses propres erreurs avec leur trace.
 
 Toutes les minutes : ``GET /health`` de web-api. Trois échecs de suite → alerte ; au premier succès
-suivant → « rétabli ». Un compteur de logs ERROR alerte aux dépassements du seuil. Les messages vont
-dans ``alert_channel`` (repli : journal d'administration), sans mention.
+suivant → « rétabli ». Toutes les 15 secondes, les ``ERROR`` captés partent dans ``alert_channel``
+(repli : journal d'administration), avec l'anti-bruit de ``utils.error_reports``.
 """
 import logging
 import os
@@ -13,7 +13,8 @@ from discord.ext import commands, tasks
 
 from utils import settings
 from utils.alerting import DownTracker
-from utils.health_alerts import (ErrorCounterHandler, format_alert, log_paths, probe_web_api, send_alert,
+from utils.error_reports import ReportPolicy
+from utils.health_alerts import (error_capture, log_paths, probe_web_api, report_errors, send_alert,
                                  watch_step, web_api_fields)
 
 logger = logging.getLogger(__name__)
@@ -23,14 +24,14 @@ class HealthWatch(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.tracker = DownTracker(threshold=3, renotify_s=1800)
-        self.errors = ErrorCounterHandler(limit=20, window_s=300)
+        self.policy = ReportPolicy()
         self.fails = 0  # contrôles de web-api échoués de suite (champ de l'embed)
-        logging.getLogger().addHandler(self.errors)
         self.watch.start()
+        self.report.start()
 
     def cog_unload(self):
-        logging.getLogger().removeHandler(self.errors)
         self.watch.cancel()
+        self.report.cancel()
 
     @tasks.loop(minutes=1)
     async def watch(self):
@@ -49,15 +50,22 @@ class HealthWatch(commands.Cog):
                                  log_files=log_paths("web-api.log", "bot.log"), service="web-api", now=now)
 
             await watch_step(self.tracker, result.ok, time.monotonic(), now, send)
-            if self.errors.pending:
-                self.errors.pending = False
-                await send_alert(guild, format_alert("errors", now), kind="errors",
-                                 fields=[("Service", "bot"), ("Version", os.getenv("GIT_SHA") or "inconnue")],
-                                 log_files=log_paths("bot.log"), service="bot", now=now)
         except Exception:
             logger.warning("Surveillance de santé en échec", exc_info=True)
 
+    @tasks.loop(seconds=15)
+    async def report(self):
+        try:
+            guild = self.bot.get_guild(int(os.getenv('GUILD_ID', '0')))
+            if guild is None:  # les erreurs attendent dans la file
+                return
+            error_capture.requeue(await report_errors(
+                guild, error_capture.drain(), self.policy, time.monotonic(), datetime.now(timezone.utc)))
+        except Exception:
+            logger.warning("Envoi des erreurs en échec", exc_info=True)
+
     @watch.before_loop
+    @report.before_loop
     async def _before_watch(self):
         await self.bot.wait_until_ready()
         await settings.ready.wait()

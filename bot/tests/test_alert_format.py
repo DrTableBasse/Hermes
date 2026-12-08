@@ -144,7 +144,7 @@ def test_ping_selon_le_type():
     for kind in ("bot_recovered", "web_api_recovered", "backup_ok"):
         assert af.mention_for(kind, PING) == ("", {"parse": []})
     for kind in ("bot_down", "bot_still_down", "web_api_down", "web_api_still_down",
-                 "errors", "api_errors", "backup_failed", "backup_stale"):
+                 "crash", "crash_overflow", "backup_failed", "backup_stale"):
         assert af.mention_for(kind, PING)[0] == f"<@{PING}>"
 
 
@@ -161,7 +161,8 @@ def test_aucune_mention_dans_les_logs_ni_la_description():
 
 def test_styles_complets():
     assert set(af.KIND_STYLE) == {"bot_down", "bot_still_down", "bot_recovered", "web_api_down",
-                                  "web_api_still_down", "web_api_recovered", "errors", "api_errors", "journal", "rgpd_purge",
+                                  "web_api_still_down", "web_api_recovered", "journal", "rgpd_purge",
+                                  "crash", "crash_repeat", "crash_overflow",
                                   "backup_failed", "backup_stale", "backup_ok"}
 
 

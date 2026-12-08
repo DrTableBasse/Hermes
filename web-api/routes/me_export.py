@@ -3,6 +3,7 @@
 L'identité vient de la session, jamais d'un paramètre. Rien n'est écrit ni conservé.
 """
 import asyncio
+import logging
 import time
 from datetime import datetime, timezone
 
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from middleware.auth_middleware import get_current_user
 from rgpd.export import archive_name, build_export
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/me", tags=["me"])
 
 LIMIT, WINDOW_S, TIMEOUT_S = 3, 24 * 3600, 60
@@ -42,6 +44,7 @@ async def export_me(user: dict = Depends(get_current_user)) -> Response:
         try:
             archive = await asyncio.wait_for(build_export(int(sub), now), TIMEOUT_S)
         except asyncio.TimeoutError:
+            logger.error("Export RGPD : plus de %s s", TIMEOUT_S)
             raise HTTPException(status_code=504, detail="La préparation a pris trop de temps.")
         _done[sub] = recent + [time.monotonic()]  # seuls les exports réussis comptent
     finally:

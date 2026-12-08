@@ -1,6 +1,5 @@
-"""Alertes de santé du bot : surveillance de web-api et compteur d'erreurs."""
+"""Alertes de santé du bot : surveillance de web-api et envoi des alertes."""
 import asyncio
-import logging
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -20,10 +19,9 @@ def test_message_de_panne_donne_l_heure_de_paris():
     assert "web-api ne répond plus" in text and "21:04" in text
 
 
-def test_messages_de_retablissement_et_d_erreurs():
+def test_message_de_retablissement():
     now = datetime(2026, 11, 30, 20, 4, tzinfo=timezone.utc)
     assert "rétabli" in health_alerts.format_alert("web_api_recovered", now)
-    assert "erreurs" in health_alerts.format_alert("errors", now).lower()
 
 
 async def _serve(status: int):
@@ -69,22 +67,6 @@ def test_trois_echecs_envoient_une_alerte_puis_un_retablissement():
     assert len(sent) == 2
     assert "ne répond plus" in sent[0][0] and "rétabli" in sent[1][0]
     assert [kind for _, kind in sent] == ["web_api_down", "web_api_recovered"]
-
-
-def test_compteur_d_erreurs_leve_apres_20_erreurs_pas_avant():
-    handler = health_alerts.ErrorCounterHandler(limit=20)
-    log = logging.getLogger("test_health_alerts.errors")
-    log.addHandler(handler)
-    log.propagate = False
-    try:
-        for _ in range(19):
-            log.error("boom")
-        log.warning("pas compté")
-        assert handler.pending is False
-        log.error("boom")
-        assert handler.pending is True
-    finally:
-        log.removeHandler(handler)
 
 
 def test_alerte_envoyee_dans_le_salon_d_alerte_sans_mention(monkeypatch):

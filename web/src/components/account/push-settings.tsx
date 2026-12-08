@@ -100,9 +100,9 @@ export function PushSettings({ games }: { games: Game[] }) {
     setError(null)
     try {
       await api.push.putPreferences(next)
-    } catch {
+    } catch (e) {
       setPrefs(previous)
-      setError("Enregistrement impossible, réessaie.")
+      setError(e instanceof ApiError && e.status >= 500 ? e.message : "Enregistrement impossible, réessaie.")
     }
   }
 

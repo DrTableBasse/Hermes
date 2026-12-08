@@ -1,3 +1,4 @@
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DataExport } from "@/components/account/data-export"
@@ -56,7 +57,7 @@ describe("DataExport", () => {
   it.each([
     [429, "Limite de 3 exports par jour atteinte, réessaie demain."],
     [409, "Un export est déjà en préparation."],
-    [500, "Préparation impossible, réessaie plus tard."],
+    [500, `Préparation impossible, réessaie plus tard. ${CRASH_MESSAGE}`],
   ])("refus %i : message clair, aucun fichier", async (status, message) => {
     fetchMock.mockResolvedValue(answer(status))
     render(<DataExport />)

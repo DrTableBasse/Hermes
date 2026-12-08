@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useId, useState } from "react"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { Button } from "@/components/ui/button"
 import { Panel } from "@/components/ui/panel"
 
@@ -39,7 +40,7 @@ export function DataExport() {
     try {
       const response = await fetch("/api/proxy/me/export")
       if (!response.ok) {
-        setError(REFUSALS[response.status] ?? FAILED)
+        setError(REFUSALS[response.status] ?? (response.status >= 500 ? `${FAILED} ${CRASH_MESSAGE}` : FAILED))
         return
       }
       const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1]

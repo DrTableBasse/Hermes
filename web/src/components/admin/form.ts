@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api/client"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 /** Classes communes des champs de l'administration. */
 export const FIELD =
@@ -25,15 +26,20 @@ export function adminErrorText(error: unknown): string {
     case 422:
     case 400:
       return `Refusé : ${error.message.replace(/\.$/, "")}.`
+    case 424:
+      // Un service extérieur (Twitch, YouTube) ne répond pas : le détail le dit.
+      return error.message
     case 429:
       return "Trop de requêtes d’affilée : attends une minute avant de réessayer."
     case 502:
     case 503:
-      return "Hermes (le bot) ne répond pas pour l’instant. Réessaie dans un moment."
+      return `Hermes (le bot) ne répond pas pour l’instant. ${CRASH_MESSAGE}`
     case 504:
-      return "Le site ne répond pas pour l’instant. Réessaie dans un moment."
+      return `Le site ne répond pas pour l’instant. ${CRASH_MESSAGE}`
     default:
-      return `Échec (erreur ${error.status}). Réessaie dans un moment.`
+      return error.status >= 500
+        ? `Échec (erreur ${error.status}). ${CRASH_MESSAGE}`
+        : `Échec (erreur ${error.status}). Réessaie dans un moment.`
   }
 }
 
@@ -62,7 +68,7 @@ export function botActionErrorText(error: unknown): string {
  */
 export function channelActionErrorText(error: unknown): string {
   if (error instanceof ApiError && error.status === 504) {
-    return "L’action se termine peut-être encore : rechargez la page dans un instant pour voir l’état des salons."
+    return `L’action se termine peut-être encore : rechargez la page dans un instant pour voir l’état des salons. ${CRASH_MESSAGE}`
   }
   return botActionErrorText(error)
 }

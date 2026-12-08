@@ -5,6 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from utils.crash_notice import tell
 from utils import appeal_actions
 from utils.command_manager import command_enabled
 
@@ -29,8 +30,7 @@ class AppealsCog(commands.Cog):
             result = await appeal_actions.open_appeal_for(self.bot, interaction.guild, interaction.user, motif)
         except Exception:
             logger.exception("Contestation non ouverte pour %s", interaction.user.id)
-            await interaction.followup.send(
-                "Impossible d'ouvrir la contestation pour le moment. Réessaie plus tard.", ephemeral=True)
+            await tell(interaction, "Impossible d'ouvrir la contestation pour le moment.")
             return
         if result.status == "nothing":
             text = "Tu n'as aucune sanction récente à contester."

@@ -1,3 +1,4 @@
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -412,7 +413,7 @@ describe("modèles d’accès", () => {
     expect((screen.getByRole("button", { name: "Nouveau salon" }) as HTMLButtonElement).disabled).toBe(false)
     await act(async () => reject(new client.ApiError(504, "Gateway Timeout")))
     expect(panel.getByRole("alert").textContent).toBe(
-      "L’action se termine peut-être encore : rechargez la page dans un instant pour voir l’état des salons.",
+      `L’action se termine peut-être encore : rechargez la page dans un instant pour voir l’état des salons. ${CRASH_MESSAGE}`,
     )
     expect(panel.getByRole("status").textContent).toBe("")
   })

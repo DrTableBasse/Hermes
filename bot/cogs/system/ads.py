@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from utils.crash_notice import guard
 from utils import ads, automod_actions, shop
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
@@ -43,6 +44,7 @@ class DecisionButton(discord.ui.DynamicItem[discord.ui.Button], template=r"pub:(
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["ad"]), match["action"])
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         if not automod_actions.is_staff(interaction.user):
             await interaction.response.send_message("Réservé au staff.", ephemeral=True)

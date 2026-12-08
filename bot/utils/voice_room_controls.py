@@ -5,6 +5,8 @@ import os
 
 import discord
 
+from utils.crash_notice import guard
+
 NOTICE = ("🔊 Ce salon est à toi. Les boutons ci-dessous sont réservés au locataire.\n"
           "-# Les messages écrits ici sont conservés et lisibles par le staff.")
 ACTIONS = {"rename": "Renommer", "limit": "Places", "lock": "Verrouiller / Ouvrir", "invite": "Inviter",
@@ -34,6 +36,7 @@ class ControlButton(discord.ui.DynamicItem[discord.ui.Button], template=r"salon:
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["rental"]), match["action"])
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         from utils import voice_room_handlers
         await voice_room_handlers.on_control(interaction, self.rental_id, self.action)
@@ -53,6 +56,7 @@ class DmButton(discord.ui.DynamicItem[discord.ui.Button],
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["rental"]), match["action"])
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         from utils import voice_room_handlers
         guild = interaction.client.get_guild(int(os.getenv("GUILD_ID", "0")))

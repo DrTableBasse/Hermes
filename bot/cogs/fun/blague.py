@@ -4,6 +4,7 @@ import os
 import discord
 from discord import app_commands
 from discord.ext import commands
+from utils.crash_notice import tell
 from utils.command_manager import command_enabled
 from utils.logging import log_command
 from utils.embed_style import hermes_embed, Colors
@@ -32,10 +33,7 @@ class BlagueCog(commands.Cog):
             await interaction.followup.send(embed=embed)
         except Exception as e:
             logger.error(f"[blague] {e}", exc_info=True)
-            await interaction.followup.send(
-                embed=hermes_embed(description="❌ Impossible de récupérer une blague.", color=Colors.RED),
-                ephemeral=True,
-            )
+            await tell(interaction, "❌ Impossible de récupérer une blague.")
 
 
 async def setup(bot):

@@ -147,7 +147,7 @@ def test_admin_adds_and_removes_with_the_session_identity(client, fake_db, monke
 
 
 @pytest.mark.parametrize("answer, code", [
-    ({"status": "refused"}, 422), ({"status": "duplicate"}, 409), ({"status": "unreachable"}, 502), (None, 502)])
+    ({"status": "refused"}, 422), ({"status": "duplicate"}, 409), ({"status": "unreachable"}, 424), (None, 502)])
 def test_refusals(client, fake_db, monkeypatch, answer, code):
     _login(client, fake_db, ADMIN)
     _bot(monkeypatch, answer)
@@ -169,7 +169,7 @@ def test_search_relays_the_query_to_the_bot(client, fake_db, monkeypatch):
 
 
 @pytest.mark.parametrize("answer, code", [
-    ({"status": "no_keys", "results": []}, 409), ({"status": "unreachable", "results": []}, 502), (None, 502),
+    ({"status": "no_keys", "results": []}, 409), ({"status": "unreachable", "results": []}, 424), (None, 502),
 ])
 def test_search_refusals(client, fake_db, monkeypatch, answer, code):
     _login(client, fake_db, STREAMERS)

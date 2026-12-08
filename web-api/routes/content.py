@@ -552,7 +552,7 @@ async def get_page(request: Request, slug: str = Path(pattern=SLUG_PATTERN)):
     try:
         row = await db.fetchrow("SELECT slug, title, body_md, updated_at FROM site_pages WHERE slug = $1", slug)
     except Exception as exc:
-        log.warning("Lecture de la page %s impossible : %s", slug, exc)
+        log.exception("Lecture de la page %s impossible : %s", slug, exc)
         raise HTTPException(503, "Page indisponible")
     if not row:
         raise HTTPException(404, "Page inconnue")

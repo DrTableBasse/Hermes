@@ -157,7 +157,7 @@ async def _check_games(user_id: int, games: list[str]) -> list[str]:
     except HTTPException:
         raise
     except Exception as exc:
-        log.warning("Vérification des jeux impossible : %s", exc)
+        log.exception("Vérification des jeux impossible : %s", exc)
         raise HTTPException(503, "Liste des jeux indisponible")
     return kept
 

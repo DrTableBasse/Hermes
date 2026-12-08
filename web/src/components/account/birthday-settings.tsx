@@ -19,6 +19,7 @@ const daysIn = (month: number) => (month === 2 ? 29 : [4, 6, 9, 11].includes(mon
 const failure = (e: unknown) => {
   if (e instanceof ApiError && e.status === 429) return "Trop d’essais, réessaie dans une minute."
   if (e instanceof ApiError && (e.status === 409 || e.status === 422)) return e.message
+  if (e instanceof ApiError && e.status >= 500) return e.message
   return "Enregistrement impossible, réessaie."
 }
 

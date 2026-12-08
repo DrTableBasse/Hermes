@@ -18,7 +18,8 @@ router = APIRouter(tags=["stream-alerts"])
 REFUSALS = {
     "invalid": (422, "Clé mal recopiée"),
     "refused": (422, "La plateforme refuse cette clé : vérifie la saisie"),
-    "unreachable": (502, "La plateforme ne répond pas : rien n'a été enregistré, réessaie"),
+    # 424 et non 5xx : le bot va bien, le site ne doit pas dire qu'il s'est viandé.
+    "unreachable": (424, "La plateforme ne répond pas : rien n'a été enregistré, réessaie"),
     "bad_channel": (422, "Hermes ne peut pas écrire dans ce salon"),
     "bad_role": (422, "Ce rôle ne peut pas être mentionné par une alerte"),
     "no_keys": (409, "Enregistre d'abord les clés Twitch"),

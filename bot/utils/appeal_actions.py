@@ -7,6 +7,7 @@ from typing import Optional
 
 import discord
 
+from utils.crash_notice import tell
 from utils import appeal_store as store
 from utils import automod_actions, automod_store
 from utils.database import db_manager, warn_manager
@@ -122,9 +123,8 @@ class AppealView(discord.ui.View):
                                        by=interaction.user.display_name)
         except Exception:
             logger.exception("Décision de la contestation %s non exécutée", appeal["id"])
-            await interaction.response.send_message(
-                "Le mute n'a pas pu être levé : la contestation reste ouverte, réessaie ou utilise /automod cas-lever.",
-                ephemeral=True)
+            await tell(interaction, "Le mute n'a pas pu être levé : la contestation reste ouverte, "
+                                    "réessaie ou utilise /automod cas-lever.")
             return
         await interaction.response.send_message(
             ("Contestation acceptée." if accept else "Contestation refusée.") if done else "Déjà tranchée.",

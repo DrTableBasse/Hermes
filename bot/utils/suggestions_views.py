@@ -1,6 +1,8 @@
 """Boutons persistants des suggestions (``custom_id`` ``sugg:up:<id>`` / ``sugg:down:<id>``)."""
 import discord
 
+from utils.crash_notice import guard
+
 
 class VoteButton(discord.ui.DynamicItem[discord.ui.Button], template=r"sugg:(?P<way>up|down):(?P<id>\d+)"):
     def __init__(self, suggestion_id: int, value: int):
@@ -15,6 +17,7 @@ class VoteButton(discord.ui.DynamicItem[discord.ui.Button], template=r"sugg:(?P<
     async def from_custom_id(cls, interaction, item, match):
         return cls(int(match["id"]), 1 if match["way"] == "up" else -1)
 
+    @guard
     async def callback(self, interaction: discord.Interaction):
         from utils import suggestions
         await interaction.response.defer(ephemeral=True)

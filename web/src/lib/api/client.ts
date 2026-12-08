@@ -111,8 +111,11 @@ import type {
 
 import { actionsQuery, auditQuery, requestsQuery } from "../audit"
 import { query, seg } from "./query"
+import { CRASH_MESSAGE } from "../crash-message"
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "/api/proxy"
+
+export { CRASH_MESSAGE }
 
 /** Erreur HTTP de web-api : `status` pour réagir (401, 403, 429…), `message` pour l'afficher. */
 export class ApiError extends Error {
@@ -127,8 +130,12 @@ export class ApiError extends Error {
 
 async function failure(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { detail?: unknown } | null
-  const message = typeof body?.detail === "string" ? body.detail : res.statusText || "Erreur API"
-  return new ApiError(res.status, message)
+  const detail = typeof body?.detail === "string" ? body.detail : null
+  if (res.status >= 500) {
+    const before = detail ? `${detail.replace(/[.\s]+$/, "")}. ` : ""
+    return new ApiError(res.status, `${before}${CRASH_MESSAGE}`)
+  }
+  return new ApiError(res.status, detail ?? (res.statusText || "Erreur API"))
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

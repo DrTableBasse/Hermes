@@ -22,10 +22,15 @@ import health_watch
 import push_jobs
 import journal
 from rgpd import purge_loop
+from error_reports import install as install_error_capture
 from journal_middleware import RequestJournal
 from routes import auth, users, leaderboard, articles, tags, media, admin, audit, access, roles
 from routes import journal as journal_routes
 from routes import xp, notifications, endorsements, activity, quests, comments, tickets, settings, grades, live, events, hermes, gallery, staff, content, achievements, channels, permissions_admin, lfg, push, automod, modsuite, shop, voice_rooms, birthdays, community_events, stream_alerts, me_export
+
+
+# Toute erreur journalisée part au salon d'alertes (health_watch.report_loop).
+install_error_capture(health_watch.error_capture)
 
 
 @asynccontextmanager
@@ -35,6 +40,7 @@ async def lifespan(app: FastAPI):
     tasks = []
     if os.getenv("HERMES_BACKGROUND_TASKS", "1") != "0":
         tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop()),
+                 asyncio.create_task(health_watch.report_loop()),
                  asyncio.create_task(journal.journal_loop()),
                  asyncio.create_task(purge_loop.purge_loop())]
     yield
@@ -63,8 +69,6 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
-# Compte les réponses 5xx pour l'alerte « erreurs qui montent » (health_watch.py).
-app.add_middleware(health_watch.ServerErrorCounter, state=health_watch.errors)
 
 app.add_middleware(
     CORSMiddleware,

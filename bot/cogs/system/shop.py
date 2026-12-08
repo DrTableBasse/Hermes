@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
+from utils.crash_notice import tell
 from utils import shop
 from utils.command_manager import command_enabled
 from utils.decorators import administration_only
@@ -118,10 +119,9 @@ class ShopCog(commands.Cog):
                      montant: app_commands.Range[int, 1, shop.GIFT_CAP]):
         try:
             result = await shop.give(interaction.user, membre, montant)
-        except Exception as e:
-            logger.error("Don de %s à %s : %s", interaction.user.id, membre.id, e)
-            await interaction.response.send_message(
-                "Don impossible pour le moment. Vérifie ton /portefeuille avant de réessayer.", ephemeral=True)
+        except Exception:
+            logger.exception("Don de %s à %s", interaction.user.id, membre.id)
+            await tell(interaction, "Don impossible pour le moment. Vérifie ton /portefeuille avant de réessayer.")
             return
         if result["status"] == "sent":
             await interaction.response.send_message(

@@ -5,8 +5,6 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 import discord_webhook
 import health_watch
@@ -126,55 +124,6 @@ def test_etat_inconnu_ne_compte_pas_comme_un_echec():
             await health_watch.watch_step(tracker, alive, i * 60, NOW, send)
     run(scenario())
     assert sent == []
-
-
-# ── Compteur de 5xx ──────────────────────────────────────────────────────────
-
-def _app_with_counter(limit=10):
-    state = health_watch.ErrorState()
-    app = FastAPI()
-    app.add_middleware(health_watch.ServerErrorCounter, state=state, limit=limit)
-
-    @app.get("/ok")
-    async def ok():
-        return {"ok": True}
-
-    @app.get("/panne")
-    async def panne():
-        raise RuntimeError("boom")
-
-    @app.get("/cinq-cents")
-    async def cinq_cents():
-        from fastapi import HTTPException
-        raise HTTPException(status_code=503, detail="indisponible")
-    return app, state
-
-
-def test_dix_reponses_5xx_levent_l_alerte_pas_neuf():
-    app, state = _app_with_counter()
-    client = TestClient(app, raise_server_exceptions=False)
-    for _ in range(9):
-        client.get("/cinq-cents")
-    client.get("/ok")
-    assert state.pending is False
-    client.get("/cinq-cents")
-    assert state.pending is True
-
-
-def test_exception_non_geree_compte_comme_une_5xx():
-    app, state = _app_with_counter(limit=2)
-    client = TestClient(app, raise_server_exceptions=False)
-    client.get("/panne")
-    client.get("/panne")
-    assert state.pending is True
-
-
-def test_les_4xx_ne_comptent_pas():
-    app, state = _app_with_counter(limit=2)
-    client = TestClient(app, raise_server_exceptions=False)
-    for _ in range(5):
-        client.get("/inexistant")
-    assert state.pending is False
 
 
 # ── Push aux administrateurs ─────────────────────────────────────────────────

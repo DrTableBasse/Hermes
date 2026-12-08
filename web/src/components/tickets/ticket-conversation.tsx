@@ -107,7 +107,9 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
         setDenied(true)
         setLoadError("Ce ticket est introuvable ou ne t’appartient pas.")
       } else if (last.current === undefined) {
-        setLoadError("La discussion est injoignable pour l’instant. Réessaie dans un moment.")
+        setLoadError(
+          e instanceof ApiError && e.status >= 500 ? e.message : "La discussion est injoignable pour l’instant. Réessaie dans un moment.",
+        )
       }
     }
   }, [ticketId])

@@ -1,16 +1,31 @@
 """Client HTTP minimal vers l'API interne du bot.
 
 Toute erreur (réseau, délai, statut >= 400, corps non JSON) renvoie ``None`` :
-l'appelant décide quoi faire quand le bot est injoignable.
+l'appelant décide quoi faire quand le bot est injoignable. Un silence (délai, connexion) est en plus
+journalisé en ``ERROR`` : il part au salon d'alertes.
 """
 import logging
 import os
+import re
 import time
 from typing import Any, Awaitable, Callable, Optional
 
 import httpx
 
 logger = logging.getLogger(__name__)
+
+bot_is_down = False  # tenu par health_watch : la panne est déjà annoncée, inutile d'ajouter les appels
+
+
+def report_silence(method: str, path: str, exc: Exception) -> None:
+    """Le bot n'a pas répondu (délai, connexion). Un refus ou un 5xx du bot n'est pas un silence."""
+    path = path.split("?")[0]
+    if bot_is_down or path == "/health":
+        return
+    call = f"{method.upper()} {re.sub(r'\d+', ':id', path)}"
+    # Une seule signature pour tout le bot : un redémarrage ne doit pas faire une alerte par adresse.
+    message = f"Le bot n'a pas répondu : {call} ({type(exc).__name__})"
+    logger.error(message, exc_info=exc, extra={"signature": "bot sans réponse", "summary": message})
 
 
 def _url(path: str) -> str:
@@ -29,7 +44,10 @@ async def _request(method: str, path: str, timeout: float, **kwargs) -> Optional
             logger.warning("bot %s %s -> %s", method, path, r.status_code)
             return None
         return r.json()
-    except Exception as e:  # réseau, délai, JSON invalide
+    except httpx.TransportError as e:
+        report_silence(method, path, e)
+        return None
+    except Exception as e:  # JSON invalide
         logger.warning("bot %s %s injoignable : %s", method, path, e)
         return None
 

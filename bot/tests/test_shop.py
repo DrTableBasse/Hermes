@@ -397,7 +397,7 @@ def test_donner_always_answers_and_explains_the_infinite_wallet(monkeypatch, db,
         sent.append(message)
     monkeypatch.setattr(cog.shop, "give", give)
     user = NS(id=1, mention="@a", roles=[Role(shop.INFINITE_ROLE_ID)])
-    interaction = NS(user=user, response=NS(send_message=send))
+    interaction = NS(user=user, guild=NS(id=1), response=NS(send_message=send, is_done=lambda: False))
     run(cog.ShopCog.donner.callback.__wrapped__(NS(), interaction, NS(id=2, mention="@b"), 10))
     assert expected in sent[0]
 

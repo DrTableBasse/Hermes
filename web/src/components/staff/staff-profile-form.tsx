@@ -3,6 +3,7 @@
 import { useId, useState, type CSSProperties, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { api, ApiError } from "@/lib/api/client"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import type { Game } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 
@@ -44,9 +45,9 @@ function errorText(error: unknown): string {
     case 429:
       return "Trop d’enregistrements d’affilée : attends une minute avant de réessayer."
     case 503:
-      return "L’état-major est indisponible pour l’instant (Hermes ou la base ne répond pas). Réessaie dans un moment."
+      return `L’état-major est indisponible pour l’instant (Hermes ou la base ne répond pas). ${CRASH_MESSAGE}`
     default:
-      return `Enregistrement impossible (erreur ${error.status}). Réessaie dans un moment.`
+      return `Enregistrement impossible (erreur ${error.status}). ${error.status >= 500 ? CRASH_MESSAGE : "Réessaie dans un moment."}`
   }
 }
 
