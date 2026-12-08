@@ -175,6 +175,18 @@
 - [ ] **Step 4 : relancer, puis `cd web-api && pytest`.** Attendu : vert, y compris `test_journal_registry` (aucune route ajoutée).
 - [ ] **Step 5 : commit** `feat(rgpd): purge quotidienne à 04:30, aperçu et rapport`
 
+### Task 5b : lecteurs d'un auteur anonymisé (« Ancien membre »)
+
+Ajoutée pendant l'exécution : la migration 063 rend nullables `articles.author_id`, `article_comments.user_id`, `suggestions.user_id`, `community_events.organizer_id`, `wafi_events.created_by`, `gallery_items.approved_by`, `voice_rental_bans.banned_by` et `warn.moderator_id`. Les lecteurs supposaient une valeur.
+
+**Files :** les routes web-api, les écrans web et les vues du bot qui lisent ces colonnes (à trouver par recherche ; `JOIN user_voice_data` sur ces colonnes à passer en `LEFT JOIN`).
+**Test :** un cas par lecteur modifié, avec la colonne à NULL : pas d'erreur, et l'auteur affiché est « Ancien membre » (constante unique par composant : `FORMER_MEMBER = "Ancien membre"` côté Python, `FORMER_MEMBER` dans `web/src/lib/format.ts` côté site).
+
+- [ ] **Step 1 :** recenser les lecteurs (`grep` sur chaque colonne), écrire un test rouge par lecteur.
+- [ ] **Step 2 :** corriger (LEFT JOIN, types `number | null` / `Optional[int]`, « Ancien membre »). Les droits fondés sur l'auteur (modifier ou supprimer son commentaire, organiser l'événement) refusent quand l'auteur est NULL, sauf pour le staff.
+- [ ] **Step 3 :** `cd web && npm test && npm run lint`, `cd web-api && pytest`, `cd bot && pytest` : vert.
+- [ ] **Step 4 : commit** `fix(rgpd): auteur anonymisé affiché « Ancien membre »`
+
 ### Task 6 : documents
 
 **Files :**
