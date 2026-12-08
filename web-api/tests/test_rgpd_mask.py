@@ -164,3 +164,11 @@ def test_salon_du_ticket_d_autrui_retire():
            "details": {"messages": [{"author_id": ME, "content": "x"}]}}
     [out] = TRANSFORMS["bulk_delete"](row, ctx)
     assert out["salon"] is None
+
+
+def test_deplacement_depuis_le_salon_d_autrui():
+    ctx = Others(me=ME, names=frozenset(), ticket_channels=frozenset({55}))
+    row = _row(kind="voice", action="move", channel_id=56,
+               details={"from_channel": "Salon de Bob", "from_channel_id": 55})
+    [out] = TRANSFORMS["audit_actor"](row, ctx)
+    assert out["details"] == {} and out["salon"] == "général"

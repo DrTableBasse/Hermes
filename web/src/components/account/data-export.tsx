@@ -10,6 +10,7 @@ const REFUSALS: Record<number, string> = {
   429: "Limite de 3 exports par jour atteinte, réessaie demain.",
   409: "Un export est déjà en préparation.",
   401: "Ta session a expiré, reconnecte-toi.",
+  503: "Trop d’exports en cours, réessaie dans une minute.",
 }
 
 /** Lien `download` temporaire : naviguer vers l'adresse afficherait le JSON brut en cas d'erreur. */

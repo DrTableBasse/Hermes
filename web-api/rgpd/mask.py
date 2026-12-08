@@ -68,6 +68,9 @@ def _audit_actor(row: dict, others: Others) -> list[dict]:
             out["salon"] = row.get("channel_name")
         if isinstance(details, dict):
             details = {k: v for k, v in details.items() if k not in _OTHERS_KEYS}
+            if details.get("from_channel_id") in others.ticket_channels:  # déplacement vocal
+                details.pop("from_channel", None)
+                details.pop("from_channel_id", None)
             custom_id = details.get("custom_id")
             if not (isinstance(custom_id, str) and custom_id in SAFE_MENUS):
                 details.pop("choix", None)
