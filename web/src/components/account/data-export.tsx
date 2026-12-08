@@ -69,6 +69,8 @@ export function DataExport() {
           Mentions légales
         </Link>
       </div>
+      {/* Site en HTTP : Chrome retient le fichier jusqu'à confirmation. À retirer une fois en HTTPS. */}
+      <p className="m-0 text-sm text-muted">Si ton navigateur retient le fichier, choisis « Conserver ».</p>
       {/* Toujours monté : un lecteur d’écran n’annonce que le changement de texte. */}
       <p role="status" className="m-0 text-sm text-cyan empty:sr-only">
         {done}
