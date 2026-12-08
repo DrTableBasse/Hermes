@@ -5,17 +5,19 @@ Contact : contact@saucisse-land.fr, ou ticket sur le site ou le serveur. Mis à 
 
 | Traitement | Personnes | Données (tables) | Base | Destinataires | Durée appliquée |
 |---|---|---|---|---|---|
-| Connexion au site | membres connectés | `user`, `account` (jetons Discord), `session` (IP, navigateur) | contrat | administrateurs | session ; compte : sans limite |
-| Activité et ludification | membres du serveur | `user_voice_data`, `user_*_stats`, `user_xp`, `*_streaks`, `activity_daily`, `member_tenure`, classements | intérêt légitime | public (profils, classements) | sans limite |
-| Contributions | membres | commentaires, votes, LFG, événements, suggestions, publicités, galerie | contrat / intérêt légitime | public, équipe | sans limite ; transcriptions d'événement 90 j |
-| Support | membres | `tickets` (réponses, transcription HTML), salon de transcriptions Discord | contrat | équipe `tickets.manage` | sans limite |
-| Boutique | membres | `wallets`, `wafi_ledger`, `shop_purchases`, mises, locations | contrat | membre, équipe | sans limite |
-| Modération | membres | `warn`, `automod_*`, `appeals`, `member_checks`, sanctions | intérêt légitime | équipe | sans limite |
+| Connexion au site | membres connectés | `user`, `account` (jetons Discord), `session` (IP, navigateur) | contrat | administrateurs | session ; compte : 2 ans après le départ du serveur |
+| Activité et ludification | membres du serveur | `user_voice_data`, `user_*_stats`, `user_xp`, `*_streaks`, `activity_daily`, `member_tenure`, classements | intérêt légitime | public (profils, classements) | tant que membre ; effacé 2 ans après le départ |
+| Contributions | membres | commentaires, votes, LFG, événements, suggestions, publicités, galerie | contrat / intérêt légitime | public, équipe | tant que membre ; 2 ans après le départ : supprimé ou anonymisé (« Ancien membre ») ; transcriptions d'événement 90 j |
+| Support | membres | `tickets` (réponses, transcription HTML), salon de transcriptions Discord | contrat | équipe `tickets.manage` | fermés : 2 ans après le départ (3 ans si ticket de sanction) ; le texte dans le ticket d'un autre reste |
+| Boutique | membres | `wallets`, `wafi_ledger`, `shop_purchases`, mises, locations | contrat | membre, équipe | tant que membre ; 2 ans après le départ (`wafi_forget`) |
+| Modération | membres | `warn`, `automod_*`, `appeals`, `member_checks`, sanctions | intérêt légitime | équipe | 3 ans après le départ, et tant que dure un ban Discord |
 | Journal Discord et du site | membres, visiteurs | `audit_events` (dont texte des messages supprimés ou modifiés), `site_requests` | intérêt légitime | équipe habilitée ; IP : administrateurs | 365 j ; 90 j |
 | Salons vocaux loués | locataires et invités | `voice_rental_messages` | intérêt légitime | `moderation.view` | 90 j après la location |
-| Anniversaires, notifications | volontaires | `birthdays`, `push_subscriptions` | consentement | public (annonce) ; service de notification | jusqu'au retrait |
+| Anniversaires, notifications | volontaires | `birthdays`, `push_subscriptions` | consentement | public (annonce) ; service de notification | jusqu'au retrait ; au plus 2 ans après le départ |
 | Confessions | auteurs | salon de log Discord, `audit_events` | intérêt légitime | administrateurs | salon : sans limite ; journal : 365 j |
-| Sauvegardes et alertes | tous | copie de la base et des médias ; logs nettoyés joints aux alertes | intérêt légitime (sécurité) | administrateurs, Discord | 7 jours, 4 semaines, 6 mois |
+| Sauvegardes et alertes | tous | copie de la base et des médias ; logs nettoyés joints aux alertes | intérêt légitime (sécurité) | administrateurs, Discord | 7 jours, 4 semaines, 6 mois (une donnée purgée y reste au plus 6 mois) |
+
+Purge : délais de départ appliqués chaque nuit à 04:30 (voir CLAUDE.md, « Purge RGPD »). Rapport : `audit_events` (kind `rgpd`), nombres seulement.
 
 Transferts hors UE : Discord (DPF et clauses types), YouTube et Twitch (à l'ouverture d'un lecteur), services de notification des navigateurs.
 
