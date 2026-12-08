@@ -805,6 +805,28 @@ async def discord_games_presence():
     return {"games": games}
 
 
+class PresentRequest(BaseModel):
+    ids: list[int] = Field(max_length=500)
+
+
+@app.post("/members/present", dependencies=[Depends(_require_token)])
+async def members_present(req: PresentRequest):
+    """Parmi `ids`, ceux présents sur le serveur et ceux bannis (purge RGPD : ne jamais effacer
+    un membre présent). 503 si le cache des membres est incomplet ou la liste des bans illisible :
+    web-api ne purge alors rien. Aucun appel réseau par identifiant."""
+    guild = _get_guild()
+    if not guild.chunked:
+        raise HTTPException(status_code=503, detail="Liste des membres incomplète")
+    try:
+        banned_ids = {entry.user.id async for entry in guild.bans(limit=None)}
+    except (discord.HTTPException, discord.Forbidden):
+        raise HTTPException(status_code=503, detail="Liste des bans illisible")
+    return {
+        "present": [i for i in req.ids if guild.get_member(i) is not None],
+        "banned": [i for i in req.ids if i in banned_ids],
+    }
+
+
 @app.get("/discord/members/{user_id}/rank", dependencies=[Depends(_require_token)])
 async def discord_member_rank(user_id: int):
     """Rang Discord d'un membre (anti-escalade des accès au site) ; 404 si absent du serveur."""

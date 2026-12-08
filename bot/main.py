@@ -119,15 +119,8 @@ async def on_ready():
 
     # Sync members — reset is_member first so leavers are marked FALSE
     try:
-        await guild.chunk(cache=True)
-        await voice_manager.db.execute("UPDATE user_voice_data SET is_member = FALSE")
-        synced = 0
-        for member in guild.members:
-            if not member.bot:
-                avatar = str(member.avatar.url) if member.avatar else None
-                nick   = member.nick if member.nick != member.name else None
-                await voice_manager.sync_member(member.id, member.name, nick, avatar)
-                synced += 1
+        from utils.member_sync import sync_members
+        synced = await sync_members(guild, voice_manager)
         console.print(f"[green]✅ {synced} membres synchronisés[/green]")
     except Exception as e:
         console.print(f"[yellow]⚠️ Sync membres: {e}[/yellow]")
