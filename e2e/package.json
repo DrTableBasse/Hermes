@@ -1,0 +1,17 @@
+{
+  "name": "hermes-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.5",
+    "@types/pg": "^8.23.1",
+    "better-call": "1.4.6",
+    "pg": "^8.23.1",
+    "typescript": "^5",
+    "zod": "^4.6.7"
+  }
+}

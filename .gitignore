@@ -270,3 +270,7 @@ superdesign/tmp/
 # Sauvegardes
 /backups/
 /backup/config/rclone.conf
+
+# Tests de bout en bout
+e2e/test-results/
+e2e/playwright-report/
