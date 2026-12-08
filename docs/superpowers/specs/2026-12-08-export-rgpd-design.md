@@ -88,7 +88,9 @@ La base de production peut différer (tables héritées de la v1) : comparer ses
 
 ## Membre sans accès au site
 
-La fabrication prend un identifiant Discord, pas une session. Un script lancé dans le conteneur web-api produit le même fichier pour répondre à une demande par e-mail ou ticket (proposition de Claude : sans lui, la promesse des mentions légales se ferait à la main).
+**La demande passe obligatoirement par e-mail**, à contact@saucisse-land.fr (décision du propriétaire). Le bouton et les mentions légales le disent. La fabrication prend un identifiant Discord, pas une session : un script lancé dans le conteneur web-api produit le même fichier, envoyé en réponse.
+
+Un e-mail ne prouve pas à qui appartient un compte Discord (le site ne collecte plus les adresses). Avant tout envoi, la procédure fait confirmer la demande depuis ce compte Discord (message privé) ; si la personne n'y a plus accès, une preuve raisonnable est demandée au cas par cas (proposition de Claude). La procédure est écrite dans `docs/ops/registre-traitements.md`.
 
 ## Documentation
 
