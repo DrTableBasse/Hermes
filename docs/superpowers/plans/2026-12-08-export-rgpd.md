@@ -77,16 +77,20 @@ def unclassified(columns: dict[str, set[str]]) -> list[str]   # "table" ou "tabl
 
 | Fichier | Table (filtre) : contenu |
 |---|---|
-| compte | `user` (`"discordId"`) : name, email, emailVerified, image, discordId, createdAt, updatedAt, isAdmin, isRedacteur, sitePermissions · `account` (jointure `user`) : providerId, accountId, scope, accessTokenExpiresAt, refreshTokenExpiresAt, createdAt, updatedAt · `session` (jointure) : createdAt, updatedAt, expiresAt, ipAddress, userAgent · `user_sessions` : created_at, expires_at · `user_voice_data` : username, nickname, discord_avatar, is_member, last_seen, created_at, updated_at · `member_tenure`, `birthdays`, `birthday_changes`, `push_preferences`, `bump_reminder_subscribers`, `staff_profiles` (`user_id`) : tout sauf `user_id` · `push_subscriptions` : user_agent, created_at |
+| compte | `user` (`"discordId"`) : name, image, discordId, createdAt, updatedAt, isAdmin, isRedacteur, sitePermissions · `account` (jointure `user`) : providerId, accountId, scope, accessTokenExpiresAt, refreshTokenExpiresAt, createdAt, updatedAt · `session` (jointure) : createdAt, updatedAt, expiresAt, ipAddress, userAgent · `user_sessions` : created_at, expires_at · `user_voice_data` : username, nickname, discord_avatar, is_member, last_seen, created_at, updated_at · `member_tenure`, `birthdays`, `birthday_changes`, `push_preferences`, `bump_reminder_subscribers`, `staff_profiles` (`user_id`) : tout sauf `user_id` · `push_subscriptions` : user_agent, created_at |
 | activite | `user_voice_data` : les compteurs · `activity_daily`, `user_message_stats`, `user_voice_channels`, `user_command_stats`, `user_bump_stats`, `user_invite_stats`, `user_streaks`, `user_message_streaks`, `user_xp`, `quest_payouts`, `leaderboard_snapshots`, `tenure_milestones`, `user_reputation` : tout · `user_achievements` + nom et description de `achievements` · `user_quest_progress` + titre de `weekly_quests` · `user_notifications` : type, title, description, read, created_at |
-| boutique | `wallets` : balance, infinite · `wafi_ledger` (`user_id`) : delta, kind, reason, created_at, `actor` → NULL, 'toi' (= `$1::bigint::text`) ou 'l''équipe' · `shop_purchases` : kind, name, price, status, granted, expires_at, created_at, prize · `wafi_stakes` + titre et genre de `wafi_events` · `wafi_events` (`winner_id`) : « gagnés » · `voice_rentals` : paid, status, end_reason, expires_at, abandoned, created_at, ended_at · `voice_rental_bans` (`user_id`) : created_at, par 'l''équipe' · `birthday_payouts` : year, amount, paid_at, role_until |
+| boutique | `wallets` : balance, infinite · `wafi_ledger` (`user_id`) : delta, kind, reason, created_at, `actor` (un **pseudo**, pas un identifiant) → NULL ou 'l''équipe' · `shop_purchases` : kind, name, price, status, granted, expires_at, created_at, prize · `wafi_stakes` + titre et genre de `wafi_events` · `wafi_events` (`winner_id`) : « gagnés » · `voice_rentals` : paid, status, end_reason, expires_at, abandoned, created_at, ended_at · `voice_rental_bans` (`user_id`) : created_at, par 'l''équipe' · `birthday_payouts` : year, amount, paid_at, role_until |
 | moderation | `warn` : reason, create_time, par 'l''équipe' · `automod_logs` : action, reason, channel_id, created_at · `automod_cases` : status, opened_at, decided_at, decision · `member_checks` : reasons, status, created_at, decided_at · `appeals` : reason, status, opened_at, decided_at · `admin_logs` (`target_id`) : action_type, created_at, `details->>'reason'` seul |
 | tickets | `tickets` (`user_id`) : id, ticket_number, subject, status, created_at, closed_at, channel_deleted_at, last_activity_at, answers, libellé de `ticket_types`, `transcript_html` (alias `transcript`) |
 | contributions | `articles` (`author_id`), `article_comments`, `article_votes` (+ titre de l'article) · `media` (`uploaded_by`) : filename, original_name, url, size, created_at · `gallery_items` (`author_id`) : kind, file_name, clip_url, caption, hidden, created_at · `lfg_posts`, `lfg_joins` (+ jeu et date) · `community_events` (`organizer_id`) : title, description, game_key, starts_at, ends_at, capacity, status, created_at · `community_events` (tous les `transcript` non nuls) : titre, transcript, `transform="event_transcript"` · `community_event_signups`, `…_presence`, `…_reminders` (+ titre) · `suggestions` : content, status, staff_note, created_at, decided_at · `suggestion_votes` · `ad_requests` : body, link, price, status, created_at, decided_at · `endorsements` : deux sources, données (`from_user_id`) et reçues (`to_user_id`), category et created_at seulement · `voice_rental_messages` (`author_id`) : original_content, content, attachments, created_at, edited_at, deleted_at · `invite_codes` (`inviter_id`) : code, uses, max_uses, expires_at, is_active, created_at · `invite_uses` : invitations faites (`inviter_id`) : invite_code, joined_at ; arrivée (`invitee_id`) : joined_at seul |
 | journaux | `audit_events` (`actor_id = $1`) : occurred_at, kind, action, source, channel_name, success, target_id, details, `transform="audit_actor"` · `audit_events` (`target_id = $1` et `actor_id IS DISTINCT FROM $1`) : occurred_at, action, success, details, `transform="audit_target"` · `audit_events` (`kind='message' AND action='bulk_delete'` et `details->'messages'` contenant l'auteur) : occurred_at, channel_name, details, `transform="bulk_delete"` · `site_requests` (`user_id`) : occurred_at, method, path, route, query, status, duration_ms, ip, user_agent, `transform="site_request"` · `admin_logs` (`actor_id`) : action_type, created_at |
-| journaux (clé `actions_equipe`, une source par colonne : **quoi et quand, jamais sur qui**) | `warn.moderator_id`, `automod_cases.decided_by`, `appeals.decided_by`, `member_checks.decided_by`, `ad_requests.decided_by`, `suggestions.decided_by`, `gallery_items.approved_by`, `voice_rental_bans.banned_by`, `wafi_events.created_by`, `wafi_ledger.actor` (`user_id <> $1`), `role_rules.created_by`, `bot_settings.updated_by` (key et updated_at, jamais value), `site_pages.updated_by` (slug), `site_permissions.granted_by` (permission), `channel_templates.applied_by` (template), `live_sources.created_by` et `updated_by` (platform, display_name) |
+| journaux (clé `actions_equipe`, une source par colonne : **quoi et quand, jamais sur qui**) | `warn.moderator_id`, `ad_requests.decided_by`, `suggestions.decided_by`, `gallery_items.approved_by`, `wafi_events.created_by`, `role_rules.created_by`, `bot_settings.updated_by` (key et updated_at, jamais value), `site_pages.updated_by` (slug), `site_permissions.granted_by` (permission), `channel_templates.applied_by` (template), `live_sources.created_by` et `updated_by` (platform, display_name) |
 
 `EXCLUDED_TABLES` (« catalogue » ou « réglage, sans donnée de membre ») : achievements, ad_config, article_tags, automod_config, bot_heartbeats, bump_reminder_state, command_permissions, command_status, community_event_config, grades, guild_stats_snapshots, live_announced, moderation_reports, push_state, quest_templates, schema_migrations, shop_items, site_games, tags, ticket_panels, ticket_types, verification, voice_room_config, weekly_quests. `command_status.disabled_by_name` est un nom, pas un identifiant : table exclue, le dire dans la raison.
+
+`user.email` et `emailVerified` : ignorées (valeur technique `…@discord.invalid` depuis la migration 062).
+
+**Colonnes qui contiennent un pseudo** (`wafi_ledger.actor`, `automod_cases.decided_by`, `appeals.decided_by`, `member_checks.decided_by`, `voice_rental_bans.banned_by`) : impossibles à rattacher à un compte. Pas de source `actions_equipe` ; ces actions figurent dans le journal (`audit_events`, par identifiant, 365 jours). Raison à écrire dans `IGNORED_COLUMNS` pour les colonnes non lues. Toutes les autres colonnes « qui a fait » du tableau sont des `BIGINT`.
 
 - [ ] **Step 1 : écrire `tests/test_rgpd_schema.py`** (ignoré sans `HERMES_TEST_DB=1` ; fixture qui appelle `database.init_pool()` / `close_pool()`) :
 
@@ -128,8 +132,7 @@ Les deux derniers tournent toujours (sans base). `live_columns()` lit `informati
 @dataclass(frozen=True)
 class Others:
     me: int
-    ids: frozenset[int]       # autres membres (user_voice_data)
-    names: frozenset[str]     # leurs username, nickname, et actor_name/target_name du journal, en minuscules ; sans ceux de `me`
+    names: frozenset[str]     # username et nickname des autres (user_voice_data), en minuscules ; sans ceux de `me`
 
 TRANSFORMS: dict[str, Callable[[dict, Others], list[dict]]]
 # clés : "audit_actor", "audit_target", "bulk_delete", "site_request", "event_transcript"
@@ -138,14 +141,16 @@ def designates_other(details: object, others: Others) -> bool
 ```
 
 Règles :
-- `designates_other` : vrai si une valeur de `details["options"]` ou un élément de `details["choix"]` est entier `nom (id)` ou `id` avec id ∈ `ids`, ou est entier un nom de `names` ; ou si `details["custom_id"]` contient un nombre de `ids`. `details["champs"]` et tout texte libre ne sont jamais examinés ni modifiés.
+- **Un « identifiant tiers » est tout nombre de 17 à 20 chiffres différent de `me`**, connu ou non (on perd des options de salon ou de rôle : accepté).
+- `designates_other` : vrai si une valeur de `details["options"]` ou un élément de `details["choix"]` est entier `nom (identifiant tiers)` ou un identifiant tiers, ou est entier un nom de `names` ; ou si `details["custom_id"]` contient un identifiant tiers. `details["champs"]` et tout texte libre ne sont jamais examinés ni modifiés.
+- Menus : `details["choix"]` ne contient que des noms affichés (souvent absents de `user_voice_data`), et les menus de choix de membre (`ticket_manager.AddMemberView`, `voice_room_handlers.MemberPick`) ont un `custom_id` aléatoire. `choix` est donc **retiré**, sauf si `custom_id` ∈ `SAFE_MENUS = {"ticket_panel_select"}` (ajouter un menu seulement après avoir vérifié qu'il ne liste jamais de membres).
 - `audit_actor` : `details` gardés seulement si `kind` ∈ {command, interaction, message, voice, member}, `target_id` absent ou égal à `me`, et pas `designates_other` ; toujours retirer `deleted_by`, `deleted_by_name`, `inviter_id`, `inviter_name`, `invite_code`. `target_id` n'apparaît jamais en sortie.
 - `audit_target` : sortie = date, action, résultat, `motif` = `details["reason"]` s'il existe. Rien d'autre.
 - `bulk_delete` : une ligne par élément de `details["messages"]` dont `author_id == me` (entier), sans les champs d'auteur.
 - `event_transcript` : une ligne par entrée dont `author_id == str(me)` : titre de l'événement, `at`, `content`, `attachments`.
-- `site_request` : dans `path` et `query`, un nombre de `ids` devient `[membre]` ; une valeur de paramètre entière présente dans `names` aussi.
+- `site_request` : dans `path` et `query`, un identifiant tiers devient `[membre]` ; une valeur de paramètre entière présente dans `names` aussi.
 
-- [ ] **Step 1 : écrire les tests** (`others = Others(me=1111111111111111111, ids=frozenset({2222222222222222222}), names=frozenset({"bob", "pizza"}))`) :
+- [ ] **Step 1 : écrire les tests** (`others = Others(me=1111111111111111111, names=frozenset({"bob", "pizza"}))`) :
 
 ```python
 def test_warn_d_autrui_sans_detail():
@@ -160,7 +165,9 @@ def test_changement_de_pseudo_d_autrui_sans_detail():  # kind member, target_id 
 def test_confession_et_formulaire_intacts():
     # options {"message": "j'aime la pizza avec bob"} et champs {"Membre concerné": "bob"} : sortis tels quels
 
-def test_menu_designant_un_membre():  # choix ["bob"] -> pas de details
+def test_menu_sans_choix():           # custom_id aléatoire, choix ["Nom Affiché"] -> pas de clé "choix"
+def test_menu_du_panneau():           # custom_id "ticket_panel_select" : choix conservé
+def test_identifiant_inconnu():       # option "x (3333333333333333333)" absente de la base -> pas de details
 
 def test_message_supprime_sans_deleted_by():
     # details {"content": "x", "deleted_by": "Mod"} -> {"content": "x"}
@@ -215,7 +222,8 @@ Contenu
 - moderation.json : avertissements, automod, vérifications, contestations.
 - tickets.json et tickets/ : tes tickets, tes réponses et leurs transcriptions.
 - contributions.json : ce que tu as publié ou fait (commentaires, événements, suggestions...).
-- journaux.json : journal Discord et du site, requêtes au site, actions comme membre de l'équipe.
+- journaux.json : journal Discord et du site, requêtes au site, actions comme membre de l'équipe
+  (certaines décisions ne figurent que dans le journal, conservé 365 jours).
 
 Ce qui n'y est pas
 - Les données des autres personnes : leur nom est retiré ou remplacé par « l'équipe ».
@@ -244,7 +252,7 @@ async def test_requete_en_echec(fake_db):         # une règle qui lève Runtime
 def test_nom_a_la_date_de_paris():                # 2026-12-07T23:30Z -> "mes-donnees-2026-12-08.zip"
 ```
 
-- [ ] **Step 2 : ajouter au test sur base réelle** `test_secrets_et_tiers_absents` : insérer un membre (`user`, `account`, `session`, `user_voice_data`, `user_sessions`, `push_subscriptions` avec des jetons `SECRET-…`), un second membre `TIERS-pseudo`, un `warn` du second sur le premier, une recommandation reçue ; appeler `build_export` ; assurer qu'aucun fichier ne contient `SECRET-`, `TIERS-pseudo` ni l'identifiant du second, et que le motif du warn y figure. Nettoyer ensuite.
+- [ ] **Step 2 : ajouter au test sur base réelle** `test_secrets_et_tiers_absents` : insérer un membre (`user`, `account`, `session`, `user_voice_data`, `user_sessions`, `push_subscriptions` avec des jetons `SECRET-…`), un second membre `TIERS-pseudo`, un `warn` du second sur le premier, une recommandation reçue ; appeler `build_export` ; assurer qu'aucun fichier ne contient `SECRET-`, `TIERS-pseudo` ni l'identifiant du second, et que le motif du warn y figure. Ajouter `test_actions_de_l_equipe_retrouvees` : un membre de l'équipe avec une ligne au format réel pour chaque source `actions_equipe` (`warn.moderator_id`, `ad_requests.decided_by`, … ; identifiant entier) ; chaque `quoi` attendu ressort. Une requête qui s'exécute sans jamais rien trouver ne doit pas passer. Nettoyer ensuite.
 - [ ] **Step 3 : lancer, constater l'échec ; implémenter ; tests verts** (avec et sans base).
 - [ ] **Step 4 : `python -m rgpd --check` sur la base jetable** : sortie vide, code 0.
 - [ ] **Step 5 : commit** `feat(rgpd): fabriquer l'archive des données d'un membre`.

@@ -64,7 +64,7 @@ Deux identités : l'identifiant Discord de la session (`sub`) pour les tables du
 - **priorité sur la ligne précédente** : si `target_id` est un autre membre, ou si une option, un choix ou un champ structuré d'une commande ou d'une interaction désigne un autre membre (`/warn`, `/kick`, changement de pseudo d'autrui…), la ligne sort sans aucun `details` ;
 - cible = lui seulement : date, action, résultat et **motif (`reason`)**, comme pour les avertissements ; jamais l'acteur ni le reste de `details` ;
 - confessions et réponses de formulaire : **incluses en clair** pour leur auteur. Ne pas réutiliser le masquage de `routes/audit.py`, fait pour l'équipe ;
-- masquage des **champs structurés seulement** : identifiant ou nom d'un autre membre dans `details`, `query` et `path`, forme « nom (id) » comprise ; `inviter_id` / `inviter_name` retirés. **Le texte libre écrit par le membre** (messages, confessions, réponses de formulaire, raisons qu'il a saisies sur ses propres affaires) **sort intact**, même s'il nomme quelqu'un.
+- masquage des **champs structurés seulement** : tout identifiant autre que le sien, et le nom d'un autre membre, dans `details`, `query` et `path`, forme « nom (id) » comprise ; `inviter_id` / `inviter_name` retirés. **Le texte libre écrit par le membre** (messages, confessions, réponses de formulaire, raisons qu'il a saisies sur ses propres affaires) **sort intact**, même s'il nomme quelqu'un.
 
 **Tables de configuration et catalogues** (réglages, grades, jeux, types de tickets, etc.) : exclues, avec leur raison dans la liste. Leurs colonnes « qui a réglé » (`updated_by`, `created_by`, `granted_by`, `applied_by`…) donnent, pour le membre concerné, une ligne « réglage fait par toi » (quoi, quand) dans `journaux.json`.
 
