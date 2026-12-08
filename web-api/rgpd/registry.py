@@ -59,7 +59,7 @@ _COMPTE = (
     _own("compte", "anciennes_sessions", "user_sessions", "created_at:cree_le expires_at:expire_le"),
     _own("compte", "profil_discord", "user_voice_data",
          "username:pseudo nickname:surnom discord_avatar:avatar is_member:membre_du_serveur "
-         "last_seen:vu_le created_at:cree_le updated_at:modifie_le"),
+         "last_seen:vu_le created_at:cree_le updated_at:modifie_le left_at:parti_le"),
     _own("compte", "anciennete", "member_tenure", "joined_at:arrivee_le source:origine recorded_at:enregistree_le"),
     _own("compte", "anniversaire", "birthdays", "day:jour month:mois set_at:saisi_le updated_at:modifie_le"),
     _own("compte", "dernier_changement_anniversaire", "birthday_changes", "changed_at:le"),
@@ -355,6 +355,7 @@ IGNORED_COLUMNS: dict[str, dict[str, str]] = {
     "user_notifications": _ignore(technique="id related_id"),
     "user_sessions": _ignore(technique="id", secret="access_token refresh_token"),
     "push_subscriptions": _ignore(technique="id", secret="endpoint p256dh auth"),
+    "user_voice_data": _ignore(technique="purged_at"),
     "voice_rental_bans": _ignore(pseudo="banned_by"),
     "voice_rental_messages": _ignore(technique="message_id rental_id", cle="author_name"),
     "voice_rentals": _ignore(technique="id item_id channel_id control_message_id",

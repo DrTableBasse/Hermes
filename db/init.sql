@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS user_voice_data (
     is_member     BOOLEAN NOT NULL DEFAULT TRUE,
     last_seen     TIMESTAMPTZ,
     created_at    TIMESTAMPTZ DEFAULT NOW(),
-    updated_at    TIMESTAMPTZ DEFAULT NOW()
+    updated_at    TIMESTAMPTZ DEFAULT NOW(),
+    left_at       TIMESTAMPTZ,  -- départ du serveur (NULL : présent ou inconnu), point de départ de la purge RGPD
+    purged_at     TIMESTAMPTZ   -- étape 1 de la purge faite
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_voice_username   ON user_voice_data(username);
@@ -20,17 +22,17 @@ CREATE INDEX IF NOT EXISTS idx_user_voice_total_time ON user_voice_data(total_ti
 -- ─── Warnings ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS warn (
     id           SERIAL PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES user_voice_data(user_id),
+    user_id      BIGINT NOT NULL REFERENCES user_voice_data(user_id) ON DELETE CASCADE,
     reason       TEXT NOT NULL,
     create_time  BIGINT NOT NULL,
-    moderator_id BIGINT NOT NULL
+    moderator_id BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS idx_warn_user_id ON warn(user_id);
 
 -- ─── Message stats ────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS user_message_stats (
-    user_id       BIGINT NOT NULL REFERENCES user_voice_data(user_id),
+    user_id       BIGINT NOT NULL REFERENCES user_voice_data(user_id) ON DELETE CASCADE,
     channel_id    BIGINT NOT NULL,
     message_count INTEGER DEFAULT 1,
     created_at    TIMESTAMPTZ DEFAULT NOW(),
@@ -69,7 +71,7 @@ CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id);
 -- ─── Articles ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS articles (
     id              SERIAL PRIMARY KEY,
-    author_id       BIGINT NOT NULL REFERENCES user_voice_data(user_id),
+    author_id       BIGINT REFERENCES user_voice_data(user_id) ON DELETE SET NULL,
     title           VARCHAR(500) NOT NULL,
     slug            VARCHAR(500) UNIQUE NOT NULL,
     content         TEXT NOT NULL,
@@ -100,7 +102,7 @@ CREATE TABLE IF NOT EXISTS article_tags (
 -- ─── Media uploads ────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS media (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    uploaded_by   BIGINT REFERENCES user_voice_data(user_id),
+    uploaded_by   BIGINT REFERENCES user_voice_data(user_id) ON DELETE SET NULL,
     filename      TEXT NOT NULL,
     original_name TEXT NOT NULL,
     url           TEXT NOT NULL,
@@ -266,7 +268,7 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_period ON leaderboard_snapshots(period_
 CREATE TABLE IF NOT EXISTS article_comments (
     id                SERIAL PRIMARY KEY,
     article_id        INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
-    user_id           BIGINT  NOT NULL REFERENCES user_voice_data(user_id) ON DELETE CASCADE,
+    user_id           BIGINT  REFERENCES user_voice_data(user_id) ON DELETE SET NULL,
     parent_comment_id INTEGER REFERENCES article_comments(id) ON DELETE CASCADE,
     content           TEXT NOT NULL CHECK (length(content) BETWEEN 1 AND 2000),
     created_at        TIMESTAMPTZ DEFAULT NOW(),
@@ -675,7 +677,7 @@ CREATE TABLE IF NOT EXISTS gallery_items (
     message_id    BIGINT UNIQUE NOT NULL,
     channel_id    BIGINT,
     author_id     BIGINT NOT NULL,
-    approved_by   BIGINT NOT NULL,
+    approved_by   BIGINT,
     kind          TEXT CHECK (kind IN ('image', 'clip')),
     file_name     TEXT,
     clip_url      TEXT,
@@ -1331,7 +1333,7 @@ CREATE TABLE IF NOT EXISTS wafi_events (
     max_per_user INTEGER NOT NULL CHECK (max_per_user BETWEEN 1 AND 100),
     status       VARCHAR(10) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'cancelled')),
     closes_at    TIMESTAMPTZ NOT NULL,
-    created_by   BIGINT NOT NULL,
+    created_by   BIGINT,
     channel_id   BIGINT NOT NULL,
     message_id   BIGINT,
     winner_id    BIGINT,
@@ -1508,7 +1510,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_voice_rentals_one_open ON voice_rentals (u
 
 CREATE TABLE IF NOT EXISTS voice_rental_bans (
     user_id    BIGINT PRIMARY KEY,
-    banned_by  TEXT NOT NULL,
+    banned_by  TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS voice_room_config (
@@ -2035,7 +2037,7 @@ CREATE TABLE IF NOT EXISTS community_events (
     starts_at        TIMESTAMPTZ NOT NULL,
     ends_at          TIMESTAMPTZ NOT NULL,
     capacity         INTEGER CHECK (capacity BETWEEN 1 AND 99),
-    organizer_id     BIGINT NOT NULL,
+    organizer_id     BIGINT,
     status           TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'done', 'cancelled')),
     channel_id       BIGINT,
     message_id       BIGINT,
@@ -2133,7 +2135,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS suggestions (
     id          SERIAL PRIMARY KEY,
     guild_id    BIGINT NOT NULL,
-    user_id     BIGINT NOT NULL,
+    user_id     BIGINT,
     content     TEXT NOT NULL,
     status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'considered', 'approved', 'rejected', 'done')),
     channel_id  BIGINT,
@@ -2187,4 +2189,27 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'live_sources_message_len') THEN
         ALTER TABLE live_sources ADD CONSTRAINT live_sources_message_len CHECK (char_length(message) <= 1000);
     END IF;
+END $$;
+
+-- ─── Purge RGPD (migration 063) ─────────────────────────────────
+-- Oubli des pièces d'un membre parti, appelé par la seule purge (web-api). Statuts :
+-- 'ok', 'open_stake' (mise sur une tombola ou un pari ouvert), 'pending_ad' (publicité non tranchée).
+-- Rien n'est modifié tant que le statut n'est pas 'ok'. Le portefeuille est verrouillé d'abord : un achat ou
+-- une mise en cours se termine avant la vérification (même ordre que wafi_stake : l'événement n'est lu, pas verrouillé).
+CREATE OR REPLACE FUNCTION wafi_forget(p_user BIGINT) RETURNS TEXT LANGUAGE plpgsql SECURITY INVOKER AS $$
+BEGIN
+    PERFORM 1 FROM wallets w WHERE w.user_id = p_user FOR UPDATE;
+    IF EXISTS (SELECT 1 FROM wafi_stakes s JOIN wafi_events e ON e.id = s.event_id
+                WHERE s.user_id = p_user AND e.status = 'open') THEN
+        RETURN 'open_stake';
+    END IF;
+    IF EXISTS (SELECT 1 FROM ad_requests a WHERE a.user_id = p_user AND a.status IN ('pending', 'publishing')) THEN
+        RETURN 'pending_ad';
+    END IF;
+    DELETE FROM wafi_stakes s WHERE s.user_id = p_user;
+    DELETE FROM wafi_ledger l WHERE l.user_id = p_user;
+    DELETE FROM birthday_payouts b WHERE b.user_id = p_user;
+    UPDATE wafi_events e SET winner_id = NULL WHERE e.winner_id = p_user;
+    DELETE FROM wallets w WHERE w.user_id = p_user;
+    RETURN 'ok';
 END $$;
