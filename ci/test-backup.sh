@@ -290,6 +290,7 @@ if command -v curl >/dev/null 2>&1; then
   grep -qi 'multipart/form-data' "$T/e4.txt" || fail "la requête doit être multipart"
   grep -q 'filename="logs-backup-' "$T/e4.txt" || fail "le fichier doit s'appeler logs-backup-…"
   grep -q 'ligne utile' "$T/e4.txt" || fail "les logs doivent être joints"
+  grep -q "$(printf '\357\273\277')ligne utile" "$T/e4.txt" || fail "le fichier doit commencer par la marque UTF-8"
   grep -q '"content":"<@279205522970902528>"' "$T/e4.txt" || fail "le ping doit figurer aussi avec un fichier"
   sans_ligne_de_requete "$T/e4.txt" | grep -q 'CANARI123456\|zx9-unique-valeur\|SECRETTOKEN' && fail "aucun secret ni URL dans la requête"
 

@@ -249,3 +249,12 @@ def test_la_console_garde_les_avertissements(tmp_path):
     r = subprocess.run([sys.executable, "-c", code, utils, str(tmp_path)], capture_output=True, text=True)
     assert "visible en console" in r.stderr
     assert "visible en console" in (tmp_path / "t.log").read_text(encoding="utf-8")
+
+
+def test_the_attached_log_file_announces_utf8_to_discord():
+    # Sans marque, Discord annonce le fichier en ISO-8859-1 et l'aperçu affiche « rÃ©pondu ».
+    from utils.alert_format import log_bytes
+
+    data = log_bytes("pas répondu")
+    assert data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8-sig") == "pas répondu"
