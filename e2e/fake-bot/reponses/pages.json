@@ -1,4 +1,6 @@
 [
+  { "method": "POST", "path": "^/settings/reload$", "body": { "ok": true } },
+  { "method": "POST", "path": "^/tickets/panel/refresh$", "body": { "ok": true } },
   { "method": "POST", "path": "^/automod/reload$", "body": { "ok": true } },
   { "method": "POST", "path": "^/command-permissions/reload$", "body": { "ok": true } },
   { "method": "POST", "path": "^/role-rules/reload$", "body": { "ok": true } },

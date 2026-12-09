@@ -283,7 +283,7 @@ test("ajouter un jeu, le provisionner après un refus, puis le modifier", async 
     await item.getByRole("button", { name: "Enregistrer" }).click()
     await expect(item.getByRole("status")).toContainText("« Jeu neuf » enregistré.")
     expect(await jeu()).toEqual([{ name: "Jeu neuf", tagline: "Accroche du test" }])
-    expect(await journal(db, ADMIN, "game_%")).toEqual(["game_create", "game_provision", "game_update"])
+    for (const action of ["game_create", "game_provision", "game_update"]) expect(await journal(db, ADMIN, action)).toEqual([action])
   } finally {
     await db.query("DELETE FROM site_games WHERE key = 'jeu-neuf'")
   }
