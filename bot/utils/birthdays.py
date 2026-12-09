@@ -1,4 +1,4 @@
-"""Anniversaires : le jour J à 09:00 (Paris), cadeau, rôle 24 h, notification et annonce.
+"""Anniversaires : le jour J à 10:00 (Paris), cadeau, rôle 24 h, notification et annonce.
 
 La base porte les règles (``birthday_set``, ``birthday_gift``) : un seul versement par membre et
 par année. ``birthday_payouts`` garde l'échéance du rôle et l'état de l'annonce, ce qui permet de
@@ -18,7 +18,7 @@ from utils.tenure import PARIS
 
 logger = logging.getLogger(__name__)
 
-HOUR = time(9, 0)
+HOUR = time(10, 0)
 ROLE_NAME = "🎂 Anniversaire"
 ROLE_DURATION = timedelta(hours=24)
 

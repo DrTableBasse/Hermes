@@ -16,7 +16,7 @@ from utils.tenure import PARIS  # noqa: E402
 CHANNEL_ID, ROLE_ID = 500, 600
 
 
-def paris(y, m, d, h=9, mi=0):
+def paris(y, m, d, h=10, mi=0):
     return datetime(y, m, d, h, mi, tzinfo=PARIS)
 
 
@@ -203,19 +203,19 @@ def test_parse_status_message():
 
 # ── Passage ──────────────────────────────────────────────────────────────────
 
-def test_nothing_before_nine(env):
+def test_nothing_before_ten(env):
     born(env)
-    day(env, paris(2026, 12, 6, 8, 59))
+    day(env, paris(2026, 12, 6, 9, 59))
     assert env.db.gifts == [] and env.guild.channel.sent == []
 
 
 def test_full_celebration_once(env):
     member = born(env)
-    day(env, paris(2026, 12, 6, 9, 0))
+    day(env, paris(2026, 12, 6, 10, 0))
     day(env)
     payout = env.db.payouts[(1, 2026)]
     assert [r.id for r in member.roles] == [ROLE_ID]
-    assert payout["role_id"] == ROLE_ID and payout["role_until"] == paris(2026, 12, 7, 9, 0)
+    assert payout["role_id"] == ROLE_ID and payout["role_until"] == paris(2026, 12, 7, 10, 0)
     assert env.db.notified == [1] and payout["announced"]
     [(content, kwargs)] = env.guild.channel.sent
     assert "<@1>" in content and "100" in content
@@ -444,3 +444,10 @@ def test_announcement_sent_before_a_crash_is_not_sent_again(env, monkeypatch):
     monkeypatch.setattr(env.guild.me, "id", 999, raising=False)
     day(env)
     assert env.guild.channel.sent == [] and env.db.payouts[(1, 2026)]["announced"]
+
+
+def test_the_daily_pass_runs_at_ten_sharp():
+    from cogs.system.birthdays import Birthdays
+
+    [at] = Birthdays.daily_pass.time
+    assert (at.hour, at.minute, at.second, str(at.tzinfo)) == (10, 0, 0, "Europe/Paris")

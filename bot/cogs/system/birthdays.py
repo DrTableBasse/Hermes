@@ -1,8 +1,7 @@
-"""Anniversaires : commandes ``/anniversaire`` et passages (09:00 Paris, puis toutes les 10 min)."""
+"""Anniversaires : commandes ``/anniversaire`` et passages (10:00 Paris, puis toutes les 10 min)."""
 import asyncio
 import logging
 import os
-from datetime import time
 
 import discord
 from discord import app_commands
@@ -47,7 +46,7 @@ class Birthdays(commands.Cog):
         except Exception as e:
             logger.error("Passage des anniversaires : %s", e, exc_info=True)
 
-    @tasks.loop(time=time(9, 0, tzinfo=PARIS))
+    @tasks.loop(time=birthdays.HOUR.replace(tzinfo=PARIS))
     async def daily_pass(self):
         await self.run_pass()
 
