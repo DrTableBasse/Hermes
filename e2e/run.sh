@@ -22,6 +22,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 [ -d e2e/node_modules ] || (cd e2e && npm ci --no-audit --no-fund)
+(cd e2e && node --test couverture.test.mjs >/dev/null) || { echo "couverture.test.mjs échoue : cd e2e && node --test" >&2; exit 1; }
 (cd e2e && npx playwright install chromium >/dev/null)
 
 compose down -v --remove-orphans >/dev/null 2>&1 || true
@@ -45,3 +46,6 @@ compose up -d --build --wait --wait-timeout 300
 
 # En sous-shell : le nettoyage doit s'exécuter depuis la racine du dépôt.
 (cd e2e && npx playwright test "$@")
+
+# La couverture n'a de sens que sur la suite entière.
+[ "$#" -gt 0 ] || (cd e2e && node couverture.mjs --rapport)

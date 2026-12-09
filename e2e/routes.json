@@ -1,0 +1,430 @@
+[
+  {
+    "method": "POST",
+    "route": "/articles"
+  },
+  {
+    "method": "PUT",
+    "route": "/articles/{article_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/articles/{article_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/tags"
+  },
+  {
+    "method": "PUT",
+    "route": "/tags/{tag_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/tags/{tag_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/media/upload"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/commands/toggle"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/kick"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/ban"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/timeout"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/warns"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/warns/{warn_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/quest-templates"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/quest-templates/{template_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/quest-templates/{template_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/quests/deploy"
+  },
+  {
+    "method": "PATCH",
+    "route": "/admin/gallery/{item_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/gallery/{item_id}"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/access/batch"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/access/{role_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/roles"
+  },
+  {
+    "method": "PATCH",
+    "route": "/admin/roles/{role_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/roles/{role_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/members/{user_id}/roles/{role_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/members/{user_id}/roles/{role_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/roles/{role_id}/bulk"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/role-rules"
+  },
+  {
+    "method": "PATCH",
+    "route": "/admin/role-rules/{rule_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/role-rules/{rule_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/role-rules/{rule_id}/apply"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/admin/types"
+  },
+  {
+    "method": "PUT",
+    "route": "/tickets/admin/types/{type_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/tickets/admin/types/{type_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/admin/panel/refresh"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/settings/{key}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/settings/{key}/create-channel"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/stream-alerts"
+  },
+  {
+    "method": "PATCH",
+    "route": "/admin/stream-alerts/{alert_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/stream-alerts/{alert_id}"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/integrations/twitch"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/integrations/twitch"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/integrations/youtube"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/integrations/youtube"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/grades/{slug}"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/staff/{user_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/games"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/games/{key}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/games/{key}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/games/{key}/reactivate"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/games/{key}/provision"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/games/resync-permissions"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/pages/{slug}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/channels"
+  },
+  {
+    "method": "PATCH",
+    "route": "/admin/channels/{channel_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/admin/channels/{channel_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/channels/staff-resync/apply"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/channels/{channel_id}/template/apply"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/permissions/discord/{role_id}"
+  },
+  {
+    "method": "PUT",
+    "route": "/admin/permissions/commands/{name}"
+  },
+  {
+    "method": "PUT",
+    "route": "/automod/config"
+  },
+  {
+    "method": "POST",
+    "route": "/automod/cases/{case_id}/lift"
+  },
+  {
+    "method": "POST",
+    "route": "/automod/cases/{case_id}/kick"
+  },
+  {
+    "method": "POST",
+    "route": "/automod/audit/fix"
+  },
+  {
+    "method": "POST",
+    "route": "/modsuite/appeals/{appeal_id}/{action}"
+  },
+  {
+    "method": "POST",
+    "route": "/modsuite/checks/{check_id}/{action}"
+  },
+  {
+    "method": "POST",
+    "route": "/shop/admin/items"
+  },
+  {
+    "method": "PUT",
+    "route": "/shop/admin/items/{item_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/shop/admin/items/{item_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/shop/admin/pieces"
+  },
+  {
+    "method": "PUT",
+    "route": "/shop/admin/ads"
+  },
+  {
+    "method": "PUT",
+    "route": "/voice-rooms/admin/config"
+  },
+  {
+    "method": "POST",
+    "route": "/voice-rooms/admin/{rental_id}/end"
+  },
+  {
+    "method": "PUT",
+    "route": "/voice-rooms/admin/bans/{user_id}"
+  },
+  {
+    "method": "DELETE",
+    "route": "/voice-rooms/admin/bans/{user_id}"
+  },
+  {
+    "method": "PUT",
+    "route": "/community-events/admin/config"
+  },
+  {
+    "method": "POST",
+    "route": "/community-events/admin/announce-channel"
+  },
+  {
+    "method": "POST",
+    "route": "/notifications/{notif_id}/read"
+  },
+  {
+    "method": "POST",
+    "route": "/notifications/read-all"
+  },
+  {
+    "method": "POST",
+    "route": "/endorsements"
+  },
+  {
+    "method": "POST",
+    "route": "/comments"
+  },
+  {
+    "method": "DELETE",
+    "route": "/comments/{comment_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/comments/{comment_id}/vote"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/open"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/{ticket_id}/messages"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/{ticket_id}/messages/image"
+  },
+  {
+    "method": "POST",
+    "route": "/tickets/{ticket_id}/close"
+  },
+  {
+    "method": "PUT",
+    "route": "/staff/me"
+  },
+  {
+    "method": "POST",
+    "route": "/lfg"
+  },
+  {
+    "method": "DELETE",
+    "route": "/lfg/{post_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/lfg/{post_id}/join"
+  },
+  {
+    "method": "DELETE",
+    "route": "/lfg/{post_id}/join"
+  },
+  {
+    "method": "POST",
+    "route": "/shop/buy"
+  },
+  {
+    "method": "POST",
+    "route": "/shop/events/{event_id}/stake"
+  },
+  {
+    "method": "POST",
+    "route": "/voice-rooms/renew"
+  },
+  {
+    "method": "POST",
+    "route": "/voice-rooms/abandon"
+  },
+  {
+    "method": "PUT",
+    "route": "/push/preferences"
+  },
+  {
+    "method": "POST",
+    "route": "/push/subscriptions"
+  },
+  {
+    "method": "DELETE",
+    "route": "/push/subscriptions"
+  },
+  {
+    "method": "PUT",
+    "route": "/birthday/me"
+  },
+  {
+    "method": "DELETE",
+    "route": "/birthday/me"
+  },
+  {
+    "method": "PUT",
+    "route": "/community-events/{event_id}/signup"
+  },
+  {
+    "method": "POST",
+    "route": "/community-events"
+  },
+  {
+    "method": "PATCH",
+    "route": "/community-events/{event_id}"
+  },
+  {
+    "method": "POST",
+    "route": "/community-events/{event_id}/cancel"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/channels/staff-resync/preview"
+  },
+  {
+    "method": "POST",
+    "route": "/admin/channels/{channel_id}/template/preview"
+  }
+]

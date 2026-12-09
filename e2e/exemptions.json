@@ -1,0 +1,5 @@
+[
+  { "method": "PUT", "route": "/tags/{tag_id}", "motif": "aucun formulaire sur le site" },
+  { "method": "POST", "route": "/notifications/{notif_id}/read", "motif": "aucun formulaire sur le site" },
+  { "method": "POST", "route": "/endorsements", "motif": "aucun formulaire sur le site" }
+]
