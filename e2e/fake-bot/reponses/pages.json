@@ -1,0 +1,48 @@
+[
+  { "method": "GET", "path": "^/status$", "body": { "ready": true, "latency_ms": 42, "started_at": "2026-01-01T00:00:00+00:00", "guilds": 1 } },
+  { "method": "GET", "path": "^/live$", "body": { "members": 4, "online": 2, "in_voice": 1, "voice_avatars": ["https://cdn.discordapp.com/embed/avatars/0.png"], "game_players": {} } },
+  { "method": "GET", "path": "^/events$", "body": { "events": [] } },
+  { "method": "GET", "path": "^/shop/events$", "body": { "events": [] } },
+  { "method": "GET", "path": "^/moderation/report$", "body": { "week_start": "2026-01-05", "week_end": "2026-01-12", "infractions": 0, "top_members": [], "cases": {}, "sanctions": {}, "appeals": {}, "checks": {} } },
+  { "method": "GET", "path": "^/commands$", "body": { "commands": { "portefeuille": true }, "descriptions": { "portefeuille": "Voir son solde" } } },
+  { "method": "GET", "path": "^/commands/catalog$", "body": { "commands": [{ "name": "portefeuille", "description": "Voir son solde", "admin_only": false, "native_protected": false }] } },
+  { "method": "GET", "path": "^/games/status$", "body": { "loaded": true, "games": {}, "resync_forums": 0 } },
+  { "method": "GET", "path": "^/discord/games/presence$", "body": { "games": [] } },
+  { "method": "GET", "path": "^/discord/members/\\d+/games$", "body": { "games": [] } },
+  { "method": "GET", "path": "^/discord/members/\\d+/rank$", "body": { "top_position": 3, "is_owner": true, "role_ids": ["900000000000000201"] } },
+  {
+    "method": "GET",
+    "path": "^/discord/roles/permissions$",
+    "body": {
+      "roles": [
+        { "id": "900000000000000201", "name": "Administration", "position": 3, "managed": false, "is_default": false, "permissions": 8 },
+        { "id": "900000000000000202", "name": "Membre", "position": 1, "managed": false, "is_default": false, "permissions": 1024 },
+        { "id": "900000000000000100", "name": "@everyone", "position": 0, "managed": false, "is_default": true, "permissions": 1024 }
+      ],
+      "actor": { "permissions": 8, "top_position": 3, "is_owner": true },
+      "bot": { "top_position": 5 }
+    }
+  },
+  {
+    "method": "GET",
+    "path": "^/discord/channels/tree$",
+    "body": {
+      "channels": [
+        { "id": "900000000000000300", "name": "Salons", "type": "category", "position": 0, "parent_id": null, "overwrites": 0, "template": null, "visible_to_actor": true },
+        { "id": "900000000000000301", "name": "général", "type": "text", "position": 1, "parent_id": "900000000000000300", "overwrites": 0, "template": null, "visible_to_actor": true }
+      ],
+      "templates": ["public", "role_required", "announcements", "staff"]
+    }
+  },
+  { "method": "GET", "path": "^/live-alerts$", "body": { "alerts": [], "twitch": { "configured": false, "client_id": null, "updated_at": null }, "youtube": { "configured": false, "updated_at": null } } },
+  {
+    "method": "GET",
+    "path": "^/tickets/channel/\\d+/messages$",
+    "body": {
+      "status": "open",
+      "messages": [
+        { "id": "900000000000000501", "created_at": "2026-01-01T12:00:00+00:00", "author_id": "900000000000000004", "author_name": "Saucisson", "avatar_url": null, "content": "Réponse d'essai du staff.", "from_site": false, "attachments": [] }
+      ]
+    }
+  }
+]

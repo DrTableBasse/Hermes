@@ -23,3 +23,18 @@ ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username;
 INSERT INTO bot_heartbeats (minute)
 SELECT generate_series(date_trunc('minute', NOW()), date_trunc('minute', NOW()) + INTERVAL '3 hours', INTERVAL '1 minute')
 ON CONFLICT DO NOTHING;
+
+-- Objets ouverts par les pages à identifiant.
+INSERT INTO articles (id, author_id, title, slug, content, published)
+VALUES (9001, 900000000000000004, 'Article d''essai', 'article-essai', 'Contenu **inventé** pour les tests.', TRUE);
+
+INSERT INTO community_events (id, guild_id, title, description, starts_at, ends_at, organizer_id)
+VALUES (9001, 900000000000000100, 'Soirée d''essai', 'Rien de réel.',
+        NOW() + INTERVAL '2 days', NOW() + INTERVAL '2 days 1 hour', 900000000000000001);
+
+INSERT INTO tickets (id, guild_id, channel_id, user_id, ticket_number, subject)
+VALUES (9001, 900000000000000100, 900000000000000401, 900000000000000001, 1, 'Ticket d''essai');
+
+-- Sans lien d'invitation, l'accueil affiche « Invitation indisponible ».
+INSERT INTO bot_settings (key, value) VALUES ('invite_url', 'https://discord.gg/essai')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;

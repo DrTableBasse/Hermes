@@ -36,7 +36,7 @@ async function sessionCookie(role: Role) {
   return line.slice(line.indexOf("=") + 1).split(";")[0]
 }
 
-type Fixtures = {
+export type Fixtures = {
   /** Ouvre une page en tant que ce rôle ; `null` : visiteur. */
   as: (role: Role | null) => Promise<Page>
   bot: typeof fakeBot
