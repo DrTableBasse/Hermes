@@ -137,6 +137,11 @@ def prepare_logs(paths: Sequence[str], env: Optional[Mapping[str, str]] = None) 
         return None
 
 
+def log_bytes(text: str) -> bytes:
+    """Fichier joint : la marque UTF-8 évite que Discord l'affiche en ISO-8859-1."""
+    return text.encode("utf-8-sig")
+
+
 def log_filename(service: str, now: datetime) -> str:
     return f"logs-{service}-{now.astimezone(PARIS).strftime('%Y%m%d-%H%M')}.txt"
 

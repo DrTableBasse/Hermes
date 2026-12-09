@@ -95,8 +95,9 @@ alert_embed() {
   if [ -n "$_ae_log" ] && [ -s "$_ae_log" ]; then
     _ae_tmp=$(mktemp)
     if tail -n 300 "$_ae_log" > "$_ae_tmp.raw" && redact_stream < "$_ae_tmp.raw" > "$_ae_tmp.red"; then
-      cut -c1-2000 "$_ae_tmp.red" | tail -c 262144 > "$_ae_tmp"
-      [ -s "$_ae_tmp" ] && _ae_file=$_ae_tmp
+      # La marque UTF-8 en tête évite que Discord affiche le fichier en ISO-8859-1.
+      { printf '\357\273\277'; cut -c1-2000 "$_ae_tmp.red" | tail -c 262144; } > "$_ae_tmp"
+      [ -s "$_ae_tmp.red" ] && _ae_file=$_ae_tmp
     else
       _ae_omit=',{"name":"Logs","value":"omis (échec du nettoyage)","inline":true}'
     fi

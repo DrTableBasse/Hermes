@@ -16,7 +16,7 @@ import aiohttp
 import discord
 
 from utils import settings
-from utils.alert_format import KIND_STYLE, build_embed, log_filename, mention_for, prepare_logs, redact
+from utils.alert_format import KIND_STYLE, build_embed, log_bytes, log_filename, mention_for, prepare_logs, redact
 from utils.alerting import DownTracker, Transition
 from utils.error_reports import ErrorCapture, ReportPolicy
 
@@ -145,7 +145,7 @@ async def send_alert(guild, text: str, *, kind: Optional[str] = None, fields: Se
                                                 logs_omitted=logs is None))
     attempts = [{"embed": embed}]
     if logs:
-        attempts.insert(0, {"embed": embed, "file": discord.File(io.BytesIO(logs.encode("utf-8")),
+        attempts.insert(0, {"embed": embed, "file": discord.File(io.BytesIO(log_bytes(logs)),
                                                                  filename=log_filename(service, now))})
     for extra in attempts:
         try:

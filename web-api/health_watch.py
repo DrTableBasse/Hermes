@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import bot_client
 import database as db
 import push_jobs
-from alert_format import KIND_STYLE, build_embed, log_filename, prepare_logs, redact
+from alert_format import KIND_STYLE, build_embed, log_bytes, log_filename, prepare_logs, redact
 from alerting import DownTracker, Transition
 from bot_client import bot_get
 from discord_webhook import send_webhook
@@ -198,7 +198,7 @@ async def _send_rich(text: str, kind: str, fields, log_files, service: str, trac
     logs = _attachment(trace, log_files)
     embed = build_embed(_TITLES.get(kind, text), text, KIND_STYLE[kind][0], fields, now,
                         logs_omitted=logs is None)
-    file = (log_filename(service, now), logs.encode("utf-8")) if logs else None
+    file = (log_filename(service, now), log_bytes(logs)) if logs else None
     sent = await send_webhook("", embed=embed, file=file, kind=kind)
     if not sent and file is not None:
         sent = await send_webhook("", embed=embed, kind=kind)
