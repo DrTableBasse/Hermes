@@ -47,5 +47,5 @@ compose up -d --build --wait --wait-timeout 300
 # En sous-shell : le nettoyage doit s'exécuter depuis la racine du dépôt.
 (cd e2e && npx playwright test "$@")
 
-# La couverture n'a de sens que sur la suite entière.
-[ "$#" -gt 0 ] || (cd e2e && node couverture.mjs --rapport)
+# La couverture n'a de sens que sur la suite entière : une route sans cas la fait échouer.
+[ "$#" -gt 0 ] || (cd e2e && node couverture.mjs)
