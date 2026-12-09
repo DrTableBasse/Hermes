@@ -147,6 +147,11 @@ describe("detailEntries", () => {
     ])
   })
 
+  it("réglage modifié depuis le site : une ligne par champ", () => {
+    const details = { avant: { seuil: 5 }, après: { seuil: 4 } }
+    expect(detailEntries({ details } as unknown as AuditEvent)).toEqual([{ label: "seuil", value: "5 → 4" }])
+  })
+
   it("changement de rôle ou de salon : champ avant → après", () => {
     const entries = detailEntries(
       event({

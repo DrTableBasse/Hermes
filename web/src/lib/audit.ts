@@ -246,6 +246,17 @@ function snapshot(v: unknown): string {
   return parts.join(" · ")
 }
 
+/** `avant` / `après` d'une modification du site : des champs, et non le contenu d'un message. */
+const isSiteChange = (details: Record<string, unknown>) =>
+  [details.avant, details.après].some(isRecord) && ![details.avant, details.après].some(v => isRecord(v) && "content" in v)
+
+function siteChanges(details: Record<string, unknown>): DetailEntry[] {
+  const before = isRecord(details.avant) ? details.avant : {}
+  const after = isRecord(details.après) ? details.après : {}
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .map(field => ({ label: field, value: `${text(before[field])} → ${text(after[field])}` }))
+}
+
 /** `{champ: {avant, après}}` → « champ : avant → après ». */
 function changes(v: unknown): DetailEntry[] {
   if (!isRecord(v)) return []
@@ -259,7 +270,10 @@ export function detailEntries(event: AuditEvent): DetailEntry[] {
   const out: DetailEntry[] = []
   for (const [key, value] of Object.entries(event.details)) {
     if (HIDDEN.has(key) || isEmpty(value) || (key === "embeds" && value === 0)) continue
-    if (key === "avant" || key === "après") {
+    if ((key === "avant" || key === "après") && isSiteChange(event.details)) {
+      // Modification faite depuis le site : champs quelconques, rendus d'un seul tenant.
+      if (key === "avant" || !isRecord(event.details.avant)) out.push(...siteChanges(event.details))
+    } else if (key === "avant" || key === "après") {
       out.push({ label: key === "avant" ? "Avant" : "Après", value: snapshot(value) })
     } else if (key === "changes" || key === "permissions") {
       out.push(...changes(value))
@@ -390,13 +404,7 @@ export function sameFilters(a: AuditFilters, b: AuditFilters): boolean {
 
 /** « champ : avant → après » pour les détails `{avant: {...}, après: {...}}` des actions du site. */
 export function beforeAfterLines(details: Record<string, unknown>): string[] {
-  const before = details["avant"]
-  const after = details["après"]
-  if (!isRecord(before) && !isRecord(after)) return []
-  const b = isRecord(before) ? before : {}
-  const a = isRecord(after) ? after : {}
-  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])]
-  return keys.map(k => `${k} : ${text(b[k])} → ${text(a[k])}`)
+  return siteChanges(details).map(({ label, value }) => `${label} : ${value}`)
 }
 
 /** Détails hors avant / après (déjà rendus à part). */
