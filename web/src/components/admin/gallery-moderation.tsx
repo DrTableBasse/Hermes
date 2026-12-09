@@ -51,8 +51,6 @@ export function GalleryModeration({ items: initial }: { items: AdminGalleryItem[
       "Élément supprimé.",
     )
 
-  if (items.length === 0) return <p className="m-0 text-muted">La galerie est vide.</p>
-
   return (
     <div className="grid gap-3">
       {status && !items.some(i => i.id === status.id) && (
@@ -60,6 +58,8 @@ export function GalleryModeration({ items: initial }: { items: AdminGalleryItem[
           {status.text}
         </p>
       )}
+      {/* Après la dernière suppression, le message ci-dessus reste affiché. */}
+      {items.length === 0 && <p className="m-0 text-muted">La galerie est vide.</p>}
       <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(item => {
           const title = item.caption || (item.kind === "clip" ? `Clip ${item.provider ?? ""}`.trim() : "Image")
