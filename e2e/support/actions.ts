@@ -22,3 +22,8 @@ export async function confirmer(page: Page, question: string | RegExp, label = "
     await expect(group).toHaveCount(0, { timeout: 200 })
   }).toPass()
 }
+
+/** Actions de gestion journalisées par cette personne, dans l'ordre. */
+export const journal = async (db: pg.Client, actorId: string, like: string) =>
+  (await rows(db, "SELECT action FROM audit_events WHERE actor_id = $1 AND action LIKE $2 AND success ORDER BY id", [actorId, like]))
+    .map((row) => row.action as string)

@@ -63,3 +63,7 @@ ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username;
 INSERT INTO wallets (user_id, balance) VALUES (900000000000000001, 1000);
 INSERT INTO shop_items (id, kind, name, price) VALUES (9001, 'title', 'Titre d''essai', 50);
 INSERT INTO voice_rentals (user_id, status, expires_at) VALUES (900000000000000001, 'active', NOW() + INTERVAL '3 days');
+
+-- Un clip dans la galerie, à masquer puis supprimer.
+INSERT INTO gallery_items (id, message_id, author_id, kind, clip_url, clip_provider, caption)
+VALUES (9001, 900000000000000601, 900000000000000001, 'clip', 'https://medal.tv/clips/essai', 'medal', 'Clip d''essai');
