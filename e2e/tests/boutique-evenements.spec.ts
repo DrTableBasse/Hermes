@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test"
 import { confirmer, dans } from "../support/actions"
 import { expect, test, users } from "../support/fixtures"
 
-const MEMBRE = Number(users.membre.discordId)
+const MEMBRE = users.membre.discordId
 
 const recu = async (calls: () => Promise<{ method: string; path: string; body: unknown }[]>, path: string) =>
   (await calls()).find((c) => c.method === "POST" && c.path === path)?.body
@@ -122,7 +122,7 @@ test("s'inscrire à un événement, avec refus", async ({ as, bot }) => {
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0)
   await expect
     .poll(async () => (await bot.calls()).filter((c) => c.path === "/community-events/9001/signup").map((c) => c.body))
-    .toContainEqual({ user_id: Number(users.autre.discordId), answer: "maybe" })
+    .toContainEqual({ user_id: users.autre.discordId, answer: "maybe" })
 })
 
 test("l'organisateur modifie puis annule son événement", async ({ as, bot }) => {

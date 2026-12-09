@@ -15,7 +15,7 @@ test("ouvrir un ticket", async ({ as, bot }) => {
   await page.getByRole("button", { name: "Ouvrir le ticket" }).click()
   await expect(page.getByRole("main")).toContainText("Ton ticket est ouvert")
   expect((await bot.calls()).find((c) => c.path === "/tickets/open")?.body).toEqual({
-    user_id: Number(MEMBRE), type_id: 9001, answers: ["Une question d'essai"],
+    user_id: MEMBRE, type_id: 9001, answers: ["Une question d'essai"],
   })
 })
 
@@ -82,7 +82,7 @@ test("fermer un ticket", async ({ as, bot }) => {
   await page.getByRole("button", { name: "Confirmer la fermeture" }).click()
   await expect(page.getByRole("main")).toContainText("Ce ticket est fermé")
   expect((await bot.calls()).find((c) => c.path.endsWith("/close"))?.body).toEqual({
-    author_id: Number(MEMBRE), author_name: users.membre.name,
+    author_id: MEMBRE, author_name: users.membre.name,
   })
 })
 

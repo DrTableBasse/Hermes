@@ -46,9 +46,10 @@ const send = (res, status, body) => {
   res.end(status === 204 ? undefined : JSON.stringify(body ?? {}))
 }
 
+// Un identifiant Discord dépasse la précision des nombres JavaScript : il est gardé en texte.
 const json = (buffer) => {
   try {
-    return JSON.parse(buffer.toString("utf8"))
+    return JSON.parse(buffer.toString("utf8").replace(/([:[,]\s*)(\d{16,})(?=\s*[,}\]])/g, '$1"$2"'))
   } catch {
     return null
   }

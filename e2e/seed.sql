@@ -67,3 +67,15 @@ INSERT INTO voice_rentals (user_id, status, expires_at) VALUES (9000000000000000
 -- Un clip dans la galerie, à masquer puis supprimer.
 INSERT INTO gallery_items (id, message_id, author_id, kind, clip_url, clip_provider, caption)
 VALUES (9001, 900000000000000601, 900000000000000001, 'clip', 'https://medal.tv/clips/essai', 'medal', 'Clip d''essai');
+
+-- Modération : un avertissement à retirer, des cas, contestations et comptes en attente de décision.
+INSERT INTO warn (user_id, reason, create_time, moderator_id)
+VALUES (900000000000000002, 'Avertissement d''essai', EXTRACT(EPOCH FROM NOW())::BIGINT, 900000000000000004);
+INSERT INTO automod_cases (id, guild_id, user_id)
+VALUES (9001, 900000000000000100, 900000000000000002), (9002, 900000000000000100, 900000000000000003);
+INSERT INTO appeals (id, guild_id, user_id, reason)
+VALUES (9001, 900000000000000100, 900000000000000002, 'Motif d''essai'),
+       (9002, 900000000000000100, 900000000000000003, 'Autre motif d''essai');
+INSERT INTO member_checks (id, guild_id, user_id, reasons)
+VALUES (9001, 900000000000000100, 900000000000000002, '{compte récent}'),
+       (9002, 900000000000000100, 900000000000000003, '{compte récent}');

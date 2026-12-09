@@ -35,6 +35,12 @@ test("accepte une requête conforme", async ({ bot }) => {
   expect((await bot.calls()).filter((call) => call.invalid || call.unknown)).toEqual([])
 })
 
+test("un identifiant Discord reçu en nombre garde tous ses chiffres", async ({ bot }) => {
+  await bot.answer("POST", "^/shop/buy$", { body: { status: "bought" } })
+  await fetch(`${BOT}/shop/buy`, { method: "POST", body: '{"user_id": 900000000000000001, "item_id": 2}' })
+  expect((await bot.calls())[0].body).toEqual({ user_id: "900000000000000001", item_id: 2 })
+})
+
 test("un appel sans réponse déclarée fait échouer le test", async () => {
   test.fail()
   expect((await send("POST", "/games/reload")).status).toBe(599)
