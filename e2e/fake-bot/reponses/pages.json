@@ -8,7 +8,7 @@
   { "method": "GET", "path": "^/commands/catalog$", "body": { "commands": [{ "name": "portefeuille", "description": "Voir son solde", "admin_only": false, "native_protected": false }] } },
   { "method": "GET", "path": "^/games/status$", "body": { "loaded": true, "games": {}, "resync_forums": 0 } },
   { "method": "GET", "path": "^/discord/games/presence$", "body": { "games": [] } },
-  { "method": "GET", "path": "^/discord/members/\\d+/games$", "body": { "games": [] } },
+  { "method": "GET", "path": "^/discord/members/\\d+/games$", "body": { "games": ["essai"] } },
   { "method": "GET", "path": "^/discord/members/\\d+/rank$", "body": { "top_position": 3, "is_owner": true, "role_ids": ["900000000000000201"] } },
   {
     "method": "GET",

@@ -38,3 +38,23 @@ VALUES (9001, 900000000000000100, 900000000000000401, 900000000000000001, 1, 'Ti
 -- Sans lien d'invitation, l'accueil affiche « Invitation indisponible ».
 INSERT INTO bot_settings (key, value) VALUES ('invite_url', 'https://discord.gg/essai')
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+
+-- Un jeu (annonces « Qui joue ce soir ? ») et un type de ticket.
+INSERT INTO site_games (key, name, color, position, active, emoji, discord_role_id, provisioned)
+VALUES ('essai', 'Jeu d''essai', '#8b5cf6', 1, TRUE, '🎲', 900000000000000202, TRUE);
+
+INSERT INTO ticket_panels (id, guild_id, channel_id, category_id)
+VALUES (9001, 900000000000000100, 900000000000000301, 900000000000000300);
+INSERT INTO ticket_types (id, panel_id, guild_id, label, welcome_message, slug, prefix, position, enabled, fields)
+VALUES (9001, 9001, 900000000000000100, 'Question d''essai', 'Bonjour.', 'essai', 'essai', 0, TRUE,
+        '[{"label": "Ta question", "required": true, "long": true, "placeholder": null}]');
+
+INSERT INTO user_notifications (user_id, type, title) VALUES (900000000000000001, 'level_up', 'Niveau d''essai');
+
+-- Sa session est détruite par le test de déconnexion : personne d'autre ne s'en sert.
+INSERT INTO "user" (id, name, "discordId", "isAdmin", "isRedacteur", "sitePermissions", "updatedAt")
+VALUES ('e2e-partant', 'Saucisse', '900000000000000005', FALSE, FALSE, '{}', NOW() + INTERVAL '1 day');
+INSERT INTO session (id, token, "userId", "expiresAt")
+VALUES ('e2e-s-partant', 'e2eTokenPartant000000000000000005', 'e2e-partant', NOW() + INTERVAL '7 days');
+INSERT INTO user_voice_data (user_id, username) VALUES (900000000000000005, 'Saucisse')
+ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username;
