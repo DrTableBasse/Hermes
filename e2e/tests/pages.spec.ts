@@ -1,4 +1,5 @@
 // Tour de toutes les pages en visiteur, membre et administrateur, puis droits de l'administration.
+import pg from "pg"
 import { readdirSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -81,6 +82,15 @@ async function visit(page: Page, url: string, issue: Issue) {
   await expect(page.locator("body"), url).not.toContainText(PANNE)
   expect(faults, url).toEqual([])
 }
+
+// Les parcours d'avant ont journalisé des refus voulus, dont les motifs ressemblent aux encarts de panne :
+// le tour part d'un journal vide.
+test.beforeAll(async () => {
+  const db = new pg.Client({ host: "127.0.0.1", port: 3102, user: "hermes", password: "e2e", database: "hermes" })
+  await db.connect()
+  await db.query("DELETE FROM audit_events")
+  await db.end()
+})
 
 for (const role of [null, "membre", "admin"] as const) {
   const key = role ?? "visiteur"

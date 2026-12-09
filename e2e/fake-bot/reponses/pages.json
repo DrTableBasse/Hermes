@@ -1,6 +1,9 @@
 [
   { "method": "POST", "path": "^/automod/reload$", "body": { "ok": true } },
   { "method": "POST", "path": "^/command-permissions/reload$", "body": { "ok": true } },
+  { "method": "POST", "path": "^/role-rules/reload$", "body": { "ok": true } },
+  { "method": "POST", "path": "^/games/reload$", "body": { "ok": true } },
+  { "method": "GET", "path": "^/games/taken$", "body": { "commands": [], "emojis": [] } },
   { "method": "GET", "path": "^/status$", "body": { "ready": true, "latency_ms": 42, "started_at": "2026-01-01T00:00:00+00:00", "guilds": 1 } },
   { "method": "GET", "path": "^/live$", "body": { "members": 4, "online": 2, "in_voice": 1, "voice_avatars": ["https://cdn.discordapp.com/embed/avatars/0.png"], "game_players": {} } },
   { "method": "GET", "path": "^/events$", "body": { "events": [] } },

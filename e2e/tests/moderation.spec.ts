@@ -4,15 +4,12 @@ import type { Page } from "@playwright/test"
 import type pg from "pg"
 
 import { confirmer, journal, rows } from "../support/actions"
+import { recu } from "../support/bot"
 import { expect, test, users } from "../support/fixtures"
 
 const ADMIN = users.admin.discordId
 const AUTRE = users.autre.discordId
 const ROLE = "900000000000000202"
-
-type Bot = { calls: () => Promise<{ method: string; path: string; body: unknown }[]> }
-const recu = async (bot: Bot, path: string, method = "POST") =>
-  (await bot.calls()).find((c) => c.method === method && c.path === path)?.body
 
 const echecs = async (db: pg.Client, action: string) =>
   (await rows(db, "SELECT 1 FROM audit_events WHERE actor_id = $1 AND action = $2 AND NOT success", [ADMIN, action])).length
