@@ -58,3 +58,8 @@ INSERT INTO session (id, token, "userId", "expiresAt")
 VALUES ('e2e-s-partant', 'e2eTokenPartant000000000000000005', 'e2e-partant', NOW() + INTERVAL '7 days');
 INSERT INTO user_voice_data (user_id, username) VALUES (900000000000000005, 'Saucisse')
 ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username;
+
+-- Boutique : un article, des pièces pour Merguez et son salon vocal en location.
+INSERT INTO wallets (user_id, balance) VALUES (900000000000000001, 1000);
+INSERT INTO shop_items (id, kind, name, price) VALUES (9001, 'title', 'Titre d''essai', 50);
+INSERT INTO voice_rentals (user_id, status, expires_at) VALUES (900000000000000001, 'active', NOW() + INTERVAL '3 days');

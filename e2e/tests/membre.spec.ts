@@ -1,20 +1,11 @@
 // Les actions d'un membre. Chaque cas vérifie un effet : la base, ou la requête reçue par le faux bot.
 import type { Page } from "@playwright/test"
 
+import { dans, rows } from "../support/actions"
 import { expect, test, users } from "../support/fixtures"
 
 const MEMBRE = users.membre.discordId
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
-
-type Db = { query: (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> }
-const rows = async (db: Db, sql: string, values?: unknown[]) => (await db.query(sql, values)).rows
-
-/** Date et heure locales (Paris) au format d'un champ `datetime-local`. */
-const dans = (hours: number) =>
-  new Date(Date.now() + hours * 3_600_000)
-    .toLocaleString("sv-SE", { timeZone: "Europe/Paris" })
-    .slice(0, 16)
-    .replace(" ", "T")
 
 test("ouvrir un ticket", async ({ as, bot }) => {
   await bot.answer("POST", "^/tickets/open$", { body: { status: "opened", channel_id: "900000000000000402", guild_id: "900000000000000100" } })
