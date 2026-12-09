@@ -48,6 +48,8 @@ export const test = base.extend<Fixtures>({
     async ({}, use) => {
       await fakeBot.reset()
       await use(fakeBot)
+      const faulty = (await fakeBot.calls()).filter((call) => call.unknown || call.invalid)
+      expect(faulty, "appels au bot sans réponse déclarée ou hors contrat").toEqual([])
     },
     { auto: true },
   ],

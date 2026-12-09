@@ -1,8 +1,34 @@
 // Faux bot : répond à la place de l'API interne, note ce qu'il reçoit, simule refus et pannes.
 // Aucune dépendance. Les routes /__… servent aux tests.
+import { readdirSync, readFileSync } from "node:fs"
 import { createServer } from "node:http"
 
-const DEFAULTS = [["GET", "^/health$", { status: 200, body: { status: "ok" } }]]
+// Généré depuis bot/api.py (cd bot && python -m scripts.export_contract).
+const ROUTES = JSON.parse(readFileSync(new URL("./contract.json", import.meta.url), "utf8")).routes.map((route) => ({
+  ...route,
+  pattern: new RegExp(`^${route.path.replace(/\{[^}]+\}/g, "[^/]+")}$`),
+}))
+
+/** Pourquoi le vrai bot refuserait cette requête, ou `null`. */
+const breach = (method, path, raw) => {
+  const route = ROUTES.find((r) => r.method === method && r.pattern.test(path))
+  if (!route) return `chemin absent du contrat : ${method} ${path}`
+  if (!raw.length) return route.body && !route.body.optional ? "corps absent" : null
+  const body = json(raw)
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return "corps qui n'est pas un objet JSON"
+  const known = route.body?.properties ?? []
+  const extra = Object.keys(body).filter((key) => !known.includes(key))
+  if (extra.length) return `champs inconnus : ${extra.join(", ")}`
+  const missing = (route.body?.required ?? []).filter((key) => !(key in body))
+  return missing.length ? `champs manquants : ${missing.join(", ")}` : null
+}
+
+// Réponses par défaut, écrites d'après le code du bot : [{ method, path (expression), status?, body }].
+const REPONSES = new URL("./reponses/", import.meta.url)
+const DEFAULTS = [
+  { method: "GET", path: "^/health$", body: { status: "ok" } },
+  ...readdirSync(REPONSES).flatMap((file) => JSON.parse(readFileSync(new URL(file, REPONSES), "utf8"))),
+]
 
 let calls = []
 let webhooks = []
@@ -50,11 +76,12 @@ createServer(async (req, res) => {
   }
 
   const call = { method: req.method, path: url.pathname, query: url.search, body: raw.length ? json(raw) : null }
-  const programmed = answers.find((a) => a.method === req.method && new RegExp(a.path).test(url.pathname))
-  const fallback = DEFAULTS.find(([m, p]) => m === req.method && new RegExp(p).test(url.pathname))
-  const answer = programmed ?? fallback?.[2]
+  const matches = (a) => a.method === req.method && new RegExp(a.path).test(url.pathname)
+  const answer = answers.find(matches) ?? DEFAULTS.find(matches)
+  const invalid = breach(req.method, url.pathname, raw)
   // La sonde de santé revient sans cesse : elle n'apprend rien aux tests.
-  if (url.pathname !== "/health") calls.push(answer ? call : { ...call, unknown: true })
+  if (url.pathname !== "/health") calls.push({ ...call, ...(invalid && { invalid }), ...(!answer && { unknown: true }) })
+  if (invalid) return send(res, 599, { detail: `faux bot : ${invalid}` })
   if (!answer) return send(res, 599, { detail: `faux bot : route sans réponse ${req.method} ${url.pathname}` })
   if (answer.delayMs) await new Promise((resolve) => setTimeout(resolve, answer.delayMs))
   return send(res, answer.status ?? 200, answer.body)

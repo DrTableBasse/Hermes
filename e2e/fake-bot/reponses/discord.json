@@ -1,0 +1,29 @@
+[
+  {
+    "method": "GET",
+    "path": "^/discord/roles$",
+    "body": {
+      "roles": [
+        { "id": "900000000000000201", "name": "Administration", "color": 15158332, "position": 3, "managed": false, "members": 1, "below_bot": true },
+        { "id": "900000000000000202", "name": "Membre", "color": 3447003, "position": 1, "managed": false, "members": 3, "below_bot": true }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "^/discord/channels$",
+    "body": {
+      "channels": [
+        { "id": "900000000000000301", "name": "général", "type": "text", "category": "Salons" },
+        { "id": "900000000000000302", "name": "Vocal", "type": "voice", "category": "Salons" }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "^/staff$",
+    "body": [
+      { "id": "900000000000000004", "name": "Admin Essai", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png", "role": "Administration" }
+    ]
+  }
+]

@@ -1,0 +1,904 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/metrics",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/warns",
+      "body": {
+        "required": [
+          "moderator_id",
+          "reason",
+          "user_id"
+        ],
+        "properties": [
+          "moderator_id",
+          "reason",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/warns/{user_id}",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/warns/{warn_id}",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/warns/{warn_id}",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/kick",
+      "body": {
+        "required": [
+          "moderator_id",
+          "user_id"
+        ],
+        "properties": [
+          "moderator_id",
+          "reason",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/ban",
+      "body": {
+        "required": [
+          "moderator_id",
+          "user_id"
+        ],
+        "properties": [
+          "moderator_id",
+          "reason",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/unban",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/timeout",
+      "body": {
+        "required": [
+          "moderator_id",
+          "user_id"
+        ],
+        "properties": [
+          "duration_minutes",
+          "moderator_id",
+          "reason",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/untimeout",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/commands",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/commands/toggle",
+      "body": {
+        "required": [
+          "command_name",
+          "enabled"
+        ],
+        "properties": [
+          "command_name",
+          "enabled",
+          "guild_id",
+          "moderator_id"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/commands/catalog",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/command-permissions/reload",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/discord/channels",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/discord/channels",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name",
+          "name",
+          "type"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name",
+          "name",
+          "parent_id",
+          "type"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/discord/roles",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/discord/roles",
+      "body": {
+        "required": [
+          "actor_name",
+          "name"
+        ],
+        "properties": [
+          "actor_name",
+          "color",
+          "hoist",
+          "mentionable",
+          "name"
+        ]
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/discord/roles/{role_id}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name",
+          "color",
+          "hoist",
+          "mentionable",
+          "name",
+          "position"
+        ]
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/discord/roles/{role_id}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/members/{user_id}/roles/{role_id}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/discord/members/{user_id}/roles/{role_id}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/discord/roles/permissions",
+      "body": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/discord/roles/{role_id}/permissions",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name",
+          "permissions"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name",
+          "confirm_administrator",
+          "permissions"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/roles/{role_id}/bulk",
+      "body": {
+        "required": [
+          "action",
+          "actor_name"
+        ],
+        "properties": [
+          "action",
+          "actor_name",
+          "from_role_id",
+          "user_ids"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/discord/jobs/{job_id}",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/role-rules/reload",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/role-rules/{rule_id}/preview",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/role-rules/{rule_id}/apply",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/discord/members/{user_id}/games",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/discord/games/presence",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/members/present",
+      "body": {
+        "required": [
+          "ids"
+        ],
+        "properties": [
+          "ids"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/discord/members/{user_id}/rank",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/discord/channels/tree",
+      "body": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/discord/channels/{channel_id}",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name",
+          "name",
+          "parent_id",
+          "position"
+        ]
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/discord/channels/{channel_id}",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/channels/staff-resync/preview",
+      "body": {
+        "required": [
+          "actor_id"
+        ],
+        "properties": [
+          "actor_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/channels/staff-resync/apply",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name",
+          "token"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name",
+          "token"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/channels/{channel_id}/template/preview",
+      "body": {
+        "required": [
+          "actor_id",
+          "template"
+        ],
+        "properties": [
+          "actor_id",
+          "roles",
+          "sync_children",
+          "template"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/discord/channels/{channel_id}/template/apply",
+      "body": {
+        "required": [
+          "actor_id",
+          "actor_name",
+          "template",
+          "token"
+        ],
+        "properties": [
+          "actor_id",
+          "actor_name",
+          "roles",
+          "sync_children",
+          "template",
+          "token"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/settings/reload",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/automod/reload",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/automod/audit",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/automod/audit/fix",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/automod/cases/{case_id}/lift",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/automod/cases/{case_id}/kick",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/moderation/report",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/appeals/{appeal_id}/{action}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/moderation/checks/{check_id}/{action}",
+      "body": {
+        "required": [
+          "actor_name"
+        ],
+        "properties": [
+          "actor_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/open",
+      "body": {
+        "required": [
+          "answers",
+          "type_id",
+          "user_id"
+        ],
+        "properties": [
+          "answers",
+          "type_id",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/tickets/channel/{channel_id}/messages",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/channel/{channel_id}/messages",
+      "body": {
+        "required": [
+          "author_id",
+          "author_name"
+        ],
+        "properties": [
+          "author_id",
+          "author_name",
+          "avatar_url",
+          "content",
+          "image_b64"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/channel/{channel_id}/close",
+      "body": {
+        "required": [
+          "author_id",
+          "author_name"
+        ],
+        "properties": [
+          "author_id",
+          "author_name"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/panel/refresh",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/settings/ensure-channel",
+      "body": {
+        "required": [
+          "key"
+        ],
+        "properties": [
+          "key"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/games/reload",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/games/status",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/games/taken",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/games/resync-permissions",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/games/resync-preview",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/games/{key}/provision",
+      "body": {
+        "required": [],
+        "properties": [
+          "reuse_existing"
+        ],
+        "optional": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/games/{key}/archive",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/games/{key}/unarchive",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/status",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/live",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/events",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/staff",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/ads/channels",
+      "body": {
+        "required": [],
+        "properties": [
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/shop/buy",
+      "body": {
+        "required": [
+          "item_id",
+          "user_id"
+        ],
+        "properties": [
+          "item_id",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/shop/pieces",
+      "body": {
+        "required": [
+          "actor",
+          "amount",
+          "reason",
+          "user_id"
+        ],
+        "properties": [
+          "actor",
+          "amount",
+          "reason",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/shop/roles/{role_id}/check",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/shop/events",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/shop/events/{event_id}/stake",
+      "body": {
+        "required": [
+          "choice",
+          "qty",
+          "user_id"
+        ],
+        "properties": [
+          "choice",
+          "qty",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/community-events",
+      "body": {
+        "required": [
+          "actor_id",
+          "minutes",
+          "starts_at",
+          "title"
+        ],
+        "properties": [
+          "actor_id",
+          "capacity",
+          "description",
+          "game_key",
+          "minutes",
+          "starts_at",
+          "title"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/live-alerts",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/live-alerts",
+      "body": {
+        "required": [
+          "actor_id",
+          "channel",
+          "discord_channel_id",
+          "platform"
+        ],
+        "properties": [
+          "actor_id",
+          "channel",
+          "discord_channel_id",
+          "message",
+          "platform",
+          "role_id"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/live-alerts/twitch-search",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/live-alerts/{source_id}/update",
+      "body": {
+        "required": [
+          "actor_id",
+          "discord_channel_id",
+          "enabled",
+          "message",
+          "role_id"
+        ],
+        "properties": [
+          "actor_id",
+          "discord_channel_id",
+          "enabled",
+          "message",
+          "role_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/live-alerts/{source_id}/remove",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/integrations/twitch",
+      "body": {
+        "required": [
+          "actor_id",
+          "client_id",
+          "client_secret"
+        ],
+        "properties": [
+          "actor_id",
+          "client_id",
+          "client_secret"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/integrations/twitch/clear",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/integrations/youtube",
+      "body": {
+        "required": [
+          "actor_id",
+          "api_key"
+        ],
+        "properties": [
+          "actor_id",
+          "api_key"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/integrations/youtube/clear",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/suggestions/prepare-channel",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/community-events/announce-channel",
+      "body": {
+        "required": [],
+        "properties": [
+          "category_id"
+        ],
+        "optional": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/community-events/{event_id}/update",
+      "body": {
+        "required": [
+          "actor_id"
+        ],
+        "properties": [
+          "actor_id",
+          "capacity",
+          "description",
+          "game_key",
+          "minutes",
+          "starts_at",
+          "title"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/community-events/{event_id}/cancel",
+      "body": {
+        "required": [
+          "actor_id"
+        ],
+        "properties": [
+          "actor_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/community-events/{event_id}/signup",
+      "body": {
+        "required": [
+          "answer",
+          "user_id"
+        ],
+        "properties": [
+          "answer",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/voice-rooms/renew",
+      "body": {
+        "required": [
+          "user_id"
+        ],
+        "properties": [
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/voice-rooms/abandon",
+      "body": {
+        "required": [
+          "user_id"
+        ],
+        "properties": [
+          "user_id"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/voice-rooms/{rental_id}/end",
+      "body": null
+    }
+  ]
+}
