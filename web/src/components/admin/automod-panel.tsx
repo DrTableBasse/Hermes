@@ -110,7 +110,11 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
 
   const decide = (c: AutomodCase, kind: "lift" | "kick") =>
     run(async () => {
-      await (kind === "lift" ? api.admin.liftAutomodCase(c.id) : api.admin.kickAutomodCase(c.id))
+      const { ok } = await (kind === "lift" ? api.admin.liftAutomodCase(c.id) : api.admin.kickAutomodCase(c.id))
+      if (!ok) {
+        setError("Décision non appliquée : le cas est déjà tranché, ou Hermes n’a pas pu agir sur ce membre.")
+        return
+      }
       setCases(list => list.filter(x => x.id !== c.id))
     })
 
