@@ -179,6 +179,10 @@ _CONTRIBUTIONS = (
     _src("contributions", "votes_sur_les_articles", "article_votes", "user_id article_id vote_type created_at",
          "SELECT a.title AS article, v.vote_type AS vote, v.created_at AS le FROM article_votes v "
          "JOIN articles a ON a.id = v.article_id WHERE v.user_id = $1"),
+    _src("contributions", "votes_sur_les_commentaires", "comment_votes", "user_id comment_id created_at",
+         "SELECT a.title AS article, v.created_at AS le FROM comment_votes v "
+         "JOIN article_comments c ON c.id = v.comment_id "
+         "JOIN articles a ON a.id = c.article_id WHERE v.user_id = $1"),
     _own("contributions", "medias_envoyes", "media",
          "filename:fichier original_name:nom_d_origine url:adresse size:taille created_at:le",
          where="uploaded_by"),

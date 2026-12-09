@@ -286,6 +286,14 @@ CREATE TABLE IF NOT EXISTS article_votes (
 );
 CREATE INDEX IF NOT EXISTS idx_article_votes_article ON article_votes(article_id);
 
+-- Votes sur les commentaires (migration 064)
+CREATE TABLE IF NOT EXISTS comment_votes (
+    comment_id INTEGER     NOT NULL REFERENCES article_comments(id) ON DELETE CASCADE,
+    user_id    BIGINT      NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (comment_id, user_id)
+);
+
 -- ─── Extension articles ───────────────────────────────────────
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS view_count INTEGER DEFAULT 0;
 

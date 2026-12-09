@@ -69,7 +69,7 @@ PURGE: dict[str, dict[str, str]] = {
                         "nickname": "custom:member_row"},
     # Données propres au membre : étape 1.
     **_delete(
-        "activity_daily", "article_votes", "birthday_changes", "birthdays", "bump_reminder_subscribers",
+        "activity_daily", "article_votes", "birthday_changes", "birthdays", "bump_reminder_subscribers", "comment_votes",
         "community_event_presence", "community_event_reminders", "community_event_signups",
         "leaderboard_snapshots", "lfg_joins", "lfg_posts", "member_tenure", "push_preferences",
         "push_subscriptions", "quest_payouts", "shop_purchases", "staff_profiles", "suggestion_votes",

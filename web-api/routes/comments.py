@@ -15,6 +15,15 @@ class CommentCreate(BaseModel):
     parent_id: Optional[int] = None
 
 
+# La colonne s'appelle parent_comment_id ; le site lit parent_id et vote_count.
+_SELECT = """
+    SELECT c.*, c.parent_comment_id AS parent_id, v.username, v.discord_avatar,
+           (SELECT COUNT(*) FROM comment_votes cv WHERE cv.comment_id = c.id)::int AS vote_count
+    FROM article_comments c
+    LEFT JOIN user_voice_data v ON c.user_id = v.user_id
+"""
+
+
 def _comment(row) -> dict:
     """Auteur anonymisé par la purge RGPD (user_id NULL) : « Ancien membre », sans avatar."""
     comment = dict(row)
@@ -38,13 +47,7 @@ async def get_comments(article_id: int, user: Optional[dict] = Depends(get_optio
         )
         if not allowed:
             raise HTTPException(404, "Article introuvable")
-    rows = await db.fetch("""
-        SELECT c.*, v.username, v.discord_avatar
-        FROM article_comments c
-        LEFT JOIN user_voice_data v ON c.user_id = v.user_id
-        WHERE c.article_id = $1
-        ORDER BY c.created_at ASC
-    """, article_id)
+    rows = await db.fetch(_SELECT + "WHERE c.article_id = $1 ORDER BY c.created_at ASC", article_id)
     return {"comments": [_comment(r) for r in rows]}
 
 
@@ -54,13 +57,10 @@ async def create_comment(body: CommentCreate, user: dict = Depends(get_current_u
         raise HTTPException(400, "Commentaire vide")
     content = body.content.strip()[:2000]
     comment_id = await db.fetchval("""
-        INSERT INTO article_comments (article_id, user_id, content, parent_id)
+        INSERT INTO article_comments (article_id, user_id, content, parent_comment_id)
         VALUES ($1, $2, $3, $4) RETURNING id
     """, body.article_id, int(user['sub']), content, body.parent_id)
-    row = await db.fetchrow("""
-        SELECT c.*, v.username, v.discord_avatar FROM article_comments c
-        LEFT JOIN user_voice_data v ON c.user_id = v.user_id WHERE c.id = $1
-    """, comment_id)
+    row = await db.fetchrow(_SELECT + "WHERE c.id = $1", comment_id)
     return _comment(row)
 
 
@@ -82,15 +82,12 @@ async def delete_comment(comment_id: int, user: dict = Depends(get_current_user)
 @router.post("/{comment_id}/vote")
 async def vote_comment(comment_id: int, user: dict = Depends(get_current_user)):
     user_id = int(user['sub'])
-    existing = await db.fetchval(
-        "SELECT id FROM article_votes WHERE user_id=$1 AND comment_id=$2", user_id, comment_id
-    )
-    if existing:
-        await db.execute("DELETE FROM article_votes WHERE id=$1", existing)
-        await db.execute("UPDATE article_comments SET vote_count = vote_count - 1 WHERE id=$1", comment_id)
+    if not await db.fetchval("SELECT 1 FROM article_comments WHERE id=$1", comment_id):
+        raise HTTPException(404, "Commentaire introuvable")
+    if await db.fetchval(
+            "DELETE FROM comment_votes WHERE comment_id=$1 AND user_id=$2 RETURNING 1", comment_id, user_id):
         return {"voted": False}
     await db.execute(
-        "INSERT INTO article_votes (user_id, comment_id) VALUES ($1, $2)", user_id, comment_id
-    )
-    await db.execute("UPDATE article_comments SET vote_count = vote_count + 1 WHERE id=$1", comment_id)
+        "INSERT INTO comment_votes (comment_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        comment_id, user_id)
     return {"voted": True}

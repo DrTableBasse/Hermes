@@ -72,6 +72,7 @@ _ORPHAN_SOURCES: list[tuple[str, str, str]] = [
     ("appeals", "user_id", "GREATEST(opened_at, decided_at)"),
     ("article_comments", "user_id", "created_at"),
     ("article_votes", "user_id", "created_at"),
+    ("comment_votes", "user_id", "created_at"),
     ("articles", "author_id", "created_at"),
     ("automod_cases", "user_id", "GREATEST(opened_at, decided_at)"),
     ("automod_logs", "user_id", "created_at"),
