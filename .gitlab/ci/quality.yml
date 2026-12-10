@@ -2,7 +2,7 @@
 
 # --- web (Next.js), même Node que web/Dockerfile ---------------------------------
 .node:
-  image: node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+  image: node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
   needs: []
   cache:
     key:
@@ -91,7 +91,7 @@ web-api:test:
 
 compose:config:
   stage: lint
-  image: docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
+  image: docker:29-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c
   needs: []
   script:
     - ci/compose-config.sh

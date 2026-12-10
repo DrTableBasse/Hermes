@@ -7,11 +7,11 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^22.20.5",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "better-call": "1.4.6",
+    "better-call": "1.4.8",
     "pg": "^8.23.1",
-    "typescript": "^5",
+    "typescript": "~6.0",
     "zod": "^4.6.7"
   }
 }

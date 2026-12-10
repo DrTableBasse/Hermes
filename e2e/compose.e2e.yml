@@ -30,7 +30,7 @@ services:
       - "127.0.0.1:3102:5432"
 
   fake-bot:
-    image: node:22-alpine
+    image: node:26-alpine
     command: ["node", "/app/server.mjs"]
     volumes:
       - ./fake-bot:/app:ro
