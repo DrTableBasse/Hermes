@@ -274,7 +274,8 @@ def test_repair_refunds_a_role_that_became_dangerous(db):
 
 class StreakDb:
     def __init__(self, gap, shield):
-        self.row = {"last_active_date": date.today() - timedelta(days=gap), "current_streak": 5,
+        from utils.database import streak_day  # jour de Paris, quel que soit le fuseau du poste
+        self.row = {"last_active_date": streak_day() - timedelta(days=gap), "current_streak": 5,
                     "max_streak": 5, "xp_multiplier": 1.0}
         self.shield, self.used = shield, 0
 
