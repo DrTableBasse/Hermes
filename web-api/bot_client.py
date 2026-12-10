@@ -30,11 +30,12 @@ def report_silence(method: str, path: str, exc: Exception) -> None:
 
 
 def report_rejection(method: str, path: str, response: httpx.Response) -> None:
-    """Jeton refusé (401) ou requête que le bot ne comprend pas (422 de validation, ``detail`` en liste) : un défaut
-    d'Hermes, pas un refus. Les refus voulus du bot ont un ``detail`` en texte et ne sont pas signalés."""
+    """Jeton refusé (401) ou champ attendu par le bot et non envoyé (422 ``missing``) : un défaut d'Hermes. Les autres
+    422 (refus voulus, valeur saisie par un membre hors limites) ne sont pas signalés."""
     try:
-        invalid = response.status_code == 422 and isinstance(response.json().get("detail"), list)
-    except Exception:
+        invalid = response.status_code == 422 and any(
+            error["type"] == "missing" for error in response.json()["detail"])
+    except Exception:  # ``detail`` en texte : un refus voulu du bot
         invalid = False
     if response.status_code != 401 and not invalid:
         return

@@ -48,7 +48,10 @@ async def tell(interaction: discord.Interaction, detail: str = "") -> None:
         if interaction.response.is_done():
             if interaction.response.type is discord.InteractionResponseType.deferred_channel_message:
                 # Le premier suivi reprend la visibilité du defer(), public ou non : on le consomme d'abord.
-                await (await interaction.followup.send("…", ephemeral=True, wait=True)).delete()
+                try:
+                    await (await interaction.followup.send("…", ephemeral=True, wait=True)).delete()
+                except discord.HTTPException:  # le message de panne part quand même
+                    logger.warning("Attente non retirée", exc_info=True)
             await interaction.followup.send(text, ephemeral=True)
         else:
             await interaction.response.send_message(text, ephemeral=True)

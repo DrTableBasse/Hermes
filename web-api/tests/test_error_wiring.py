@@ -204,7 +204,8 @@ def test_export_timeout_is_logged_as_an_error(monkeypatch, caplog):
 
 @pytest.mark.parametrize("status,detail,reported", [
     (401, "Invalid token", True),
-    (422, [{"loc": ["body", "x"], "msg": "Field required"}], True),  # le contrat a changé d'un seul côté
+    (422, [{"type": "missing", "loc": ["body", "x"]}], True),     # le contrat a changé d'un seul côté
+    (422, [{"type": "too_long", "loc": ["body", "x"]}], False),   # saisie hors limites : pas de ping
     (422, "Permission inconnue", False),                            # refus voulu du bot
 ])
 def test_a_rejected_call_is_reported_only_when_it_is_a_bug(monkeypatch, capture, status, detail, reported):

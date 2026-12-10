@@ -82,6 +82,19 @@ describe("ArticleComments : réponses", () => {
     expect(screen.queryByLabelText("Ta réponse à Chipolata")).toBeNull()
   })
 
+  it("réponse refusée : le message est dans le formulaire de réponse, la saisie est gardée", async () => {
+    list.mockResolvedValue({ comments: [comment(1, null, "Premier")] })
+    create.mockRejectedValue(new Error("Commentaire introuvable"))
+    render(<ArticleComments articleId={1} viewer={viewer} />)
+    await waitFor(() => expect(screen.getByText("Premier")).toBeTruthy())
+    fireEvent.click(screen.getByRole("button", { name: /Répondre/ }))
+    const field = screen.getByLabelText("Ta réponse à Chipolata") as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: "Trop tard" } })
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer la réponse" }))
+    await waitFor(() => expect(within(field.closest("form")!).getByRole("alert").textContent).toBe("Commentaire introuvable"))
+    expect(field.value).toBe("Trop tard")
+  })
+
   it("supprimer un commentaire garde ses réponses, remontées au premier niveau", async () => {
     list.mockResolvedValue({ comments: [comment(1, null, "Premier"), comment(3, 1, "Réponse gardée")] })
     remove.mockResolvedValue(undefined)

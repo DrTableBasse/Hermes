@@ -34,6 +34,7 @@ export function ArticleComments({ articleId, viewer }: Props) {
   const [error, setError] = useState("")
   const [replyTo, setReplyTo] = useState<number | null>(null)
   const [reply, setReply] = useState("")
+  const [replyError, setReplyError] = useState("")
 
   useEffect(() => {
     let alive = true
@@ -49,15 +50,17 @@ export function ArticleComments({ articleId, viewer }: Props) {
 
   async function publish(text: string, parentId: number | undefined, done: () => void) {
     if (!text.trim() || sending) return
+    // L'échec d'une réponse s'affiche sous son formulaire, pas en haut d'un long fil.
+    const fail = parentId === undefined ? setError : setReplyError
     setSending(true)
-    setError("")
+    fail("")
     try {
       const data = { article_id: articleId, content: text.trim() }
       const comment = await api.comments.create(parentId === undefined ? data : { ...data, parent_id: parentId })
       setComments(prev => [...prev, comment])
       done()
     } catch (err) {
-      setError(message(err))
+      fail(message(err))
     } finally {
       setSending(false)
     }
@@ -71,6 +74,7 @@ export function ArticleComments({ articleId, viewer }: Props) {
   function toggleReply(id: number) {
     setReplyTo(open => (open === id ? null : id))
     setReply("")
+    setReplyError("")
   }
 
   async function remove(id: number) {
@@ -158,6 +162,11 @@ export function ArticleComments({ articleId, viewer }: Props) {
                 autoFocus
                 className={FIELD}
               />
+              {replyError && (
+                <p role="alert" className="mt-2 text-sm text-[#FF8F8F]">
+                  {replyError}
+                </p>
+              )}
               <div className="mt-2 flex justify-end gap-3">
                 <button type="button" onClick={() => setReplyTo(null)} className="text-sm text-muted hover:text-fg">
                   Annuler

@@ -99,10 +99,11 @@ class ErrorCapture(logging.Handler):
 
     def requeue(self, events: list) -> None:
         """Remet dans la file les alertes non envoyées, un nombre limité de fois."""
-        for event in events:
-            event.attempts += 1
-            if event.attempts <= MAX_ATTEMPTS:
-                self._push(event)
+        with self.lock:  # un autre fil peut journaliser pendant que la file est parcourue
+            for event in events:
+                event.attempts += 1
+                if event.attempts <= MAX_ATTEMPTS:
+                    self._push(event)
 
     def drain(self) -> list:
         events = []
