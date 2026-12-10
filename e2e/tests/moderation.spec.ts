@@ -104,7 +104,7 @@ for (const [nom, action, cas, name, bouton, question] of [
 ] as const) {
   test(`cas automod : ${nom}, refus puis succès`, async ({ as, bot, db }) => {
     const page = await as("admin")
-    await page.goto("/admin/automod")
+    await page.goto("/admin/automod?onglet=cas")
     const row = page.getByRole("region", { name: "Cas ouverts" }).getByRole("row").filter({ hasText: name })
     const decide = async () => {
       await row.getByRole("button", { name: bouton }).click()
@@ -148,7 +148,7 @@ test("auditer puis corriger le rôle de mute", async ({ as, bot, db }) => {
 
 test("comptes à vérifier : approuver, puis exclusion refusée et acceptée", async ({ as, bot, db }) => {
   const page = await as("admin")
-  await page.goto("/admin/automod")
+  await page.goto("/admin/automod?onglet=cas")
   const section = page.getByRole("region", { name: "Comptes à vérifier" })
   const row = (name: string) => section.getByRole("row").filter({ hasText: name })
 
@@ -174,7 +174,7 @@ test("comptes à vérifier : approuver, puis exclusion refusée et acceptée", a
 
 test("contestations : accepter, puis refuser (déjà tranchée, puis succès)", async ({ as, bot, db }) => {
   const page = await as("admin")
-  await page.goto("/admin/automod")
+  await page.goto("/admin/automod?onglet=cas")
   const section = page.getByRole("region", { name: "Contestations" })
   const row = (name: string) => section.getByRole("row").filter({ hasText: name })
 

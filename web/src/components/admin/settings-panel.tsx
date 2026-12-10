@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { Panel } from "@/components/ui/panel"
 import type { DiscordChannel, DiscordRole, SettingGroup } from "@/lib/api/types"
 import { SettingField } from "./setting-field"
+import { SettingSection } from "./setting-row"
 
 type Props = {
   groups: SettingGroup[]
@@ -13,7 +13,7 @@ type Props = {
   isAdmin: boolean
 }
 
-/** Réglages du serveur : une carte par groupe du registre. */
+/** Réglages du serveur : une section par groupe du registre, une ligne par réglage. */
 export function SettingsPanel({ groups, channels: initialChannels, roles, isAdmin }: Props) {
   // Un salon créé depuis un champ devient choisissable dans les autres.
   const [channels, setChannels] = useState(initialChannels)
@@ -21,12 +21,9 @@ export function SettingsPanel({ groups, channels: initialChannels, roles, isAdmi
     setChannels(list => (list && !list.some(c => c.id === channel.id) ? [...list, channel] : list))
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-8">
       {groups.map(group => (
-        <Panel as="section" key={group.name} aria-labelledby={`group-${group.name}`} className="grid content-start gap-4">
-          <h2 id={`group-${group.name}`} className="m-0 font-display text-xl font-semibold">
-            {group.name}
-          </h2>
+        <SettingSection key={group.name} id={`group-${group.name}`} title={group.name}>
           {group.items.map(item => (
             <SettingField
               key={item.key}
@@ -37,7 +34,7 @@ export function SettingsPanel({ groups, channels: initialChannels, roles, isAdmi
               readOnly={item.admin_only && !isAdmin}
             />
           ))}
-        </Panel>
+        </SettingSection>
       ))}
     </div>
   )

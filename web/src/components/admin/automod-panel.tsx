@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { FIELD, LABEL, adminErrorText } from "./form"
+import { SettingRow } from "./setting-row"
+import { TabPane } from "./tabs"
 
 type Props = {
   config: AutomodConfig
@@ -43,7 +45,7 @@ const THRESHOLDS = [
 
 type ThresholdKey = (typeof THRESHOLDS)[number]["key"]
 
-const CARD = "rounded-[20px] border border-line bg-[rgb(19_22_42/0.92)] p-5"
+const CARD = "border-t border-line pt-5"
 const TH = "px-4 py-3 font-semibold"
 
 function parseWords(text: string): string[] {
@@ -143,347 +145,349 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
         </p>
       )}
 
-      <section aria-labelledby="automod-detections" className={CARD}>
-        <h2 id="automod-detections" className="m-0 mb-3 text-lg font-semibold">
-          Détections
-        </h2>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {SWITCHES.map(({ key, label }) => (
-            <li key={key} className="flex items-center justify-between gap-3">
-              <span className="text-sm">{label}</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={cfg[key]}
-                aria-label={label}
-                disabled={!canEdit || busy}
-                onClick={() => void save({ [key]: !cfg[key] })}
-                className={cn(
-                  "relative inline-flex h-6 w-11 flex-none items-center rounded-full transition-colors disabled:opacity-60",
-                  cfg[key] ? "bg-green/80" : "bg-white/14",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn("inline-block size-4 rounded-full bg-white transition-transform", cfg[key] ? "translate-x-6" : "translate-x-1")}
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-labelledby="automod-seuils" className={CARD}>
-        <h2 id="automod-seuils" className="m-0 mb-3 text-lg font-semibold">
-          Seuils
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {THRESHOLDS.map(t => (
-            <div key={t.key} className="grid gap-1.5">
-              <label htmlFor={`automod-${t.key}`} className={LABEL}>
-                {t.label}
-              </label>
-              <input
-                id={`automod-${t.key}`}
-                type="number"
-                min={t.min}
-                max={t.max}
-                value={draft[t.key]}
-                disabled={!canEdit}
-                onChange={e => setDraft(d => ({ ...d, [t.key]: e.target.value }))}
-                className={FIELD}
-              />
-            </div>
-          ))}
-        </div>
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy || changed.length === 0}
-            onClick={() => void saveThresholds()}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer les seuils
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-mots" className={CARD}>
-        <h2 id="automod-mots" className="m-0 mb-3 text-lg font-semibold">
-          Mots bloqués
-        </h2>
-        <label htmlFor="automod-words" className={LABEL}>
-          Mots bloqués (un par ligne)
-        </label>
-        <textarea
-          id="automod-words"
-          rows={6}
-          value={words}
-          disabled={!canEdit}
-          onChange={e => setWords(e.target.value)}
-          className={cn(FIELD, "mt-1.5 font-mono")}
-        />
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save({ blocked_words: parseWords(words) }, "Mots enregistrés.")}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer les mots
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-role" className={CARD}>
-        <h2 id="automod-role" className="m-0 mb-3 text-lg font-semibold">
-          Rôle de mute et journal
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-1.5">
-            <label htmlFor="automod-mute-role" className={LABEL}>Rôle attribué aux mutés</label>
-            <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={FIELD}>
-              <option value="">Aucun</option>
-              {roles.map(x => (
-                <option key={x.id} value={x.id}>{x.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1.5">
-            <label htmlFor="automod-log-channel" className={LABEL}>Salon du journal</label>
-            <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={FIELD}>
-              <option value="">Aucun</option>
-              {textChannels.map(x => (
-                <option key={x.id} value={x.id}>{`#${x.name}`}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save({ mute_role_id: muteRole || null, log_channel_id: logChannel || null }, "Rôle et journal enregistrés.")}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer le rôle et le journal
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-exemptions" className={CARD}>
-        <h2 id="automod-exemptions" className="m-0 mb-3 text-lg font-semibold">
-          Exemptions
-        </h2>
-        <p className="m-0 mb-3 text-sm text-muted">Les rôles et salons cochés ne sont jamais contrôlés par l’automod.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
-          <legend className={LABEL}>Rôles exemptés</legend>
-          {roles.map(x => (
-            <label key={x.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!canEdit} checked={exemptRoles.includes(x.id)} onChange={() => toggle(exemptRoles, setExemptRoles, x.id)} />
-              {x.name}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
-          <legend className={LABEL}>Salons exemptés</legend>
-          {textChannels.map(x => (
-            <label key={x.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!canEdit} checked={exemptChannels.includes(x.id)} onChange={() => toggle(exemptChannels, setExemptChannels, x.id)} />
-              {`#${x.name}`}
-            </label>
-          ))}
-        </fieldset>
-        </div>
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save({ exempt_role_ids: exemptRoles, exempt_channel_ids: exemptChannels }, "Exemptions enregistrées.")}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer les exemptions
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-invitations" className={CARD}>
-        <h2 id="automod-invitations" className="m-0 mb-3 text-lg font-semibold">
-          Invitations autorisées
-        </h2>
-        <label htmlFor="automod-invites" className={LABEL}>Invitations autorisées (un code par ligne)</label>
-        <textarea
-          id="automod-invites"
-          rows={3}
-          value={invites}
-          disabled={!canEdit}
-          onChange={e => setInvites(e.target.value)}
-          className={cn(FIELD, "mt-1.5 font-mono")}
-        />
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save({ invite_whitelist: parseWords(invites) }, "Invitations enregistrées.")}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer les invitations
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-categories" className={CARD}>
-        <h2 id="automod-categories" className="m-0 mb-3 text-lg font-semibold">
-          Catégories exclues de l’audit
-        </h2>
-        <p className="m-0 mb-3 text-sm text-muted">L’audit et la correction du rôle de mute ne touchent jamais ces catégories.</p>
-        <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
-          <legend className="sr-only">Catégories</legend>
-          {categories.map(x => (
-            <label key={x.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!canEdit} checked={excludedCategories.includes(x.id)} onChange={() => toggle(excludedCategories, setExcludedCategories, x.id)} />
-              {x.name}
-            </label>
-          ))}
-        </fieldset>
-        {canEdit && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save({ audit_excluded_category_ids: excludedCategories }, "Catégories enregistrées.")}
-            className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Enregistrer les catégories exclues
-          </button>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-cas" className={CARD}>
-        <h2 id="automod-cas" className="m-0 mb-3 text-lg font-semibold">
-          Cas ouverts
-        </h2>
-        {cases.length === 0 ? (
-          <p className="m-0 text-sm text-muted">Aucun cas ouvert.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Cas automod en attente de décision</caption>
-              <thead className="text-muted">
-                <tr className="border-b border-line">
-                  <th scope="col" className={TH}>Membre</th>
-                  <th scope="col" className={TH}>Ouvert le</th>
-                  {canAct && <th scope="col" className={TH}>Décision</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {cases.map(c => (
-                  <tr key={c.id} className="border-b border-line/60 last:border-b-0">
-                    <td className="px-4 py-3 font-medium">{c.username}</td>
-                    <td className="px-4 py-3 text-muted">{c.opened_at ? formatDate(c.opened_at) : "—"}</td>
-                    {canAct && (
-                      <td className="flex gap-2 px-4 py-3">
-                        <ConfirmButton
-                          danger={false}
-                          question={`Lever le mute de ${c.username} ?`}
-                          onConfirm={() => decide(c, "lift")}
-                          disabled={busy}
-                        >
-                          Lever le mute
-                        </ConfirmButton>
-                        <ConfirmButton
-                          question={`Exclure ${c.username} du serveur ?`}
-                          onConfirm={() => decide(c, "kick")}
-                          disabled={busy}
-                        >
-                          Exclure
-                        </ConfirmButton>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="automod-audit" className={CARD}>
-        <h2 id="automod-audit" className="m-0 mb-1 text-lg font-semibold">
-          Rôle de mute
-        </h2>
-        <p className="m-0 mb-3 text-sm text-muted">
-          Vérifie que le rôle empêche d’écrire et de parler dans chaque salon. Un salon où un autre rôle autorise
-          l’écriture reste signalé : le filet de l’automod y supprime les messages d’un membre muté.
-        </p>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void audit()}
-          className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:border-violet/40 disabled:opacity-50"
-        >
-          Auditer le rôle de mute
-        </button>
-        {gaps && (
-          <div className="mt-4 grid gap-3">
-            {gaps.length === 0 ? (
-              <p className="m-0 text-sm text-green">Aucun salon à signaler.</p>
-            ) : (
-              <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
-                {gaps.map(g => (
-                  <li key={g.channel_id}>
-                    {g.name} — manque : {g.missing.join(", ") || "rien"}
-                    {g.overridden_by.length > 0 && ` — autorisé par ${g.overridden_by.length} rôle(s)`}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {canEdit && gaps.some(g => g.missing.length > 0) && (
-              <div>
-                <ConfirmButton
-                  question="Refuser l’écriture et la voix au rôle de mute dans ces salons ?"
-                  confirmLabel="Corriger"
-                  onConfirm={fix}
-                  disabled={busy}
+      <TabPane id="reglages">
+        <section aria-labelledby="automod-detections" className={CARD}>
+          <h2 id="automod-detections" className="m-0 mb-3 text-lg font-semibold">
+            Détections
+          </h2>
+          <div className="max-w-2xl">
+            {SWITCHES.map(({ key, label }) => (
+              <SettingRow key={key} label={label}>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={cfg[key]}
+                  aria-label={label}
+                  disabled={!canEdit || busy}
+                  onClick={() => void save({ [key]: !cfg[key] })}
+                  className={cn(
+                    "relative inline-flex h-6 w-11 flex-none items-center rounded-full transition-colors disabled:opacity-60",
+                    cfg[key] ? "bg-green/80" : "bg-white/14",
+                  )}
                 >
-                  Corriger les salons
-                </ConfirmButton>
-              </div>
-            )}
+                  <span
+                    aria-hidden="true"
+                    className={cn("inline-block size-4 rounded-full bg-white transition-transform", cfg[key] ? "translate-x-6" : "translate-x-1")}
+                  />
+                </button>
+              </SettingRow>
+            ))}
           </div>
-        )}
-      </section>
+        </section>
 
-      <section aria-labelledby="automod-journal" className={CARD}>
-        <h2 id="automod-journal" className="m-0 mb-3 text-lg font-semibold">
-          Journal récent
-        </h2>
-        {logs.length === 0 ? (
-          <p className="m-0 text-sm text-muted">Aucune infraction enregistrée.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Dernières infractions détectées</caption>
-              <thead className="text-muted">
-                <tr className="border-b border-line">
-                  <th scope="col" className={TH}>Membre</th>
-                  <th scope="col" className={TH}>Motif</th>
-                  <th scope="col" className={TH}>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map(l => (
-                  <tr key={l.id} className="border-b border-line/60 last:border-b-0">
-                    <td className="px-4 py-3 font-medium">{l.username}</td>
-                    <td className="px-4 py-3 text-muted">{l.reason}</td>
-                    <td className="px-4 py-3 text-muted">{l.created_at ? formatDate(l.created_at) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section aria-labelledby="automod-seuils" className={CARD}>
+          <h2 id="automod-seuils" className="m-0 mb-3 text-lg font-semibold">
+            Seuils
+          </h2>
+          <div className="max-w-2xl">
+            {THRESHOLDS.map(t => (
+              <SettingRow key={t.key} label={t.label} htmlFor={`automod-${t.key}`}>
+                <input
+                  id={`automod-${t.key}`}
+                  type="number"
+                  min={t.min}
+                  max={t.max}
+                  value={draft[t.key]}
+                  disabled={!canEdit}
+                  onChange={e => setDraft(d => ({ ...d, [t.key]: e.target.value }))}
+                  className={cn(FIELD, "w-28")}
+                />
+              </SettingRow>
+            ))}
           </div>
-        )}
-      </section>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy || changed.length === 0}
+              onClick={() => void saveThresholds()}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer les seuils
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-mots" className={CARD}>
+          <h2 id="automod-mots" className="m-0 mb-3 text-lg font-semibold">
+            Mots bloqués
+          </h2>
+          <label htmlFor="automod-words" className={LABEL}>
+            Mots bloqués (un par ligne)
+          </label>
+          <textarea
+            id="automod-words"
+            rows={6}
+            value={words}
+            disabled={!canEdit}
+            onChange={e => setWords(e.target.value)}
+            className={cn(FIELD, "mt-1.5 font-mono")}
+          />
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save({ blocked_words: parseWords(words) }, "Mots enregistrés.")}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer les mots
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-role" className={CARD}>
+          <h2 id="automod-role" className="m-0 mb-3 text-lg font-semibold">
+            Rôle de mute et journal
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <label htmlFor="automod-mute-role" className={LABEL}>Rôle attribué aux mutés</label>
+              <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={FIELD}>
+                <option value="">Aucun</option>
+                {roles.map(x => (
+                  <option key={x.id} value={x.id}>{x.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="automod-log-channel" className={LABEL}>Salon du journal</label>
+              <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={FIELD}>
+                <option value="">Aucun</option>
+                {textChannels.map(x => (
+                  <option key={x.id} value={x.id}>{`#${x.name}`}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save({ mute_role_id: muteRole || null, log_channel_id: logChannel || null }, "Rôle et journal enregistrés.")}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer le rôle et le journal
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-exemptions" className={CARD}>
+          <h2 id="automod-exemptions" className="m-0 mb-3 text-lg font-semibold">
+            Exemptions
+          </h2>
+          <p className="m-0 mb-3 text-sm text-muted">Les rôles et salons cochés ne sont jamais contrôlés par l’automod.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+            <legend className={LABEL}>Rôles exemptés</legend>
+            {roles.map(x => (
+              <label key={x.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" disabled={!canEdit} checked={exemptRoles.includes(x.id)} onChange={() => toggle(exemptRoles, setExemptRoles, x.id)} />
+                {x.name}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+            <legend className={LABEL}>Salons exemptés</legend>
+            {textChannels.map(x => (
+              <label key={x.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" disabled={!canEdit} checked={exemptChannels.includes(x.id)} onChange={() => toggle(exemptChannels, setExemptChannels, x.id)} />
+                {`#${x.name}`}
+              </label>
+            ))}
+          </fieldset>
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save({ exempt_role_ids: exemptRoles, exempt_channel_ids: exemptChannels }, "Exemptions enregistrées.")}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer les exemptions
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-invitations" className={CARD}>
+          <h2 id="automod-invitations" className="m-0 mb-3 text-lg font-semibold">
+            Invitations autorisées
+          </h2>
+          <label htmlFor="automod-invites" className={LABEL}>Invitations autorisées (un code par ligne)</label>
+          <textarea
+            id="automod-invites"
+            rows={3}
+            value={invites}
+            disabled={!canEdit}
+            onChange={e => setInvites(e.target.value)}
+            className={cn(FIELD, "mt-1.5 font-mono")}
+          />
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save({ invite_whitelist: parseWords(invites) }, "Invitations enregistrées.")}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer les invitations
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-categories" className={CARD}>
+          <h2 id="automod-categories" className="m-0 mb-3 text-lg font-semibold">
+            Catégories exclues de l’audit
+          </h2>
+          <p className="m-0 mb-3 text-sm text-muted">L’audit et la correction du rôle de mute ne touchent jamais ces catégories.</p>
+          <fieldset className="m-0 grid max-h-60 gap-1.5 overflow-y-auto border-0 p-0">
+            <legend className="sr-only">Catégories</legend>
+            {categories.map(x => (
+              <label key={x.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" disabled={!canEdit} checked={excludedCategories.includes(x.id)} onChange={() => toggle(excludedCategories, setExcludedCategories, x.id)} />
+                {x.name}
+              </label>
+            ))}
+          </fieldset>
+          {canEdit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save({ audit_excluded_category_ids: excludedCategories }, "Catégories enregistrées.")}
+              className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Enregistrer les catégories exclues
+            </button>
+          )}
+        </section>
+
+        <section aria-labelledby="automod-audit" className={CARD}>
+          <h2 id="automod-audit" className="m-0 mb-1 text-lg font-semibold">
+            Rôle de mute
+          </h2>
+          <p className="m-0 mb-3 text-sm text-muted">
+            Vérifie que le rôle empêche d’écrire et de parler dans chaque salon. Un salon où un autre rôle autorise
+            l’écriture reste signalé : le filet de l’automod y supprime les messages d’un membre muté.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void audit()}
+            className="rounded-full border border-line px-5 py-2 text-sm font-semibold hover:border-violet/40 disabled:opacity-50"
+          >
+            Auditer le rôle de mute
+          </button>
+          {gaps && (
+            <div className="mt-4 grid gap-3">
+              {gaps.length === 0 ? (
+                <p className="m-0 text-sm text-green">Aucun salon à signaler.</p>
+              ) : (
+                <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
+                  {gaps.map(g => (
+                    <li key={g.channel_id}>
+                      {g.name} — manque : {g.missing.join(", ") || "rien"}
+                      {g.overridden_by.length > 0 && ` — autorisé par ${g.overridden_by.length} rôle(s)`}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canEdit && gaps.some(g => g.missing.length > 0) && (
+                <div>
+                  <ConfirmButton
+                    question="Refuser l’écriture et la voix au rôle de mute dans ces salons ?"
+                    confirmLabel="Corriger"
+                    onConfirm={fix}
+                    disabled={busy}
+                  >
+                    Corriger les salons
+                  </ConfirmButton>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </TabPane>
+
+      <TabPane id="cas">
+        <section aria-labelledby="automod-cas" className={CARD}>
+          <h2 id="automod-cas" className="m-0 mb-3 text-lg font-semibold">
+            Cas ouverts
+          </h2>
+          {cases.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Aucun cas ouvert.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Cas automod en attente de décision</caption>
+                <thead className="text-muted">
+                  <tr className="border-b border-line">
+                    <th scope="col" className={TH}>Membre</th>
+                    <th scope="col" className={TH}>Ouvert le</th>
+                    {canAct && <th scope="col" className={TH}>Décision</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cases.map(c => (
+                    <tr key={c.id} className="border-b border-line/60 last:border-b-0">
+                      <td className="px-4 py-3 font-medium">{c.username}</td>
+                      <td className="px-4 py-3 text-muted">{c.opened_at ? formatDate(c.opened_at) : "—"}</td>
+                      {canAct && (
+                        <td className="flex gap-2 px-4 py-3">
+                          <ConfirmButton
+                            danger={false}
+                            question={`Lever le mute de ${c.username} ?`}
+                            onConfirm={() => decide(c, "lift")}
+                            disabled={busy}
+                          >
+                            Lever le mute
+                          </ConfirmButton>
+                          <ConfirmButton
+                            question={`Exclure ${c.username} du serveur ?`}
+                            onConfirm={() => decide(c, "kick")}
+                            disabled={busy}
+                          >
+                            Exclure
+                          </ConfirmButton>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </TabPane>
+
+      <TabPane id="journal">
+        <section aria-labelledby="automod-journal" className={CARD}>
+          <h2 id="automod-journal" className="m-0 mb-3 text-lg font-semibold">
+            Journal récent
+          </h2>
+          {logs.length === 0 ? (
+            <p className="m-0 text-sm text-muted">Aucune infraction enregistrée.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Dernières infractions détectées</caption>
+                <thead className="text-muted">
+                  <tr className="border-b border-line">
+                    <th scope="col" className={TH}>Membre</th>
+                    <th scope="col" className={TH}>Motif</th>
+                    <th scope="col" className={TH}>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logs.map(l => (
+                    <tr key={l.id} className="border-b border-line/60 last:border-b-0">
+                      <td className="px-4 py-3 font-medium">{l.username}</td>
+                      <td className="px-4 py-3 text-muted">{l.reason}</td>
+                      <td className="px-4 py-3 text-muted">{l.created_at ? formatDate(l.created_at) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </TabPane>
     </div>
   )
 }

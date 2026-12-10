@@ -1,6 +1,7 @@
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { AutomodPanel } from "@/components/admin/automod-panel"
 import { ModerationSuitePanel } from "@/components/admin/moderation-suite-panel"
+import { AdminTabs } from "@/components/admin/tabs"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { CRASH_MESSAGE } from "@/lib/crash-message"
@@ -21,12 +22,22 @@ export default async function AdminAutomodPage() {
     getMemberChecks(gate.token),
   ])
 
+  const toDecide = (cases?.cases.length ?? 0) + (appeals?.appeals.length ?? 0) + (checks?.checks.length ?? 0)
+
   return (
     <div className="grid gap-6">
       <SectionHeading
         as="h1"
         title="Automod"
-        sub="Suppression automatique des infractions ; au seuil, mute et ticket pour que le staff décide. Plus bas : rapport de la semaine, comptes à vérifier et contestations."
+        sub="Suppression automatique des infractions ; au seuil, mute et ticket pour que le staff décide. Les cas à trancher, le journal et le rapport ont leur onglet."
+      />
+      <AdminTabs
+        tabs={[
+          { id: "reglages", label: "Réglages" },
+          { id: "cas", label: toDecide > 0 ? `Cas ouverts (${toDecide})` : "Cas ouverts" },
+          { id: "journal", label: "Journal" },
+          { id: "rapport", label: "Rapport de la semaine" },
+        ]}
       />
       {config ? (
         <AutomodPanel

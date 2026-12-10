@@ -224,6 +224,15 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     expect(screen.getByText(/réglages de l’automod sont injoignables/).textContent).toContain(CRASH_MESSAGE)
   })
 
+  it("automod : quatre onglets, le nombre à trancher sur « Cas ouverts »", async () => {
+    api.getAutomodCases.mockResolvedValue({ cases: [{ id: 1 }, { id: 2 }] })
+    api.getModerationAppeals.mockResolvedValue({ appeals: [{ id: 3, username: "Zoé", reason: "r", opened_at: null }] })
+    render(await AutomodPage())
+    const tabs = within(screen.getByRole("navigation", { name: "Onglets de la page" })).getAllByRole("link")
+    expect(tabs.map(a => a.textContent)).toEqual(["Réglages", "Cas ouverts (3)", "Journal", "Rapport de la semaine"])
+    expect(screen.getByText("Zoé").closest("[hidden]")).not.toBeNull()
+  })
+
   it("analytique : indicateurs ; API muette → erreur", async () => {
     api.getAnalytics.mockResolvedValue({
       actions_14d: [{ date: "2026-11-20", label: "11-20", warn: 2, kick: 0, ban: 1, timeout: 0 }],

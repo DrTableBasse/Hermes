@@ -153,7 +153,8 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
             : (item.resolved?.name ?? saved)
 
   return (
-    <form id={`setting-${item.key}`} onSubmit={onSubmit} noValidate className="grid scroll-mt-24 gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+    <form id={`setting-${item.key}`} onSubmit={onSubmit} noValidate className="grid scroll-mt-24 gap-2 border-b border-line/60 py-4 last:border-b-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-x-8">
+      <div className="grid content-start gap-1">
       <div className="flex flex-wrap items-center gap-2">
         {readOnly || checklist ? (
           <span id={labelId} className="font-semibold">
@@ -170,6 +171,8 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
       <p className="m-0 text-sm text-muted">
         Actuel : <span className={missing ? "text-orange" : "text-msg"}>{currentText}</span>
       </p>
+      </div>
+      <div className="grid content-start gap-2">
       {readOnly ? (
         <p className="m-0 text-sm text-muted">
           Réservé aux administrateurs : ce rôle donne des droits (site ou commandes du bot).
@@ -276,6 +279,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
       {item.key === "staff_roles" && <ForumsResync blocked={!unchanged} />}
       </>
       )}
+      </div>
     </form>
   )
 }
