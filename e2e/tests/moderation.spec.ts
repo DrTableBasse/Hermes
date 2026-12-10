@@ -206,6 +206,7 @@ test("couper une commande : refus puis succès", async ({ as, bot, db }) => {
   await toggle.click()
   await expect(alerte(page)).toContainText("/portefeuille : ")
   await expect(toggle).toHaveAttribute("aria-checked", "true")
+  expect(await echecs(db, "command_toggle")).toBe(1)
 
   await bot.answer("POST", "^/commands/toggle$", { body: { success: true } })
   await toggle.click()

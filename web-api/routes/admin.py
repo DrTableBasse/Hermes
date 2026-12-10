@@ -236,15 +236,20 @@ async def toggle_command(body: CommandToggle, user: dict = Depends(get_current_u
     except (KeyError, ValueError, TypeError) as e:
         raise HTTPException(status_code=400, detail=f"Invalid moderator_id in token: {e}")
     guild_id_str = os.getenv('GUILD_ID', '')
-    result = await _bot('post', '/commands/toggle', json={
-        **body.model_dump(),
-        "moderator_id": moderator_id,
-        "guild_id": int(guild_id_str) if guild_id_str else None,
-    })
-    await _log('command_toggle', moderator_id, details={
-        "command_name": body.command_name,
-        "enabled":      body.enabled,
-    })
+    details = {"command_name": body.command_name, "enabled": body.enabled}
+    try:
+        result = await _bot('post', '/commands/toggle', json={
+            **body.model_dump(),
+            "moderator_id": moderator_id,
+            "guild_id": int(guild_id_str) if guild_id_str else None,
+        })
+        # Le bot répond 200 avec ``success: false`` quand l'écriture a échoué.
+        if not result.get("success"):
+            raise HTTPException(status_code=502, detail="Hermes n'a pas enregistré le changement")
+    except Exception as exc:
+        await _log_failure('command_toggle', moderator_id, exc, details=details)
+        raise
+    await _log('command_toggle', moderator_id, details=details)
     return result
 
 
