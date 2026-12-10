@@ -118,7 +118,13 @@ test("s'inscrire à un événement, avec refus", async ({ as, bot }) => {
   await expect(page.getByRole("main").getByRole("alert")).toContainText("L'événement est complet.")
 
   await bot.answer("POST", "^/community-events/9001/signup$", { body: { status: "ok" } })
-  await page.getByRole("button", { name: "Peut-être" }).click()
+  // L'ancien message s'efface dès le clic : c'est la réponse du serveur qui prouve le succès.
+  const [reponse] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/community-events/9001/signup")),
+    page.getByRole("button", { name: "Peut-être" }).click(),
+  ])
+  expect(reponse.status()).toBe(200)
+  await expect(page.getByRole("button", { name: "Peut-être" })).toBeEnabled()
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0)
   await expect
     .poll(async () => (await bot.calls()).filter((c) => c.path === "/community-events/9001/signup").map((c) => c.body))

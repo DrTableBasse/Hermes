@@ -2,8 +2,9 @@
 import { expect, test } from "../support/fixtures"
 
 const BOT = "http://127.0.0.1:3101"
-const send = (method: string, path: string, body?: unknown) =>
-  fetch(`${BOT}${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+const JETON = { authorization: "Bearer e2e-jeton" }
+const send = (method: string, path: string, body?: unknown, headers: Record<string, string> = JETON) =>
+  fetch(`${BOT}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
 
 const refused = [
   ["chemin inconnu", "POST", "/shop/inconnu", { user_id: 1 }, "chemin"],
@@ -26,6 +27,22 @@ for (const [name, method, path, body, reason] of refused) {
   })
 }
 
+const incompletes = [
+  ["jeton absent", "POST", "/games/reload", {}, "jeton"],
+  ["paramètre d'adresse absent", "GET", "/shop/events", JETON, "user_id"],
+] as const
+
+for (const [name, method, path, headers, reason] of incompletes) {
+  test(`refuse : ${name}`, async ({ bot }) => {
+    await bot.answer(method, `^${path}$`, { body: { status: "ok" } })
+    const res = await send(method, path, undefined, headers)
+    const calls = await bot.calls()
+    await bot.reset() // l'appel fautif est voulu
+    expect(res.status).toBe(599)
+    expect(calls[0].invalid).toContain(reason)
+  })
+}
+
 test("accepte une requête conforme", async ({ bot }) => {
   await bot.answer("POST", "^/shop/buy$", { body: { status: "bought" } })
   await bot.answer("POST", "^/community-events/announce-channel$", { body: { status: "ok" } })
@@ -37,7 +54,7 @@ test("accepte une requête conforme", async ({ bot }) => {
 
 test("un identifiant Discord reçu en nombre garde tous ses chiffres", async ({ bot }) => {
   await bot.answer("POST", "^/shop/buy$", { body: { status: "bought" } })
-  await fetch(`${BOT}/shop/buy`, { method: "POST", body: '{"user_id": 900000000000000001, "item_id": 2}' })
+  await fetch(`${BOT}/shop/buy`, { method: "POST", headers: JETON, body: '{"user_id": 900000000000000001, "item_id": 2}' })
   expect((await bot.calls())[0].body).toEqual({ user_id: "900000000000000001", item_id: 2 })
 })
 

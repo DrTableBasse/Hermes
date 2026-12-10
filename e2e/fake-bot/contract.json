@@ -39,7 +39,10 @@
     {
       "method": "PUT",
       "path": "/warns/{warn_id}",
-      "body": null
+      "body": null,
+      "query": [
+        "reason"
+      ]
     },
     {
       "method": "POST",
@@ -74,7 +77,10 @@
     {
       "method": "POST",
       "path": "/moderation/unban",
-      "body": null
+      "body": null,
+      "query": [
+        "user_id"
+      ]
     },
     {
       "method": "POST",
@@ -95,7 +101,10 @@
     {
       "method": "POST",
       "path": "/moderation/untimeout",
-      "body": null
+      "body": null,
+      "query": [
+        "user_id"
+      ]
     },
     {
       "method": "GET",
@@ -230,7 +239,10 @@
     {
       "method": "GET",
       "path": "/discord/roles/permissions",
-      "body": null
+      "body": null,
+      "query": [
+        "actor_id"
+      ]
     },
     {
       "method": "PATCH",
@@ -315,7 +327,10 @@
     {
       "method": "GET",
       "path": "/discord/channels/tree",
-      "body": null
+      "body": null,
+      "query": [
+        "actor_id"
+      ]
     },
     {
       "method": "PATCH",
@@ -677,7 +692,10 @@
     {
       "method": "GET",
       "path": "/shop/events",
-      "body": null
+      "body": null,
+      "query": [
+        "user_id"
+      ]
     },
     {
       "method": "POST",
@@ -744,7 +762,10 @@
     {
       "method": "GET",
       "path": "/live-alerts/twitch-search",
-      "body": null
+      "body": null,
+      "query": [
+        "q"
+      ]
     },
     {
       "method": "POST",

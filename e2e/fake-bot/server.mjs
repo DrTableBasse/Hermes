@@ -10,9 +10,14 @@ const ROUTES = JSON.parse(readFileSync(new URL("./contract.json", import.meta.ur
 }))
 
 /** Pourquoi le vrai bot refuserait cette requête, ou `null`. */
-const breach = (method, path, raw) => {
+const breach = (method, url, raw, authorization) => {
+  const path = url.pathname
   const route = ROUTES.find((r) => r.method === method && r.pattern.test(path))
   if (!route) return `chemin absent du contrat : ${method} ${path}`
+  // La sonde de santé est la seule route ouverte du vrai bot.
+  if (path !== "/health" && authorization !== "Bearer e2e-jeton") return "jeton absent ou faux"
+  const absent = (route.query ?? []).filter((name) => !url.searchParams.has(name))
+  if (absent.length) return `paramètres d'adresse manquants : ${absent.join(", ")}`
   if (!raw.length) return route.body && !route.body.optional ? "corps absent" : null
   const body = json(raw)
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "corps qui n'est pas un objet JSON"
@@ -79,7 +84,7 @@ createServer(async (req, res) => {
   const call = { method: req.method, path: url.pathname, query: url.search, body: raw.length ? json(raw) : null }
   const matches = (a) => a.method === req.method && new RegExp(a.path).test(url.pathname)
   const answer = answers.find(matches) ?? DEFAULTS.find(matches)
-  const invalid = breach(req.method, url.pathname, raw)
+  const invalid = breach(req.method, url, raw, req.headers.authorization)
   // La sonde de santé revient sans cesse : elle n'apprend rien aux tests.
   if (url.pathname !== "/health") calls.push({ ...call, ...(invalid && { invalid }), ...(!answer && { unknown: true }) })
   if (invalid) return send(res, 599, { detail: `faux bot : ${invalid}` })

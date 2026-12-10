@@ -85,10 +85,12 @@ async function visit(page: Page, url: string, issue: Issue) {
 
 // Les parcours d'avant ont journalisé des refus voulus, dont les motifs ressemblent aux encarts de panne :
 // le tour part d'un journal vide.
+let debut: Date
 test.beforeAll(async () => {
   const db = new pg.Client({ host: "127.0.0.1", port: 3102, user: "hermes", password: "e2e", database: "hermes" })
   await db.connect()
   await db.query("DELETE FROM audit_events")
+  debut = (await db.query("SELECT NOW() AS now")).rows[0].now
   await db.end()
 })
 
@@ -107,6 +109,14 @@ for (const route of ADMIN_PAGES) {
     await visit(await as("delegue" satisfies Role), route, route === "/admin/streamers" ? "ok" : "refus")
   })
 }
+
+// Une page rendue sur le serveur peut avaler une erreur de web-api et répondre 200 avec un bloc en moins.
+test("aucune erreur de web-api pendant le tour", async ({ db }) => {
+  // Le journal des requêtes s'écrit par lots toutes les 2 s.
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  const erreurs = await db.query("SELECT DISTINCT method, path, status FROM site_requests WHERE status >= 500 AND occurred_at >= $1", [debut])
+  expect(erreurs.rows).toEqual([])
+})
 
 test("un encart d'erreur fait échouer le tour", async ({ as, bot }) => {
   test.fail()

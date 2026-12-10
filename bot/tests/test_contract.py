@@ -28,6 +28,11 @@ def test_optional_body_is_marked():
     assert body == {"required": [], "properties": ["category_id"], "optional": True}
 
 
+def test_required_query_parameters_are_listed():
+    assert _route("GET", "/shop/events")["query"] == ["user_id"]
+    assert "query" not in _route("POST", "/games/reload")
+
+
 def test_route_without_body():
     assert _route("POST", "/games/reload")["body"] is None
 
