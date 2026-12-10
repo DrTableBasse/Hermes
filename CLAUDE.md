@@ -16,7 +16,17 @@ Bot-specific conventions (cog pattern, DB rules, startup order, logging) live in
 cd web && npm test && npm run lint     # vitest + ESLint (site)
 cd bot && pytest                       # requirements-dev.txt
 cd web-api && pytest                   # requirements-dev.txt
+sh e2e/run.sh                          # parcours Playwright du site (Docker et Node sur le PC)
 ```
+
+### Tests de bout en bout (`e2e/`)
+
+Design : `docs/superpowers/specs/2026-12-08-tests-e2e-design.md`. Pile jetable `hermes-e2e` (db, web, web-api, faux bot) sur `http://localhost:3100`, détruite à la fin (`KEEP=1` la garde) ; ni le `.env` ni `compose.yml` ne sont lus. `sh e2e/run.sh <filtre>` ne lance qu'une partie et saute la couverture.
+
+- **Une nouvelle route de web-api qui modifie quelque chose demande un cas de bout en bout, ou une exemption motivée dans `e2e/exemptions.json`** : sinon la suite entière échoue. Après l'ajout, régénérer `e2e/routes.json` (`cd web-api && python -m scripts.export_routes`, un test le vérifie).
+- **Une route de l'API interne du bot** ajoutée ou changée : régénérer `e2e/fake-bot/contract.json` (`cd bot && python -m scripts.export_contract`). Le faux bot refuse tout appel hors contrat ou sans réponse déclarée (`e2e/fake-bot/reponses/`, ou `bot.answer` dans le test).
+- Vérifier l'effet : base et `audit_events` quand web-api écrit ; requête reçue par le faux bot **et** message affiché, succès et refus, quand l'action est relayée. Données inventées seulement (dépôt public).
+- Les noms accessibles se comparent par sous-chaîne (« Activer » est dans « Désactiver ») : `exact: true` au besoin. Les tests partagent une base : remettre ce qu'on change.
 
 ---
 
