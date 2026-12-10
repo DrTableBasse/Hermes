@@ -25,9 +25,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   return (
     <main className="relative pt-10 pb-24">
-      <div className="relative mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-8 px-6">
+      <div className="relative mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] items-start gap-6 px-6 min-[900px]:grid-cols-[232px_minmax(0,1fr)] min-[900px]:gap-10">
         <AdminNav permissions={gate.permissions} />
-        {children}
+        <div className="min-w-0">{children}</div>
       </div>
     </main>
   )

@@ -37,6 +37,23 @@ export const ADMIN_SECTIONS = [
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 
+/** Familles de la barre latérale, dans l'ordre d'affichage ; chaque section appartient à une seule. */
+export const ADMIN_FAMILIES: ReadonlyArray<{ label: string; hrefs: readonly AdminSection["href"][] }> = [
+  { label: "Accueil", hrefs: ["/admin", "/admin/analytique"] },
+  { label: "Modération", hrefs: ["/admin/moderation", "/admin/automod", "/admin/tickets", "/admin/galerie"] },
+  { label: "Communauté", hrefs: ["/admin/quetes", "/admin/evenements", "/admin/boutique", "/admin/jeux", "/admin/streamers"] },
+  { label: "Site", hrefs: ["/admin/contenus", "/admin/etat-major"] },
+  { label: "Serveur Discord", hrefs: ["/admin/salons", "/admin/roles", "/admin/regles", "/admin/commandes", "/admin/permissions"] },
+  { label: "Système", hrefs: ["/admin/reglages", "/admin/acces", "/admin/journal"] },
+]
+
+/** Familles avec les seules sections que ces droits ouvrent ; une famille vide disparaît. */
+export function allowedFamilies(permissions: readonly string[]): { label: string; sections: AdminSection[] }[] {
+  const allowed = new Map(allowedSections(permissions).map(s => [s.href as string, s]))
+  return ADMIN_FAMILIES.map(f => ({ label: f.label, sections: f.hrefs.flatMap(href => allowed.get(href) ?? []) }))
+    .filter(f => f.sections.length > 0)
+}
+
 /** Droits dont l'un suffit à ouvrir la section. */
 export function sectionPermissions(section: AdminSection): readonly SitePermission[] {
   return "alsoBy" in section ? [section.permission, ...section.alsoBy] : [section.permission]
