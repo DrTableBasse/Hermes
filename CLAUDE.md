@@ -19,6 +19,10 @@ cd web-api && pytest                   # requirements-dev.txt
 sh e2e/run.sh                          # parcours Playwright du site (Docker et Node sur le PC)
 ```
 
+### Versions des bibliothèques
+
+Tout est figé, pour que les tests et la production tournent avec les mêmes versions : `requirements.txt` et `constraints.txt` (dépendances indirectes) de `bot/` et `web-api/`, `package-lock.json` pour le site et `e2e/`. Ne jamais remettre de `>=`. Mettre à jour : changer les versions, reconstruire les images, régénérer `constraints.txt` (`pip list --format=freeze` dans un `python:3.11-slim` neuf), rejouer les quatre suites. discord.py n'est exercé que par `cd bot && pytest` : les tests de bout en bout remplacent le bot.
+
 ### Tests de bout en bout (`e2e/`)
 
 Design : `docs/superpowers/specs/2026-12-08-tests-e2e-design.md`. Pile jetable `hermes-e2e` (db, web, web-api, faux bot) sur `http://localhost:3100`, détruite à la fin (`KEEP=1` la garde ; un nouveau lancement refuse tant qu'elle existe) ; ni le `.env` ni `compose.yml` ne sont lus. `sh e2e/run.sh <filtre>` ne lance qu'une partie et saute la couverture.

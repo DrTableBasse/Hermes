@@ -1,5 +1,3 @@
-from fastapi.routing import APIRoute
-
 import journal_registry
 from journal_registry import CLASSES, is_gestion
 
@@ -8,7 +6,9 @@ MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 
 def test_every_mutating_route_classified():
     from main import app
-    mutating = {(m, r.path) for r in app.routes if isinstance(r, APIRoute) for m in r.methods if m in MUTATING}
+    # Lu dans le schéma : depuis FastAPI 0.1xx, ``app.routes`` ne liste plus les routes des routeurs inclus.
+    mutating = {(m.upper(), path) for path, operations in app.openapi()["paths"].items()
+                for m in operations if m.upper() in MUTATING}
     assert mutating - CLASSES.keys() == set()
     assert CLASSES.keys() - mutating == set()  # pas d'entrée morte
 

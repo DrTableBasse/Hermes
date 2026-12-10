@@ -4,8 +4,8 @@
 #   vuln     CVE HIGH/CRITICAL, corrigées ou non ; SBOM CycloneDX (vulnérabilités incluses)
 #   secret   toutes sévérités, en complément de gitleaks
 #   license  inventaire informatif : seule une erreur de scan fait échouer
-# Angle mort : les requirements.txt non figés (>=) ne sont pas résolus ; les
-# dépendances Python ne sont couvertes que par le scan des images.
+# Les requirements.txt sont figés (==) et lus ici ; les dépendances indirectes
+# (constraints.txt) ne sont couvertes que par le scan des images.
 # usage : ci/trivy-fs.sh vuln|secret|license
 set -eu
 mode=${1:-}

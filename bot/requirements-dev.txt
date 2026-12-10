@@ -1,3 +1,4 @@
-pytest>=8
+-c constraints.txt
+pytest==9.2.0
 # Client du TestClient de Starlette (tests de bot/api.py), comme côté web-api.
-httpx>=0.27.0
+httpx==0.29.0
