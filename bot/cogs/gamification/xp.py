@@ -1,6 +1,7 @@
 """XP et système de niveaux."""
 import os
 import time
+import datetime
 import logging
 import discord
 from discord import app_commands
@@ -10,6 +11,7 @@ from utils.database import xp_manager, db_manager, streak_manager, notification_
 from utils.command_manager import command_enabled
 from utils.grades import grade_for_level, next_grade, load_grades, color_to_int, progress
 from utils.embed_style import hermes_embed, leaderboard_embed, progress_bar, Colors
+from utils.tenure import PARIS
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +23,10 @@ _last_message_reward: dict[int, float] = {}  # en mémoire : repart de zéro au 
 class XPCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.weekly_reset.start()
+        self.period_reset.start()
 
     def cog_unload(self):
-        self.weekly_reset.cancel()
+        self.period_reset.cancel()
 
     async def award_xp(self, user_id: int, amount: int, source: str = '',
                         channel: discord.TextChannel | None = None):
@@ -180,15 +182,20 @@ class XPCog(commands.Cog):
         embed = leaderboard_embed("Classement XP", entries, icon="⚡")
         await interaction.response.send_message(embed=embed)
 
-    @tasks.loop(hours=168)
-    async def weekly_reset(self):
-        from datetime import date
-        today = date.today()
-        if today.weekday() == 0:
-            await db_manager.execute(
-                "UPDATE user_xp SET weekly_xp = 0, week_start = $1", today
-            )
-            logger.info("Weekly XP reset done")
+    async def _reset_periods(self):
+        try:
+            await xp_manager.reset_periods()
+        except Exception as e:
+            logger.error("Remise à zéro de l'XP de la période : %s", e, exc_info=True)
+
+    @tasks.loop(time=datetime.time(0, 1, tzinfo=PARIS))
+    async def period_reset(self):
+        await self._reset_periods()
+
+    @period_reset.before_loop
+    async def _catch_up(self):
+        await self.bot.wait_until_ready()
+        await self._reset_periods()  # bot arrêté à minuit : rattrapage au démarrage
 
 
 async def setup(bot):

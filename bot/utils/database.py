@@ -3,7 +3,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
@@ -249,10 +249,11 @@ class XPManager:
 
     async def add_xp(self, user_id: int, amount: int) -> dict:
         """Add XP to user, return {new_xp, new_level, leveled_up}."""
+        today = streak_day()
         await self.db.execute("""
-            INSERT INTO user_xp (user_id) VALUES ($1)
+            INSERT INTO user_xp (user_id, week_start, month_start) VALUES ($1, $2, $3)
             ON CONFLICT (user_id) DO NOTHING
-        """, user_id)
+        """, user_id, today - timedelta(days=today.weekday()), today.replace(day=1))
 
         row = await self.db.fetchrow("SELECT * FROM user_xp WHERE user_id = $1", user_id)
         old_level = row['current_level'] if row else 1
@@ -276,6 +277,15 @@ class XPManager:
             )
 
         return {'new_xp': new_xp, 'new_level': new_level, 'leveled_up': new_level > old_level, 'old_level': old_level}
+
+    async def reset_periods(self) -> None:
+        """Remet à zéro les compteurs de la semaine et du mois restés sur une période passée (jour de Paris).
+        Sans effet une seconde fois : peut être appelé à tout moment."""
+        today = streak_day()
+        await self.db.execute("UPDATE user_xp SET weekly_xp = 0, week_start = $1 WHERE week_start < $1",
+                              today - timedelta(days=today.weekday()))
+        await self.db.execute("UPDATE user_xp SET monthly_xp = 0, month_start = $1 WHERE month_start < $1",
+                              today.replace(day=1))
 
     async def get_user_xp(self, user_id: int) -> Optional[Dict]:
         return await self.db.fetchrow("SELECT * FROM user_xp WHERE user_id = $1", user_id)

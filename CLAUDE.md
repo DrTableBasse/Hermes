@@ -164,7 +164,7 @@ Règle de droits : le locataire et ses invités ne reçoivent jamais que `view_c
 
 ## Statistiques : une seule forme partout
 
-Temps vocal : « 3 h 05 » (`formatVoice` côté site, `voice_time` côté bot, même forme dans web-api). Séries : toujours les deux, « Série en vocal » et « Série en messages », unité « j ». Une série rompue est remise à 0 en base (`StreakManager.expire_broken`, au démarrage et à 00:02, jour de Paris ; le protège-série laisse un jour à la série vocale) : les lecteurs lisent `current_streak` tel quel.
+XP de la semaine et du mois : remises à zéro à 00:01 (Paris) et au démarrage, dès que la période stockée est passée (`XPManager.reset_periods`). Temps vocal : « 3 h 05 » (`formatVoice` côté site, `voice_time` côté bot, même forme dans web-api). Séries : toujours les deux, « Série en vocal » et « Série en messages », unité « j ». Une série rompue est remise à 0 en base (`StreakManager.expire_broken`, au démarrage et à 00:02, jour de Paris ; le protège-série laisse un jour à la série vocale) : les lecteurs lisent `current_streak` tel quel.
 
 ---
 
