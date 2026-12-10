@@ -83,3 +83,44 @@ def test_commentaires_brouillon_lisibles_auteur_redacteurs_admin(client, fake_db
 
 def test_commentaires_article_inexistant(client, fake_db):
     assert client.get("/comments/article/404").status_code == 404
+
+
+# ── Écrire et voter : mêmes droits que lire ──────────────────────────────────
+
+def _inserts(fake_db):
+    return [c for c in fake_db.calls if "INSERT INTO" in c[1].upper()]
+
+
+def _article(fake_db, published=True, exists=True):
+    fake_db.on("SELECT author_id, published FROM articles",
+               {"author_id": 5, "published": published} if exists else None)
+
+
+@pytest.mark.parametrize("published, exists", [(False, True), (True, False)])
+def test_commenter_un_brouillon_d_autrui_ou_un_article_absent_refuse(client, fake_db, as_user, published, exists):
+    _article(fake_db, published, exists)
+    as_user("6")
+    assert client.post("/comments", json={"article_id": 9, "content": "x"}).status_code == 404
+    assert _inserts(fake_db) == []
+
+
+def test_repondre_a_un_commentaire_absent_de_cet_article_refuse(client, fake_db, as_user):
+    _article(fake_db)
+    as_user("6")
+    assert client.post("/comments", json={"article_id": 9, "content": "x", "parent_id": 77}).status_code == 404
+    assert _inserts(fake_db) == []
+
+
+def test_voter_sur_le_commentaire_d_un_brouillon_d_autrui_refuse(client, fake_db, as_user):
+    _article(fake_db, published=False)
+    fake_db.on("SELECT article_id FROM article_comments", 9)
+    as_user("6")
+    assert client.post("/comments/1/vote").status_code == 404
+    assert _inserts(fake_db) == []
+
+
+def test_voter_sur_un_article_publie_reste_permis(client, fake_db, as_user):
+    _article(fake_db)
+    fake_db.on("SELECT article_id FROM article_comments", 9)
+    as_user("6")
+    assert client.post("/comments/1/vote").json() == {"voted": True}

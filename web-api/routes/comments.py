@@ -32,10 +32,9 @@ def _comment(row) -> dict:
     return comment
 
 
-@router.get("/article/{article_id}")
-async def get_comments(article_id: int, user: Optional[dict] = Depends(get_optional_user)):
-    # Brouillon : commentaires lisibles par l'auteur, les rédacteurs et les admins seulement
-    # (constat M8) ; sinon 404, comme l'article lui-même.
+async def _visible_article(article_id: int, user: Optional[dict]) -> None:
+    """Brouillon : commentaires réservés à l'auteur, aux rédacteurs et aux admins (constat M8) ;
+    sinon 404, comme l'article lui-même. Vaut pour lire, écrire et voter."""
     article = await db.fetchrow(
         "SELECT author_id, published FROM articles WHERE id = $1", article_id)
     if not article:
@@ -47,6 +46,11 @@ async def get_comments(article_id: int, user: Optional[dict] = Depends(get_optio
         )
         if not allowed:
             raise HTTPException(404, "Article introuvable")
+
+
+@router.get("/article/{article_id}")
+async def get_comments(article_id: int, user: Optional[dict] = Depends(get_optional_user)):
+    await _visible_article(article_id, user)
     rows = await db.fetch(_SELECT + "WHERE c.article_id = $1 ORDER BY c.created_at ASC", article_id)
     return {"comments": [_comment(r) for r in rows]}
 
@@ -56,6 +60,10 @@ async def create_comment(body: CommentCreate, user: dict = Depends(get_current_u
     if not body.content.strip():
         raise HTTPException(400, "Commentaire vide")
     content = body.content.strip()[:2000]
+    await _visible_article(body.article_id, user)
+    if body.parent_id is not None and not await db.fetchval(
+            "SELECT 1 FROM article_comments WHERE id = $1 AND article_id = $2", body.parent_id, body.article_id):
+        raise HTTPException(404, "Commentaire introuvable")
     comment_id = await db.fetchval("""
         INSERT INTO article_comments (article_id, user_id, content, parent_comment_id)
         VALUES ($1, $2, $3, $4) RETURNING id
@@ -82,8 +90,10 @@ async def delete_comment(comment_id: int, user: dict = Depends(get_current_user)
 @router.post("/{comment_id}/vote")
 async def vote_comment(comment_id: int, user: dict = Depends(get_current_user)):
     user_id = int(user['sub'])
-    if not await db.fetchval("SELECT 1 FROM article_comments WHERE id=$1", comment_id):
+    article_id = await db.fetchval("SELECT article_id FROM article_comments WHERE id=$1", comment_id)
+    if article_id is None:
         raise HTTPException(404, "Commentaire introuvable")
+    await _visible_article(article_id, user)
     if await db.fetchval(
             "DELETE FROM comment_votes WHERE comment_id=$1 AND user_id=$2 RETURNING 1", comment_id, user_id):
         return {"voted": False}
