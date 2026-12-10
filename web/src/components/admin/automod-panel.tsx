@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { FIELD, LABEL, adminErrorText } from "./form"
 import { SettingRow } from "./setting-row"
-import { TabPane } from "./tabs"
+import { TabPane, decided } from "./tabs"
 
 type Props = {
   config: AutomodConfig
@@ -118,6 +118,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
         return
       }
       setCases(list => list.filter(x => x.id !== c.id))
+      decided()
     })
 
   const audit = () =>
@@ -238,25 +239,23 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
           <h2 id="automod-role" className="m-0 mb-3 text-lg font-semibold">
             Rôle de mute et journal
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <label htmlFor="automod-mute-role" className={LABEL}>Rôle attribué aux mutés</label>
-              <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={FIELD}>
+          <div className="max-w-2xl">
+            <SettingRow label="Rôle attribué aux mutés" htmlFor="automod-mute-role">
+              <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={cn(FIELD, "w-64")}>
                 <option value="">Aucun</option>
                 {roles.map(x => (
                   <option key={x.id} value={x.id}>{x.name}</option>
                 ))}
               </select>
-            </div>
-            <div className="grid gap-1.5">
-              <label htmlFor="automod-log-channel" className={LABEL}>Salon du journal</label>
-              <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={FIELD}>
+            </SettingRow>
+            <SettingRow label="Salon du journal" htmlFor="automod-log-channel">
+              <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={cn(FIELD, "w-64")}>
                 <option value="">Aucun</option>
                 {textChannels.map(x => (
                   <option key={x.id} value={x.id}>{`#${x.name}`}</option>
                 ))}
               </select>
-            </div>
+            </SettingRow>
           </div>
           {canEdit && (
             <button

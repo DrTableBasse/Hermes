@@ -15,6 +15,7 @@ export function AdminNav({ permissions }: { permissions: readonly string[] }) {
   const pathname = (usePathname() ?? "").replace(/^\/fr(?=\/|$)/, "") || "/"
   // Page sur laquelle le menu a été ouvert : changer de page le referme.
   const [openedOn, setOpenedOn] = useState<string | null>(null)
+  if (openedOn !== null && openedOn !== pathname) setOpenedOn(null)
   const open = openedOn === pathname
   return (
     <nav aria-label="Administration" className="grid gap-3 min-[900px]:rounded-2xl min-[900px]:bg-panel min-[900px]:p-3">

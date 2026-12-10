@@ -7,7 +7,7 @@ import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText } from "./form"
-import { TabPane } from "./tabs"
+import { TabPane, decided } from "./tabs"
 
 type Props = {
   report: ModerationReport | null
@@ -73,6 +73,7 @@ export function ModerationSuitePanel({ report, appeals: initialAppeals, checks: 
         return
       }
       setAppeals(list => list.filter(x => x.id !== a.id))
+      decided()
     })
 
   const decideCheck = (c: MemberCheck, action: "approve" | "kick") =>
@@ -83,6 +84,7 @@ export function ModerationSuitePanel({ report, appeals: initialAppeals, checks: 
         return
       }
       setChecks(list => list.filter(x => x.id !== c.id))
+      decided()
     })
 
   return (

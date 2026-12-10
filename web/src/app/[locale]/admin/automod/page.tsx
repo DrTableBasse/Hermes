@@ -34,7 +34,7 @@ export default async function AdminAutomodPage() {
       <AdminTabs
         tabs={[
           { id: "reglages", label: "Réglages" },
-          { id: "cas", label: toDecide > 0 ? `Cas ouverts (${toDecide})` : "Cas ouverts" },
+          { id: "cas", label: "Cas ouverts", count: toDecide },
           { id: "journal", label: "Journal" },
           { id: "rapport", label: "Rapport de la semaine" },
         ]}

@@ -1,7 +1,7 @@
 "use client"
 
-import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { useEffect, useState } from "react"
 import { cn } from "@/lib/cn"
 
 /** Onglets connus, le premier étant celui par défaut. */
@@ -15,24 +15,39 @@ function useTab(): TabId | null {
   return IDS.find(id => id === params.get("onglet")) ?? IDS[0]
 }
 
-export function AdminTabs({ tabs }: { tabs: { id: TabId; label: string }[] }) {
+const DECIDED = "admin:tranche"
+
+/** Un cas vient d'être tranché : le compteur de l'onglet diminue sans recharger la page. */
+export const decided = () => window.dispatchEvent(new Event(DECIDED))
+
+export function AdminTabs({ tabs }: { tabs: { id: TabId; label: string; count?: number }[] }) {
   const current = useTab()
+  const [done, setDone] = useState(0)
+  useEffect(() => {
+    const add = () => setDone(n => n + 1)
+    window.addEventListener(DECIDED, add)
+    return () => window.removeEventListener(DECIDED, add)
+  }, [])
   return (
     <nav aria-label="Onglets de la page" className="flex gap-6 overflow-x-auto border-b border-line">
       {tabs.map(t => (
-        <Link
+        // Pas de `Link` : tout le contenu est déjà là, recharger la page serveur serait lent et risqué.
+        <a
           key={t.id}
           href={`?onglet=${t.id}`}
-          prefetch={false}
-          scroll={false}
+          onClick={e => {
+            if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return
+            e.preventDefault()
+            window.history.pushState(null, "", `?onglet=${t.id}`)
+          }}
           aria-current={current === t.id ? "page" : undefined}
           className={cn(
             "shrink-0 border-b-2 py-2.5 text-sm font-semibold whitespace-nowrap",
             current === t.id ? "border-violet text-fg" : "border-transparent text-muted hover:text-fg",
           )}
         >
-          {t.label}
-        </Link>
+          {t.count !== undefined && t.count > done ? `${t.label} (${t.count - done})` : t.label}
+        </a>
       ))}
     </nav>
   )

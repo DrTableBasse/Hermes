@@ -43,5 +43,9 @@ describe("barre latérale de l’administration", () => {
     path.value = "/admin/tickets"
     view.rerender(<AdminNav permissions={ALL} />)
     expect(menu.getAttribute("aria-expanded")).toBe("false")
+    // Revenir sur la page où il avait été ouvert (lien hors du menu) ne le rouvre pas.
+    path.value = "/admin"
+    view.rerender(<AdminNav permissions={ALL} />)
+    expect(menu.getAttribute("aria-expanded")).toBe("false")
   })
 })
