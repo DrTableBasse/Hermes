@@ -80,6 +80,7 @@ async def on_ready():
         validate_config()
     except ValueError as e:
         console.print(f"[red]❌ Config: {e}[/red]")
+        logger.error("Démarrage interrompu, configuration : %s", e)
         return
 
     GUILD_ID = int(os.getenv('GUILD_ID'))
@@ -87,6 +88,7 @@ async def on_ready():
     guild = bot.get_guild(GUILD_ID)
     if not guild:
         console.print("[red]❌ Serveur introuvable[/red]")
+        logger.error("Démarrage interrompu : serveur Discord %s introuvable", GUILD_ID)
         return
 
     # Share bot instance with internal API
@@ -103,6 +105,7 @@ async def on_ready():
         console.print("[green]✅ Base de données prête[/green]")
     except Exception as e:
         console.print(f"[red]❌ DB: {e}[/red]")
+        logger.exception("Démarrage interrompu, base de données")
         return
 
     # Rôles autorisés des commandes : lus avant la première commande (et avant les cogs).
@@ -334,6 +337,7 @@ async def main():
     token = os.getenv('DISCORD_TOKEN')
     if not token:
         console.print("[red]❌ DISCORD_TOKEN manquant[/red]")
+        logger.error("Démarrage interrompu : DISCORD_TOKEN manquant")
         return
 
     from api import app as api_app

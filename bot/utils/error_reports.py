@@ -80,18 +80,29 @@ class ErrorCapture(logging.Handler):
             exc = record.exc_info[1] if record.exc_info else None
             summary = getattr(record, "summary", None) or (str(exc) if exc else "") or message
             trace = "".join(traceback.format_exception(*record.exc_info)) if exc else ""
-            self._events.append(ErrorEvent(signature_of(record, self.root),
-                                           (str(summary).splitlines() or [""])[0][:2000],
-                                           f"{message}\n{trace}"))
+            self._push(ErrorEvent(signature_of(record, self.root),
+                                  (str(summary).splitlines() or [""])[0][:2000],
+                                  f"{message}\n{trace}"))
         except Exception:
             self.handleError(record)
+
+    def _push(self, event: ErrorEvent) -> None:
+        """File pleine : on retire d'abord un doublon, pour qu'une erreur répétée n'efface pas les autres."""
+        if len(self._events) == self._events.maxlen:
+            seen = set()
+            for index, queued in enumerate(self._events):
+                if queued.signature in seen or queued.signature == event.signature:
+                    del self._events[index]
+                    break
+                seen.add(queued.signature)
+        self._events.append(event)  # que des erreurs distinctes : la plus ancienne tombe
 
     def requeue(self, events: list) -> None:
         """Remet dans la file les alertes non envoyées, un nombre limité de fois."""
         for event in events:
             event.attempts += 1
             if event.attempts <= MAX_ATTEMPTS:
-                self._events.append(event)
+                self._push(event)
 
     def drain(self) -> list:
         events = []

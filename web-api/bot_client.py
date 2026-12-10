@@ -29,6 +29,21 @@ def report_silence(method: str, path: str, exc: Exception) -> None:
     logger.error(message, exc_info=exc, extra={"signature": "bot sans réponse", "summary": message})
 
 
+def report_rejection(method: str, path: str, response: httpx.Response) -> None:
+    """Jeton refusé (401) ou requête que le bot ne comprend pas (422 de validation, ``detail`` en liste) : un défaut
+    d'Hermes, pas un refus. Les refus voulus du bot ont un ``detail`` en texte et ne sont pas signalés."""
+    try:
+        invalid = response.status_code == 422 and isinstance(response.json().get("detail"), list)
+    except Exception:
+        invalid = False
+    if response.status_code != 401 and not invalid:
+        return
+    template = re.sub(r"\d+", ":id", path.split("?")[0])
+    message = f"Le bot rejette l'appel : {method.upper()} {template} -> {response.status_code}"
+    signature = "bot rejette le jeton" if response.status_code == 401 else f"bot rejette {template}"
+    logger.error(message, extra={"signature": signature, "summary": message})
+
+
 def _url(path: str) -> str:
     return f"{os.getenv('BOT_API_URL', 'http://bot:8001')}{path}"
 
@@ -43,6 +58,7 @@ async def _request(method: str, path: str, timeout: float, **kwargs) -> Optional
             r = await client.request(method, _url(path), headers=_headers(), **kwargs)
         if r.status_code >= 400:
             logger.warning("bot %s %s -> %s", method, path, r.status_code)
+            report_rejection(method, path, r)
             return None
         return r.json()
     except httpx.TransportError as e:

@@ -138,3 +138,16 @@ def test_frozen_database_does_not_delay_the_answer(monkeypatch):
     it = interaction()
     run(asyncio.wait_for(crash_notice.tell(it), 2))
     it.response.send_message.assert_awaited_once_with(DEFAULT, ephemeral=True)
+
+
+def test_tell_stays_private_after_a_public_defer(monkeypatch):
+    """Le premier suivi après un defer() public reprend sa visibilité : on le consomme et on le retire."""
+    panel(monkeypatch, return_value=None)
+    it = interaction(done=True)
+    it.response.type = discord.InteractionResponseType.deferred_channel_message
+    placeholder = MagicMock(delete=AsyncMock())
+    it.followup.send = AsyncMock(side_effect=[placeholder, None])
+    run(crash_notice.tell(it))
+    placeholder.delete.assert_awaited_once()
+    assert it.followup.send.await_args_list[-1].args == (DEFAULT,)
+    assert it.followup.send.await_args_list[-1].kwargs == {"ephemeral": True}

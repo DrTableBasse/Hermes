@@ -131,8 +131,10 @@ class AnimeCog(commands.Cog):
             logger.info(f"AnimeCog: {len(articles)} article(s) trouvé(s) pour hier")
             if articles:
                 await self._send_articles(channel, articles)
+        except requests.RequestException as e:  # panne du site suivi, pas du bot : pas d'alerte
+            logger.warning("AnimeCog: site des actualités injoignable : %s", e)
         except Exception as e:
-            logger.error(f"AnimeCog: erreur lors de la vérification: {e}")
+            logger.error(f"AnimeCog: erreur lors de la vérification: {e}", exc_info=True)
 
     @anime_check.before_loop
     async def before_anime_check(self):
@@ -150,7 +152,13 @@ class AnimeCog(commands.Cog):
         if not channel:
             await interaction.followup.send("⚠️ Canal introuvable.", ephemeral=True)
             return
-        articles = await asyncio.to_thread(_fetch_articles)
+        try:
+            articles = await asyncio.to_thread(_fetch_articles)
+        except requests.RequestException as e:
+            logger.warning("AnimeCog: site des actualités injoignable : %s", e)
+            await interaction.followup.send("⚠️ Le site des actualités ne répond pas, réessaie plus tard.",
+                                            ephemeral=True)
+            return
         articles = _filter_yesterday(articles)
         if not articles:
             await interaction.followup.send("📭 Aucun article publié hier.", ephemeral=True)

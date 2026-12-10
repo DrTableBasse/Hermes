@@ -46,6 +46,9 @@ async def tell(interaction: discord.Interaction, detail: str = "") -> None:
         if detail:
             text = f"{detail}\n{text}"
         if interaction.response.is_done():
+            if interaction.response.type is discord.InteractionResponseType.deferred_channel_message:
+                # Le premier suivi reprend la visibilité du defer(), public ou non : on le consomme d'abord.
+                await (await interaction.followup.send("…", ephemeral=True, wait=True)).delete()
             await interaction.followup.send(text, ephemeral=True)
         else:
             await interaction.response.send_message(text, ephemeral=True)

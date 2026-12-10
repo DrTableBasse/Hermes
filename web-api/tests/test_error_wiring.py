@@ -200,3 +200,18 @@ def test_export_timeout_is_logged_as_an_error(monkeypatch, caplog):
     with pytest.raises(HTTPException):
         asyncio.run(me_export.export_me(user={"sub": "1"}))
     assert [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+@pytest.mark.parametrize("status,detail,reported", [
+    (401, "Invalid token", True),
+    (422, [{"loc": ["body", "x"], "msg": "Field required"}], True),  # le contrat a changé d'un seul côté
+    (422, "Permission inconnue", False),                            # refus voulu du bot
+])
+def test_a_rejected_call_is_reported_only_when_it_is_a_bug(monkeypatch, capture, status, detail, reported):
+    real = httpx.AsyncClient
+    answer = httpx.MockTransport(lambda request: httpx.Response(status, json={"detail": detail}))
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=answer))
+    asyncio.run(bot_client.bot_post("/automod/reload"))
+    with pytest.raises(Exception):
+        asyncio.run(admin._bot("post", "/automod/reload"))
+    assert bool(capture.drain()) is reported

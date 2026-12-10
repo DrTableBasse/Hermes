@@ -120,3 +120,10 @@ def test_requeue_gives_up_after_a_while():
         assert len(events) == 1
     capture.requeue(events)
     assert capture.drain() == []
+
+
+def test_a_flood_of_one_error_does_not_evict_the_others():
+    capture = ErrorCapture(".", maxsize=3)
+    for signature in ("rare", "bruit", "bruit", "bruit", "bruit", "autre"):
+        capture.emit(logging.makeLogRecord({"levelno": logging.ERROR, "msg": "x", "signature": signature}))
+    assert [e.signature for e in capture.drain()] == ["rare", "bruit", "autre"]

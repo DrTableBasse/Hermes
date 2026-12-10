@@ -40,6 +40,7 @@ async def _bot(method: str, path: str, *, timeout: float = 10, **kwargs):
             bot_client.report_silence(method, path, e)
             raise
         if r.status_code >= 400:
+            bot_client.report_rejection(method, path, r)
             try:
                 detail = r.json().get("detail", r.text)
             except Exception:
