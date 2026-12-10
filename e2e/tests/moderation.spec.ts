@@ -83,6 +83,22 @@ test("retirer un avertissement", async ({ as, db }) => {
   expect(await journal(db, ADMIN, "delete_warn")).toEqual(["delete_warn"])
 })
 
+test("onglets de l'automod : un clic change de volet, le retour arrière le rétablit", async ({ as }) => {
+  const page = await as("admin")
+  await page.goto("/admin/automod")
+  const onglets = page.getByRole("navigation", { name: "Onglets de la page" })
+  const spam = page.getByRole("switch", { name: "Spam" })
+  const journal = page.getByRole("region", { name: "Journal récent" })
+  await expect(journal).toBeHidden()
+  await onglets.getByRole("link", { name: "Journal" }).click()
+  await expect(journal).toBeVisible()
+  await expect(spam).toBeHidden()
+  await expect(page).toHaveURL(/onglet=journal/)
+  await page.goBack()
+  await expect(spam).toBeVisible()
+  await expect(journal).toBeHidden()
+})
+
 test("régler l'automod", async ({ as, bot, db }) => {
   const page = await as("admin")
   await page.goto("/admin/automod")
@@ -106,6 +122,9 @@ for (const [nom, action, cas, name, bouton, question] of [
     const page = await as("admin")
     await page.goto("/admin/automod?onglet=cas")
     const row = page.getByRole("region", { name: "Cas ouverts" }).getByRole("row").filter({ hasText: name })
+    const onglet = page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "Cas ouverts" })
+    const aTrancher = async () => Number((await onglet.textContent())?.match(/\((\d+)\)/)?.[1] ?? 0)
+    const avant = await aTrancher()
     const decide = async () => {
       await row.getByRole("button", { name: bouton }).click()
       await confirmer(page, question)
@@ -119,6 +138,7 @@ for (const [nom, action, cas, name, bouton, question] of [
     await bot.answer("POST", `^/automod/cases/${cas}/${action}$`, { body: { ok: true } })
     await decide()
     await expect(row).toHaveCount(0)
+    await expect.poll(aTrancher).toBe(avant - 1)
     expect(await recu(bot, `/automod/cases/${cas}/${action}`)).toEqual({ actor_name: users.admin.name })
     expect(await journal(db, ADMIN, `automod_case_${action}`)).toHaveLength(1)
   })
