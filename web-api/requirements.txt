@@ -7,7 +7,6 @@ httpx==0.29.0
 python-multipart==0.0.34
 Pillow==13.0.0
 aiofiles==25.1.0
-slugify==0.0.1
 python-slugify==9.2.1
 slowapi==0.1.10
 tzdata==2026.6
