@@ -2,7 +2,7 @@
 # Passe la base de PostgreSQL 15 à 19 : copie les données dans un volume neuf, sans toucher à l'ancien.
 # À lancer depuis la racine du dépôt, après « git pull » et AVANT « docker compose up », l'ancienne base
 # tournant encore. Arrête les services qui écrivent ; le site est coupé jusqu'au « up » qui suit.
-# Revenir en arrière : revenir au commit précédent puis « docker compose up -d » (ancien volume intact).
+# Procédure complète et retour arrière : docs/ops/postgres-19.md (l'ancien volume reste intact).
 # Variables (pour les essais) : COMPOSE, PG_VOLUME, PG_IMAGE.
 set -eu
 
@@ -25,7 +25,7 @@ version=$(old 'psql -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SHOW server_v
   fail "l'ancienne base ne répond pas : elle doit tourner (docker compose ps)."
 case "$version" in 15????) ;; *) fail "version inattendue ($version) : ce script part d'une base 15." ;; esac
 docker volume inspect "$PG_VOLUME" >/dev/null 2>&1 &&
-  fail "le volume $PG_VOLUME existe déjà. Après un essai raté : docker volume rm $PG_VOLUME"
+  fail "le volume $PG_VOLUME existe déjà. Après un essai raté : docker rm -f $TMP ; docker volume rm $PG_VOLUME"
 
 user=$(old 'printf %s "$POSTGRES_USER"')
 base=$(old 'printf %s "$POSTGRES_DB"')
@@ -41,12 +41,14 @@ cleanup() {
   docker rm -f -v "$TMP" >/dev/null 2>&1 || true
   [ -n "$done_" ] && return
   [ -n "$created" ] && docker volume rm "$PG_VOLUME" >/dev/null 2>&1
-  echo "Rien n'a changé dans l'ancienne base. Pour remettre le site : revenir au commit précédent, puis docker compose up -d" >&2
+  echo "Rien n'a changé dans l'ancienne base. Pour remettre le site : docs/ops/postgres-19.md, « Revenir en arrière »." >&2
 }
 trap cleanup EXIT
+# dash n'exécute pas le piège EXIT sur Ctrl-C ou coupure SSH sans ceci.
+trap 'exit 1' INT TERM HUP
 
 echo "1/4 Arrêt des services qui écrivent"
-for service in bot web-api web backup; do $COMPOSE stop "$service" >/dev/null 2>&1 || true; done
+$COMPOSE stop bot web-api web backup >/dev/null || fail "arrêt des services : rien ne doit écrire pendant la copie"
 
 echo "2/4 Copie de l'ancienne base dans $DUMP"
 (umask 077; old 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$DUMP") || fail "pg_dump"
