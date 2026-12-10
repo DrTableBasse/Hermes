@@ -362,7 +362,7 @@ def test_dedicated_message_replaces_variables_without_markdown_or_a_second_previ
     channel = Channel()
     run(live.check_twitch(Guild(channel)))
     content, kwargs = channel.sent[0]
-    assert content == ("le\_vrai\_zera lance « Soirée DBD » sur Dead by Daylight : <https://twitch.tv/zerator> "
+    assert content == (r"le\_vrai\_zera lance « Soirée DBD » sur Dead by Daylight : <https://twitch.tv/zerator> "
                        "{inconnu}")
     assert kwargs["embed"].description is None and kwargs["embed"].author.name == "le_vrai_zera"
 
