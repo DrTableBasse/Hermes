@@ -9,6 +9,13 @@ compose() { docker compose -p hermes-e2e -f e2e/compose.e2e.yml "$@"; }
 docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : démarre Docker Desktop." >&2; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "Node est introuvable." >&2; exit 1; }
 
+# Une pile déjà là appartient à un autre passage, ou a été gardée avec KEEP=1 : on n'y touche pas.
+if [ -n "$(compose ps -aq)" ]; then
+  echo "La pile hermes-e2e existe déjà (autre passage en cours, ou KEEP=1)." >&2
+  echo "Pour la détruire : docker compose -p hermes-e2e -f e2e/compose.e2e.yml down -v" >&2
+  exit 1
+fi
+
 cleanup() {
   status=$?
   if [ "${KEEP:-}" = 1 ]; then
@@ -21,11 +28,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-[ -d e2e/node_modules ] || (cd e2e && npm ci --no-audit --no-fund)
+# npm écrit node_modules/.package-lock.json à chaque installation : plus ancien que le verrou, on réinstalle.
+[ e2e/node_modules/.package-lock.json -nt e2e/package-lock.json ] || (cd e2e && npm ci --no-audit --no-fund)
 (cd e2e && node --test couverture.test.mjs >/dev/null) || { echo "couverture.test.mjs échoue : cd e2e && node --test" >&2; exit 1; }
 (cd e2e && npx playwright install chromium >/dev/null)
 
-compose down -v --remove-orphans >/dev/null 2>&1 || true
 compose up -d db
 
 i=0
