@@ -111,11 +111,23 @@ for (const route of ADMIN_PAGES) {
 }
 
 // Une page rendue sur le serveur peut avaler une erreur de web-api et répondre 200 avec un bloc en moins.
+const erreursServeur = async (db: pg.Client) =>
+  (await db.query("SELECT DISTINCT method, path, status FROM site_requests WHERE status >= 500 AND occurred_at >= $1", [debut])).rows
+
 test("aucune erreur de web-api pendant le tour", async ({ db }) => {
   // Le journal des requêtes s'écrit par lots toutes les 2 s.
   await new Promise((resolve) => setTimeout(resolve, 3000))
-  const erreurs = await db.query("SELECT DISTINCT method, path, status FROM site_requests WHERE status >= 500 AND occurred_at >= $1", [debut])
-  expect(erreurs.rows).toEqual([])
+  expect(await erreursServeur(db)).toEqual([])
+})
+
+test("une erreur de web-api serait vue", async ({ db }) => {
+  const temoin = { method: "GET", path: "/temoin-e2e", status: 500 }
+  await db.query("INSERT INTO site_requests (method, path, status, duration_ms) VALUES ($1, $2, $3, 1)", Object.values(temoin))
+  try {
+    expect(await erreursServeur(db)).toContainEqual(temoin)
+  } finally {
+    await db.query("DELETE FROM site_requests WHERE path = $1", [temoin.path])
+  }
 })
 
 test("un encart d'erreur fait échouer le tour", async ({ as, bot }) => {
