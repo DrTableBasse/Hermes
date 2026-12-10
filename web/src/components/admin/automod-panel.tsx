@@ -147,7 +147,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
       )}
 
       <TabPane id="reglages">
-        <section aria-labelledby="automod-detections" className={CARD}>
+        <section aria-labelledby="automod-detections">
           <h2 id="automod-detections" className="m-0 mb-3 text-lg font-semibold">
             Détections
           </h2>
@@ -405,7 +405,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
       </TabPane>
 
       <TabPane id="cas">
-        <section aria-labelledby="automod-cas" className={CARD}>
+        <section aria-labelledby="automod-cas">
           <h2 id="automod-cas" className="m-0 mb-3 text-lg font-semibold">
             Cas ouverts
           </h2>
@@ -456,7 +456,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
       </TabPane>
 
       <TabPane id="journal">
-        <section aria-labelledby="automod-journal" className={CARD}>
+        <section aria-labelledby="automod-journal">
           <h2 id="automod-journal" className="m-0 mb-3 text-lg font-semibold">
             Journal récent
           </h2>

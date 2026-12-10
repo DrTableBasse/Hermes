@@ -96,7 +96,7 @@ export function ModerationSuitePanel({ report, appeals: initialAppeals, checks: 
       )}
 
       <TabPane id="rapport">
-        <section aria-labelledby="modsuite-rapport" className={CARD}>
+        <section aria-labelledby="modsuite-rapport">
           <h2 id="modsuite-rapport" className="m-0 mb-3 text-lg font-semibold">
             Rapport des 7 derniers jours
           </h2>
