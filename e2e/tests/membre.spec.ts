@@ -168,9 +168,17 @@ test("commenter, voter et supprimer son commentaire", async ({ as, db }) => {
   await vote.click()
   await expect(vote).toContainText("👍 0")
 
+  // La réponse d'un autre membre survit à la suppression du commentaire auquel elle répond.
+  await db.query(
+    `INSERT INTO article_comments (article_id, user_id, content, parent_comment_id)
+     SELECT article_id, $1, 'Réponse d''un autre', id FROM article_comments WHERE article_id = 9001`,
+    [users.autre.discordId],
+  )
   await comment.getByRole("button", { name: "Supprimer" }).click()
   await expect(comment).toHaveCount(0)
-  expect(await rows(db, "SELECT 1 FROM article_comments WHERE article_id = 9001")).toEqual([])
+  const restants = "SELECT content, parent_comment_id FROM article_comments WHERE article_id = 9001"
+  expect(await rows(db, restants)).toEqual([{ content: "Réponse d'un autre", parent_comment_id: null }])
+  await db.query("DELETE FROM article_comments WHERE article_id = 9001")
 })
 
 test("annoncer une partie, la rejoindre, la quitter, l'annuler", async ({ as, db }) => {

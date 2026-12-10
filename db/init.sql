@@ -269,7 +269,7 @@ CREATE TABLE IF NOT EXISTS article_comments (
     id                SERIAL PRIMARY KEY,
     article_id        INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
     user_id           BIGINT  REFERENCES user_voice_data(user_id) ON DELETE SET NULL,
-    parent_comment_id INTEGER REFERENCES article_comments(id) ON DELETE CASCADE,
+    parent_comment_id INTEGER REFERENCES article_comments(id) ON DELETE SET NULL,
     content           TEXT NOT NULL CHECK (length(content) BETWEEN 1 AND 2000),
     created_at        TIMESTAMPTZ DEFAULT NOW(),
     updated_at        TIMESTAMPTZ DEFAULT NOW()
