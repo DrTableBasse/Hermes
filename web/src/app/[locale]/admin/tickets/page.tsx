@@ -10,6 +10,7 @@ import { getAdminTicketTypes, getTickets } from "@/lib/api/server"
 import type { TicketStatus } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { formatDate, formatNumber } from "@/lib/format"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { firstParam, parsePage } from "@/lib/members"
 
 const LIMIT = 20
@@ -68,7 +69,7 @@ export default async function AdminTicketsPage({
         ))}
       </nav>
       {!data ? (
-        <AdminNote tone="error">L’historique des tickets est injoignable pour l’instant.</AdminNote>
+        <AdminNote tone="error">L’historique des tickets est injoignable pour l’instant. {CRASH_MESSAGE}</AdminNote>
       ) : data.tickets.length === 0 ? (
         <AdminNote>Aucun ticket trouvé.</AdminNote>
       ) : (

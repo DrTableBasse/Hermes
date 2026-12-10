@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api/client"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import type { AdminTicketType, TicketTypeField, TicketTypeInput } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { ConfirmButton } from "./confirm-button"
@@ -148,7 +149,7 @@ export function TicketTypesEditor({ types: initial }: { types: AdminTicketType[]
   const [busy, setBusy] = useState(false)
 
   if (initial === null) {
-    return <p className="m-0 text-sm text-muted">Les types de tickets sont injoignables pour l’instant.</p>
+    return <p className="m-0 text-sm text-muted">Les types de tickets sont injoignables pour l’instant. {CRASH_MESSAGE}</p>
   }
 
   const panelText = (ok: boolean) =>

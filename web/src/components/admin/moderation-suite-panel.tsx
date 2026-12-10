@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { api } from "@/lib/api/client"
 import type { MemberCheck, ModerationAppeal, ModerationReport } from "@/lib/api/types"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText } from "./form"
@@ -96,7 +97,7 @@ export function ModerationSuitePanel({ report, appeals: initialAppeals, checks: 
           Rapport des 7 derniers jours
         </h2>
         {report === null ? (
-          <p className="m-0 text-sm text-muted">Le rapport est injoignable pour l’instant.</p>
+          <p className="m-0 text-sm text-muted">Le rapport est injoignable pour l’instant. {CRASH_MESSAGE}</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Counts title="Infractions par règle" counts={report.infractions} labels={RULE_LABELS} />

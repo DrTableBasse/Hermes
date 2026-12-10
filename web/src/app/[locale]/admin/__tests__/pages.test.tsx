@@ -1,5 +1,6 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { PERMISSIONS } from "@/lib/permissions"
 
 vi.mock("server-only", () => ({}))
@@ -11,6 +12,7 @@ const api = vi.hoisted(() => {
     "getSessionUser", "getAdminStats", "getAdminCommands", "getAdminSettings", "getStreamAlerts", "getDiscordChannels",
     "getDiscordRoles", "getAdminGames", "getAdminGallery", "getQuestTemplates", "getActiveQuests",
     "getAnalytics", "getPageFresh", "getGradesFresh", "getTickets", "getAdminTicketTypes", "getStaff", "getGames",
+    "getAutomodConfig", "getAutomodCases", "getAutomodLogs", "getModerationReport", "getModerationAppeals", "getMemberChecks",
   ]
   return Object.fromEntries(names.map(n => [n, vi.fn()]))
 })
@@ -24,6 +26,7 @@ const client = vi.hoisted(() => ({
 vi.mock("@/lib/api/client", () => client)
 
 import AdminHome from "@/app/[locale]/admin/page"
+import AutomodPage from "@/app/[locale]/admin/automod/page"
 import AnalyticsPage from "@/app/[locale]/admin/analytique/page"
 import CommandsPage from "@/app/[locale]/admin/commandes/page"
 import ContentPage from "@/app/[locale]/admin/contenus/page"
@@ -197,7 +200,7 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     cleanup()
     api.getTickets.mockResolvedValue(null)
     render(await TicketsPage({ searchParams: Promise.resolve({}) }))
-    expect(screen.getByText(/injoignable/)).toBeTruthy()
+    expect(screen.getByText(/injoignable/).textContent).toContain(CRASH_MESSAGE)
   })
 
   it("tickets : éditeur des types sous l'historique ; types illisibles → message, historique conservé", async () => {
@@ -213,7 +216,12 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     cleanup()
     api.getAdminTicketTypes.mockResolvedValue(null)
     render(await TicketsPage({ searchParams: Promise.resolve({}) }))
-    expect(screen.getByText(/types de tickets sont injoignables/)).toBeTruthy()
+    expect(screen.getByText(/types de tickets sont injoignables/).textContent).toContain(CRASH_MESSAGE)
+  })
+
+  it("automod : réglages illisibles → message de panne", async () => {
+    render(await AutomodPage())
+    expect(screen.getByText(/réglages de l’automod sont injoignables/).textContent).toContain(CRASH_MESSAGE)
   })
 
   it("analytique : indicateurs ; API muette → erreur", async () => {

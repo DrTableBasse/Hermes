@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import type { MemberCheck, ModerationAppeal, ModerationReport } from "@/lib/api/types"
 
 const client = vi.hoisted(() => {
@@ -73,7 +74,7 @@ describe("ModerationSuitePanel", () => {
 
   it("rapport indisponible : message au lieu de planter", () => {
     setup({ report: null })
-    expect(screen.getByText(/rapport est injoignable/i)).toBeTruthy()
+    expect(screen.getByText(/rapport est injoignable/i).textContent).toContain(CRASH_MESSAGE)
   })
 
   it("comptes à vérifier : raisons visibles, approuver appelle l'API puis retire la ligne", async () => {

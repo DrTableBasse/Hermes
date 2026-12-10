@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import type { AdminTicketType } from "@/lib/api/types"
 
 const client = vi.hoisted(() => {
@@ -162,7 +163,7 @@ describe("TicketTypesEditor", () => {
 
   it("liste illisible (null) : message, pas d'éditeur", () => {
     render(<TicketTypesEditor types={null} />)
-    expect(screen.getByText(/types de tickets sont injoignables/)).toBeTruthy()
+    expect(screen.getByText(/types de tickets sont injoignables/).textContent).toContain(CRASH_MESSAGE)
     expect(screen.queryByRole("button", { name: "Nouveau type" })).toBeNull()
   })
 })

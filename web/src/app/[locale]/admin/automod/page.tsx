@@ -3,6 +3,7 @@ import { AutomodPanel } from "@/components/admin/automod-panel"
 import { ModerationSuitePanel } from "@/components/admin/moderation-suite-panel"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { getAutomodCases, getAutomodConfig, getAutomodLogs, getDiscordChannels, getDiscordRoles, getMemberChecks, getModerationAppeals, getModerationReport } from "@/lib/api/server"
 
 /** Automod : réglages, cas ouverts, audit du rôle de mute et journal (`/automod/*`, droit `moderation.view`). */
@@ -38,7 +39,7 @@ export default async function AdminAutomodPage() {
           canAct={gate.permissions.includes("moderation.act")}
         />
       ) : (
-        <AdminNote tone="error">Les réglages de l’automod sont injoignables pour l’instant.</AdminNote>
+        <AdminNote tone="error">Les réglages de l’automod sont injoignables pour l’instant. {CRASH_MESSAGE}</AdminNote>
       )}
       <ModerationSuitePanel
         report={report}
