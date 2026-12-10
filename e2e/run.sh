@@ -9,9 +9,21 @@ compose() { docker compose -p hermes-e2e -f e2e/compose.e2e.yml "$@"; }
 docker info >/dev/null 2>&1 || { echo "Docker ne répond pas : démarre Docker Desktop." >&2; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "Node est introuvable." >&2; exit 1; }
 
-# Une pile déjà là appartient à un autre passage, ou a été gardée avec KEEP=1 : on n'y touche pas.
+# Un seul passage à la fois : le second détruirait la pile du premier en sortant. La création est atomique ;
+# le verrou d'un passage tué (processus disparu) est repris.
+verrou="${TMPDIR:-/tmp}/hermes-e2e.verrou"
+if ! (set -C; echo $$ > "$verrou") 2>/dev/null; then
+  if kill -0 "$(cat "$verrou")" 2>/dev/null; then
+    echo "Un autre passage est en cours." >&2
+    exit 1
+  fi
+  echo $$ > "$verrou"
+fi
+trap 'rm -f "$verrou"' EXIT
+
+# Une pile déjà là a été gardée avec KEEP=1 ou vient d'un passage interrompu : on n'y touche pas.
 if [ -n "$(compose ps -aq)" ]; then
-  echo "La pile hermes-e2e existe déjà (autre passage en cours, ou KEEP=1)." >&2
+  echo "La pile hermes-e2e existe déjà (gardée avec KEEP=1, ou passage interrompu)." >&2
   echo "Pour la détruire : docker compose -p hermes-e2e -f e2e/compose.e2e.yml down -v" >&2
   exit 1
 fi
@@ -23,6 +35,7 @@ cleanup() {
   else
     compose down -v --remove-orphans >/dev/null 2>&1 || echo "Pile non détruite : docker compose -p hermes-e2e down -v" >&2
   fi
+  rm -f "$verrou"
   exit "$status"
 }
 trap cleanup EXIT
@@ -33,6 +46,8 @@ trap 'exit 130' INT TERM
 (cd e2e && node --test couverture.test.mjs >/dev/null) || { echo "couverture.test.mjs échoue : cd e2e && node --test" >&2; exit 1; }
 (cd e2e && npx playwright install chromium >/dev/null)
 
+# Aucun conteneur ici : il ne peut rester que des volumes d'un ancien passage.
+compose down -v --remove-orphans >/dev/null 2>&1 || true
 compose up -d db
 
 i=0
