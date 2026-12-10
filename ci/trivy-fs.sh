@@ -15,6 +15,8 @@ case "$mode" in
   *) echo "usage : $0 vuln|secret|license" >&2; exit 2 ;;
 esac
 export TRIVY_NO_PROGRESS=true TRIVY_SKIP_VERSION_CHECK=true TRIVY_DISABLE_TELEMETRY=true
+# Trivy ne lit pas ce nom de lui-même : il faut le déclarer.
+export TRIVY_IGNOREFILE=.trivyignore.yaml
 report=trivy-$mode
 
 trivy fs . --scanners "$mode" --severity "$severity" --ignore-unfixed=false \

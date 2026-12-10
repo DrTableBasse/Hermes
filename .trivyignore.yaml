@@ -1,0 +1,6 @@
+# Exceptions Trivy, chacune limitée à une règle et à un fichier.
+secrets:
+  - id: discord-client-id
+    paths:
+      - e2e/support/users.ts
+    statement: Identifiants inventés des personnes semées pour les tests de bout en bout.
