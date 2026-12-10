@@ -12,6 +12,7 @@ import type { AchievementWithStatus, PublicUserStats } from "@/lib/api/types"
 import { formatMemberSince, formatNumber } from "@/lib/format"
 import { isSnowflake, isUnknownMember } from "@/lib/members"
 import { RARITIES, raritiesById } from "@/lib/rarity"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 type Props = { params: Promise<{ userId: string }> }
 
@@ -53,7 +54,7 @@ export default async function PublicProfilePage({ params }: Props) {
       <main className="relative pt-10 pb-24">
         <div className="relative mx-auto max-w-[1100px] px-6 min-[1100px]:px-10">
           <p className="rounded-2xl border border-line bg-[rgb(19_22_42/0.6)] px-6 py-5 text-muted" role="status">
-            Ce profil est injoignable pour l’instant. Hermes recompte, reviens dans un moment.
+            Ce profil est injoignable pour l’instant. {CRASH_MESSAGE}
           </p>
         </div>
       </main>

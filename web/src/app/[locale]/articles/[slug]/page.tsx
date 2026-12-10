@@ -15,6 +15,7 @@ import { canEdit, excerpt, safeImageSrc } from "@/lib/articles"
 import { FORMER_MEMBER, formatDate } from "@/lib/format"
 import { isUnknownMember } from "@/lib/members"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -57,7 +58,7 @@ export default async function ArticlePage({ params }: Props) {
       <main className="relative pt-10 pb-24">
         <div className="relative mx-auto max-w-[760px] px-6">
           <p className="rounded-2xl border border-line bg-[rgb(19_22_42/0.6)] px-6 py-5 text-muted" role="status">
-            Cet article est injoignable pour l’instant. Hermes recompte, reviens dans un moment.
+            Cet article est injoignable pour l’instant. {CRASH_MESSAGE}
           </p>
         </div>
       </main>

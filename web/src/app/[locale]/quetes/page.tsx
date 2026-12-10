@@ -4,6 +4,7 @@ import { SectionHeading } from "@/components/ui/section-heading"
 import { getSessionUser, getWeeklyQuests } from "@/lib/api/server"
 import { sortQuests } from "@/lib/quest-reward"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "Quêtes · SaucisseLand",
@@ -28,7 +29,7 @@ export default async function QuestsPage() {
       <div className="relative mx-auto max-w-[760px] px-6">
         <SectionHeading as="h1" title="Quêtes" sub="Celles du jour changent à minuit, celles de la semaine le lundi. XP et pièces sont ajoutées toutes seules." />
         {quests === null ? (
-          <Note>Tes quêtes sont injoignables pour l’instant. Hermes recompte, reviens dans un moment.</Note>
+          <Note>Tes quêtes sont injoignables pour l’instant. {CRASH_MESSAGE}</Note>
         ) : quests.length === 0 ? (
           <Note>Aucune quête active. Repos, soldat.</Note>
         ) : (

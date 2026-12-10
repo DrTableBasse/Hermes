@@ -7,6 +7,7 @@ import type { Article } from "@/lib/api/types"
 import { canEdit } from "@/lib/articles"
 import { isUnknownMember } from "@/lib/members"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = { title: "Modifier l’article · SaucisseLand" }
 
@@ -33,7 +34,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
       <main className="relative pt-10 pb-24">
         <div className="relative mx-auto max-w-[900px] px-6">
           <p className="rounded-2xl border border-line bg-[rgb(19_22_42/0.6)] px-6 py-5 text-muted" role="status">
-            Cet article est injoignable pour l’instant. Reviens dans un moment.
+            Cet article est injoignable pour l’instant. {CRASH_MESSAGE}
           </p>
         </div>
       </main>

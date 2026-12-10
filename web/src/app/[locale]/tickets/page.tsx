@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn"
 import { formatDate, formatNumber } from "@/lib/format"
 import { firstParam, parsePage } from "@/lib/members"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "Tickets · SaucisseLand",
@@ -88,15 +89,15 @@ export default async function TicketsPage({
               <NewTicketForm types={types.types} />
             ) : (
               <p className="m-0 text-sm text-muted" role="status">
-                Les types de tickets sont injoignables pour l’instant. Réessaie dans un moment.
+                Les types de tickets sont injoignables pour l’instant. {CRASH_MESSAGE}
               </p>
             )}
           </section>
         )}
         {!me ? (
-          <Note>Ton espace est injoignable pour l’instant. Reviens dans un moment.</Note>
+          <Note>Ton espace est injoignable pour l’instant. {CRASH_MESSAGE}</Note>
         ) : !data ? (
-          <Note>L’historique est injoignable pour l’instant. Hermes recompte, reviens dans un moment.</Note>
+          <Note>L’historique est injoignable pour l’instant. {CRASH_MESSAGE}</Note>
         ) : (
           <>
             {me.is_admin && (

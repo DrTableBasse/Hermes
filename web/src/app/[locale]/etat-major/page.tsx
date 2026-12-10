@@ -4,6 +4,7 @@ import { StaffCard } from "@/components/staff/staff-card"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { getGames, getPublicSettings, getStaff } from "@/lib/api/server"
 import type { Game } from "@/lib/api/types"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "L’état-major · SaucisseLand",
@@ -54,7 +55,7 @@ export default async function StaffPage() {
           <Note status>
             {staff && !staff.stale
               ? "L’état-major n’a encore aucun gradé à présenter."
-              : "L’état-major est injoignable pour l’instant. Reviens dans un moment, la relève est assurée."}
+              : `L’état-major est injoignable pour l’instant. ${CRASH_MESSAGE}`}
           </Note>
         ) : (
           <>

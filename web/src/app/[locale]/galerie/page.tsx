@@ -3,6 +3,7 @@ import { GalleryStrips } from "@/components/gallery/gallery-strips"
 import { Button } from "@/components/ui/button"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { getGallery, getPublicSettings } from "@/lib/api/server"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "Galerie · SaucisseLand",
@@ -97,7 +98,7 @@ export default async function GalleryPage() {
         />
         {!gallery && (
           <p className="mt-11 rounded-2xl border border-line bg-[rgb(19_22_42/0.6)] px-6 py-5 text-muted" role="status">
-            Les archives sont injoignables pour l’instant. Reviens dans un moment, les souvenirs ne bougent pas.
+            Les archives sont injoignables pour l’instant. {CRASH_MESSAGE}
           </p>
         )}
         {gallery && items.length === 0 && <EmptyArchives inviteUrl={settings?.invite_url ?? null} />}

@@ -23,6 +23,7 @@ import type { UserStats, XpData } from "@/lib/api/types"
 import { formatDate, formatNumber, xpProgress, formatVoice } from "@/lib/format"
 import { raritiesById } from "@/lib/rarity"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "Profil · SaucisseLand",
@@ -151,7 +152,7 @@ export default async function ProfilePage() {
             {stats ? (
               <Overview data={stats} xp={xp} />
             ) : (
-              <Note>Tes statistiques sont injoignables pour l’instant. Hermes recompte, reviens dans un moment.</Note>
+              <Note>Tes statistiques sont injoignables pour l’instant. {CRASH_MESSAGE}</Note>
             )}
           </div>
         )}
@@ -176,7 +177,7 @@ export default async function ProfilePage() {
         {/* Liste périmée : phrase et jeux peuvent y être vides (base illisible). Préremplir le formulaire
             avec ce vide ferait écraser le vrai profil au premier « Enregistrer » : pas de formulaire. */}
         {me && staff?.stale ? (
-          <Note>Hermes est injoignable pour l’instant, ta carte ne peut pas être modifiée. Réessaie plus tard.</Note>
+          <Note>Hermes est injoignable pour l’instant, ta carte ne peut pas être modifiée. {CRASH_MESSAGE}</Note>
         ) : mine ? (
           <section
             aria-labelledby="staff-card-title"
@@ -192,7 +193,7 @@ export default async function ProfilePage() {
             <StaffProfileForm motto={mine.motto} selected={mine.games} games={games && !games.stale ? games.games : null} />
           </section>
         ) : !me || !staff ? (
-          <Note>Ton profil est injoignable pour l’instant. Reviens dans un moment.</Note>
+          <Note>Ton profil est injoignable pour l’instant. {CRASH_MESSAGE}</Note>
         ) : null}
       </div>
     </main>

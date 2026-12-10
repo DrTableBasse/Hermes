@@ -156,7 +156,7 @@ describe("page /profil", () => {
     render(await ProfilePage())
     expect(screen.queryByLabelText("Ta phrase")).toBeNull()
     expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull()
-    expect(screen.getByRole("status").textContent).toMatch(/Hermes est injoignable.*Réessaie plus tard/)
+    expect(screen.getByRole("status").textContent).toMatch(/Hermes est injoignable.*ouvre un ticket/)
   })
 
   it("liste des jeux périmée : formulaire sans cases, jeux conservés", async () => {

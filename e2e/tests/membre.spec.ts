@@ -169,11 +169,16 @@ test("commenter, voter et supprimer son commentaire", async ({ as, db }) => {
   await expect(vote).toContainText("👍 0")
 
   // La réponse d'un autre membre survit à la suppression du commentaire auquel elle répond.
-  await db.query(
-    `INSERT INTO article_comments (article_id, user_id, content, parent_comment_id)
-     SELECT article_id, $1, 'Réponse d''un autre', id FROM article_comments WHERE article_id = 9001`,
-    [users.autre.discordId],
-  )
+  const autre = await as("autre")
+  await autre.goto("/articles/article-essai")
+  await autre.getByRole("button", { name: `Répondre à ${users.membre.name}` }).click()
+  await autre.getByLabel(`Ta réponse à ${users.membre.name}`).fill("Réponse d'un autre")
+  await autre.getByRole("button", { name: "Envoyer la réponse" }).click()
+  const fil = autre.getByRole("listitem").filter({ hasText: "Un commentaire d'essai" })
+  await expect(fil.getByRole("listitem")).toContainText("Réponse d'un autre")
+  const parent = await db.query("SELECT id FROM article_comments WHERE article_id = 9001 AND parent_comment_id IS NULL")
+  const lien = await db.query("SELECT parent_comment_id FROM article_comments WHERE content = 'Réponse d''un autre'")
+  expect(lien.rows).toEqual([{ parent_comment_id: parent.rows[0].id }])
   await comment.getByRole("button", { name: "Supprimer" }).click()
   await expect(comment).toHaveCount(0)
   const restants = "SELECT content, parent_comment_id FROM article_comments WHERE article_id = 9001"

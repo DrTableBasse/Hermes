@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
 import { firstParam, parsePage } from "@/lib/members"
 import { sessionToken } from "@/lib/session"
+import { CRASH_MESSAGE } from "@/lib/crash-message"
 
 export const metadata: Metadata = {
   title: "Articles · SaucisseLand",
@@ -138,7 +139,7 @@ export default async function ArticlesPage({
         )}
 
         {!list ? (
-          <Note>Les articles sont injoignables pour l’instant. Hermes recompte, reviens dans un moment.</Note>
+          <Note>Les articles sont injoignables pour l’instant. {CRASH_MESSAGE}</Note>
         ) : (
           <>
             {(search || tag) && (
