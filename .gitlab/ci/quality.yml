@@ -99,10 +99,10 @@ compose:config:
 db:schema:
   stage: test
   image:
-    name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    name: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
     entrypoint: [""]
   services:
-    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    - name: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
       alias: db
   needs: []
   variables:
@@ -121,10 +121,10 @@ db:schema:
 backup:test:
   stage: test
   image:
-    name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    name: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
     entrypoint: [""]
   services:
-    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    - name: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
       alias: db
   needs: []
   variables:
@@ -145,7 +145,7 @@ db:export:
   extends: .python
   stage: test
   services:
-    - name: postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    - name: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
       alias: db
   variables:
     # Base jetable, propre au job : ce ne sont pas des secrets.

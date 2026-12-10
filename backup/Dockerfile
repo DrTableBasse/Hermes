@@ -1,6 +1,6 @@
-# Image de sauvegarde : même version de PostgreSQL que la base (pg_dump compatible, initdb/su-exec
+# Image de sauvegarde : même version de PostgreSQL que la base (pg_dump compatible, initdb/gosu
 # pour le test de restauration), plus rclone (copie externe), curl (alertes) et tzdata (heure de Paris).
-FROM postgres:15-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+FROM postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
 RUN apk add --no-cache rclone curl tzdata
 COPY run.sh restore.sh /opt/backup/
 COPY lib /opt/backup/lib
@@ -12,5 +12,5 @@ ARG GIT_SHA=inconnue
 ENV GIT_SHA=$GIT_SHA
 ENV LOG_DIR=/logs
 RUN mkdir -p /logs && chown 1000:1000 /logs
-# Reste root : su-exec doit lancer initdb en tant que « postgres ».
+# Reste root : gosu doit lancer initdb en tant que « postgres ».
 ENTRYPOINT ["/opt/backup/run.sh"]

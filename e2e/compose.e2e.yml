@@ -19,13 +19,13 @@ x-bloque: &bloque
 
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: hermes
       POSTGRES_USER: hermes
       POSTGRES_PASSWORD: e2e
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     ports:
       - "127.0.0.1:3102:5432"
 

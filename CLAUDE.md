@@ -79,6 +79,8 @@ Create a `.env` file at the repo root (used by Docker Compose and local runs). S
 
 ## Database Migrations
 
+PostgreSQL 19, volume externe `hermes-postgres19` (installation neuve : `docker volume create hermes-postgres19`). Base 15 existante : `docs/ops/postgres-19.md`, avant tout `docker compose up`. Une prochaine version majeure demandera la même démarche, et `backup/Dockerfile` suit toujours la version de la base.
+
 Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql`, idempotent, also reflected in `db/init.sql`). Apply them with `db/migrate.sh` (from the repo root; on the server it runs `psql` inside the `db` container): it records applied versions and checksums in `schema_migrations` and plays only the pending ones, each in its own transaction. `db/migrate.sh --status` lists them, `--dry-run` shows what would run. A modified, already-applied file is reported, never replayed. 001/002 (v1) are ignored. **Existing database without history** (production): run `db/migrate.sh --baseline NNN` once (NNN = last migration already applied) — without it the script refuses to run, because replaying everything is destructive (005 does `DROP TABLE tickets`). CI replays everything on purpose with `MIGRATE_ALLOW_REPLAY=1` (`ci/db-schema.sh`, `ci/test-migrate.sh`).
 
 ---

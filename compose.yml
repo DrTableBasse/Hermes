@@ -1,13 +1,14 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${PG_DB}
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Depuis PostgreSQL 18, les données vivent sous /var/lib/postgresql/<version>/docker.
+      - postgres19_data:/var/lib/postgresql
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DB}"]
@@ -164,7 +165,12 @@ services:
       start_period: 30s
 
 volumes:
-  postgres_data:
+  # Externe exprès : sans lui, « up » refuse de démarrer au lieu de créer une base vide à côté de l'ancienne.
+  # Base existante : db/upgrade-postgres.sh le crée et y copie les données. Installation neuve :
+  # docker volume create hermes-postgres19
+  postgres19_data:
+    external: true
+    name: hermes-postgres19
   media_data:
   logs_data:
 

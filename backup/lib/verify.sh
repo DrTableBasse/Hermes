@@ -2,7 +2,7 @@
 
 # Exécute une commande PostgreSQL en tant que « postgres » quand on est root (initdb l'exige).
 _pg_as() {
-  if [ "$(id -u)" = 0 ] && command -v su-exec >/dev/null 2>&1; then su-exec postgres "$@"; else "$@"; fi
+  if [ "$(id -u)" = 0 ] && command -v gosu >/dev/null 2>&1; then gosu postgres "$@"; else "$@"; fi
 }
 
 _tables() { psql -tAq "$@" -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1"; }
@@ -35,7 +35,7 @@ _verify_run() {
 # verify_db_dump <fichier.sql.gz> : 0 si le dump se recharge dans un cluster jetable et correspond à la base vivante.
 verify_db_dump() {
   _b=$(mktemp -d "${VERIFY_TMP:-/tmp}/verify.XXXXXX") || return 1
-  if [ "$(id -u)" = 0 ] && command -v su-exec >/dev/null 2>&1; then chown postgres "$_b"; fi
+  if [ "$(id -u)" = 0 ] && command -v gosu >/dev/null 2>&1; then chown postgres "$_b"; fi
   _verify_run "$1" "$_b"; _status=$?
   _pg_as pg_ctl -D "$_b/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf "$_b"

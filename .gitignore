@@ -274,3 +274,6 @@ superdesign/tmp/
 # Tests de bout en bout
 e2e/test-results/
 e2e/playwright-report/
+
+# Copies faites par db/upgrade-postgres.sh : données réelles, jamais dans git.
+avant-pg19-*.sql
