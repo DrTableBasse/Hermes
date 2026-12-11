@@ -4,6 +4,7 @@ import os
 import re
 from datetime import datetime, timezone
 
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 import bot_client
@@ -101,6 +102,30 @@ async def test_status(request: Request, user: dict = Depends(get_current_user)):
     answer = await bot_client.bot_get("/tests/status", timeout=5)
     if answer is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
+    return answer
+
+
+# Simulations : le droit de la page d'où la règle se modifie.
+SIMULATIONS = {"purchase": "settings.manage", "quest": "quests.manage", "command": "settings.manage"}
+
+
+class SimulationBody(BaseModel):
+    member_id: str = Field(pattern=r"^\d{15,20}$")
+    target: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/admin/simulations/{kind}")
+@limiter.limit("30/minute")
+async def simulate(request: Request, kind: str, body: SimulationBody, user: dict = Depends(get_current_user)):
+    """« Simuler » : ce qui se passerait pour ce membre. Rien n'est écrit, donc rien au journal des actions."""
+    right = SIMULATIONS.get(kind)
+    if right is None:
+        require_permission(user, "settings.manage")
+        raise HTTPException(status_code=404, detail="Simulation inconnue")
+    require_permission(user, right)
+    answer = await bot_client.bot_post(f"/simulations/{kind}", json=body.model_dump(), timeout=15)
+    if answer is None:
+        raise HTTPException(status_code=502, detail="Le bot n'a pas pu faire la simulation")
     return answer
 
 

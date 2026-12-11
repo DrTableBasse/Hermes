@@ -158,6 +158,16 @@ async def refund(purchase_id: int) -> None:
         purchase_id)
 
 
+async def check_role(guild, member, item) -> tuple[str | None, object]:
+    """``(refus, rôle à donner)`` avant tout débit : le même contrôle pour l'achat et pour sa simulation."""
+    if item["kind"] != "role":
+        return None, None
+    if await role_problem(guild, item["role_id"]):
+        return "role_unavailable", None
+    role = guild.get_role(item["role_id"])
+    return ("owned", None) if role in member.roles else (None, role)
+
+
 async def buy(guild, user_id: int, item_id: int) -> dict:
     """Statuts : bought, funds, owned, unavailable, not_member, role_unavailable, failed (remboursé)."""
     item = await db_manager.fetchrow("SELECT * FROM shop_items WHERE id = $1 AND enabled", item_id)
@@ -170,13 +180,9 @@ async def buy(guild, user_id: int, item_id: int) -> dict:
     member = guild.get_member(user_id)
     if member is None:
         return {"status": "not_member"}
-    role = None
-    if item["kind"] == "role":
-        if await role_problem(guild, item["role_id"]):
-            return {"status": "role_unavailable"}
-        role = guild.get_role(item["role_id"])
-        if role in member.roles:
-            return {"status": "owned"}
+    refusal, role = await check_role(guild, member, item)
+    if refusal:
+        return {"status": refusal}
     infinite = await mark_infinite(member)
     row = await db_manager.fetchrow("SELECT * FROM wafi_buy($1, $2)", user_id, item_id)
     if row["status"] != "bought":

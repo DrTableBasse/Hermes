@@ -18,6 +18,7 @@ def test_kinds_are_known_and_counts():
     assert sorted(k for k, v in CLASSES.items() if v == "apercu") == [
         ("POST", "/admin/channels/staff-resync/preview"),
         ("POST", "/admin/channels/{channel_id}/template/preview"),
+        ("POST", "/admin/simulations/{kind}"),
         ("POST", "/automod/test-phrase")]
 
 

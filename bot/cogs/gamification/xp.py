@@ -20,6 +20,14 @@ MESSAGE_COOLDOWN = 60  # secondes : un seul message récompensé (XP et pièces)
 _last_message_reward: dict[int, float] = {}  # en mémoire : repart de zéro au redémarrage, sans conséquence
 
 
+async def boosted_xp(user_id: int, amount: int) -> int:
+    """XP réellement ajoutée : bonus de série puis boost acheté."""
+    streak = await streak_manager.get_streak(user_id)
+    multiplier = float(streak['xp_multiplier']) if streak else 1.0
+    multiplier *= await shop.xp_boost(user_id)
+    return max(1, int(amount * multiplier))
+
+
 class XPCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -41,10 +49,7 @@ class XPCog(commands.Cog):
                 await shop.earn(user_id, coins, source)
             if amount <= 0:
                 return
-            streak = await streak_manager.get_streak(user_id)
-            multiplier = float(streak['xp_multiplier']) if streak else 1.0
-            multiplier *= await shop.xp_boost(user_id)
-            final_amount = max(1, int(amount * multiplier))
+            final_amount = await boosted_xp(user_id, amount)
 
             result = await xp_manager.add_xp(user_id, final_amount)
 

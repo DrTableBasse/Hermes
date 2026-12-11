@@ -1518,6 +1518,22 @@ async def test_send_target(body: TestSendBody, target: str = FastApiPath(pattern
     return result
 
 
+class SimulationBody(BaseModel):
+    member_id: str = Field(pattern=r"^\d{15,20}$")
+    target: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/simulations/{kind}", dependencies=[Depends(_require_token)])
+@_handle_discord_errors
+async def simulation(body: SimulationBody, kind: str = FastApiPath(pattern=r"^[a-z_]+$")):
+    """« Simuler » du site : ce qui se passerait pour ce membre. Rien n'est écrit."""
+    from utils import simulate
+    result = await simulate.run(_bot, _get_guild(), kind, int(body.member_id), body.target)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Simulation inconnue")
+    return result
+
+
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):

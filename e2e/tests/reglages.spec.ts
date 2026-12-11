@@ -459,3 +459,23 @@ test("lire le journal et l'audit puis les exporter", async ({ as, db }) => {
   const audit = await exporter(page)
   expect(audit.join("\n")).toContain("automod_config_update")
 })
+
+test("simuler une commande : résultat affiché, bot muet signalé", async ({ as, bot, db }) => {
+  const member = (await rows(db, "SELECT user_id::text AS id, username FROM user_voice_data ORDER BY username LIMIT 1"))[0]
+  const page = await as("admin")
+  await bot.answer("GET", "^/commands$", { body: { commands: { portefeuille: true }, descriptions: {} } })
+  await page.goto("/admin/commandes")
+  await page.getByRole("combobox", { name: "Pour le membre" }).fill(String(member.username))
+  await page.getByRole("option", { name: String(member.username), exact: true }).click()
+
+  await bot.answer("POST", "^/simulations/command$", {
+    body: { allowed: false, lines: [{ ok: false, text: "Commande désactivée pour tout le monde." }] },
+  })
+  await page.getByRole("button", { name: "Simuler" }).click()
+  await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("Commande désactivée")
+  expect(await recu(bot, "/simulations/command")).toEqual({ member_id: member.id, target: "portefeuille" })
+
+  await bot.answer("POST", "^/simulations/command$", { status: 500, body: { detail: "panne voulue" } })
+  await page.getByRole("button", { name: "Simuler" }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "Le bot n'a pas pu faire la simulation" })).toBeVisible()
+})

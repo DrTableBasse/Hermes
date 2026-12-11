@@ -3,6 +3,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
@@ -22,6 +23,10 @@ def _pg_config() -> dict:
     }
 
 
+# Connexion imposée à la tâche courante par ``DatabaseManager.sandbox``.
+_SANDBOX: ContextVar = ContextVar("hermes_sandbox", default=None)
+
+
 class DatabaseManager:
     def __init__(self):
         self._pool: Optional[asyncpg.Pool] = None
@@ -39,7 +44,27 @@ class DatabaseManager:
             await self._pool.close()
 
     @asynccontextmanager
+    async def sandbox(self):
+        """Tout ce que la tâche courante lit et écrit passe par une transaction **toujours annulée**.
+
+        Sert aux simulations : les vraies règles tournent, rien ne reste. Ne rien lancer en parallèle dedans (une
+        seule connexion), et aucun appel qui modifie Discord.
+        """
+        async with self.get_connection() as conn:
+            transaction = conn.transaction()
+            await transaction.start()
+            token = _SANDBOX.set(conn)
+            try:
+                yield
+            finally:
+                _SANDBOX.reset(token)
+                await transaction.rollback()
+
+    @asynccontextmanager
     async def get_connection(self):
+        if (sandboxed := _SANDBOX.get()) is not None:
+            yield sandboxed
+            return
         if not self._pool:
             async with self._lock:
                 if not self._pool:

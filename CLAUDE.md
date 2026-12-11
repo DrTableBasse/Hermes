@@ -245,6 +245,10 @@ Design : `docs/superpowers/specs/2026-12-10-admin-tests-design.md`. Un bouton «
 
 Aussi : « Vérifier » par fiche de streamer (`stream:<id>`, `streamers.manage`) ; « Essayer une phrase » sur `/admin/automod` (`moderation.view`, `POST /automod/test-phrase`, aperçu sans strike ni journal, hors spam) ; « Envoyer une alerte d'essai » sur Réglages (administrateurs, webhook depuis web-api, sans ping).
 
+**Règle du propriétaire : toute fonctionnalité configurable se teste** (design `docs/superpowers/specs/2026-12-11-tout-testable-design.md`). Un nouveau réglage de salon s'ajoute à `test_send.SETTING_TESTS` ou à `NOTHING_TO_SEND` avec sa raison (un test le vérifie) ; cela remplace l'accord préalable demandé plus haut pour une nouvelle annonce.
+
+**Simuler** (`utils/simulate.py`, `POST /admin/simulations/{purchase|quest|command}`, boutique, quêtes, commandes) : la vraie règle tourne dans `db_manager.sandbox()`, une transaction **toujours annulée** par laquelle passe tout accès à la base de la tâche ; aucun appel qui modifie Discord, rien en parallèle dedans (une seule connexion). Toute nouvelle simulation a son cas dans `bot/tests/test_simulate_db.py`, qui compare la base avant et après (`sh ci/test-simulations.sh`, Docker requis ; sauté par `pytest` seul).
+
 ---
 
 ## Journal du site

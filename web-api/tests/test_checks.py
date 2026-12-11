@@ -184,3 +184,46 @@ def test_alert_is_for_administrators_and_never_pings(client, fake_db, monkeypatc
     [(content, kwargs)] = sent
     assert content == "" and "kind" not in kwargs and kwargs["embed"]["title"] == "Alerte d'essai"
     checks.limiter.reset()
+
+
+# ── Simuler ──────────────────────────────────────────────────────────────────
+
+SIM = {"allowed": True, "lines": [{"ok": True, "text": "Achat accepté."}]}
+BODY = {"member_id": "123456789012345678", "target": "3"}
+QUESTS = {"discordId": "45", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["quests.manage"]}
+MODERATOR = {"discordId": "46", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["moderation.view"]}
+
+
+def _bot_post(monkeypatch, answer):
+    sent = []
+
+    async def post(path, json=None, timeout=1.5):
+        sent.append((path, json))
+        return answer
+
+    monkeypatch.setattr(bot_client, "bot_post", post)
+    return sent
+
+
+@pytest.mark.parametrize("row,kind,status", [
+    (SETTINGS_ONLY, "purchase", 200), (SETTINGS_ONLY, "command", 200), (SETTINGS_ONLY, "quest", 403),
+    (QUESTS, "quest", 200), (QUESTS, "purchase", 403), (MODERATOR, "command", 403), (ADMIN, "autre", 404),
+])
+def test_simulation_demande_le_droit_de_la_page(client, fake_db, monkeypatch, row, kind, status):
+    _login(client, fake_db, row)
+    sent = _bot_post(monkeypatch, SIM)
+    r = client.post(f"/admin/simulations/{kind}", json=BODY)
+    assert r.status_code == status
+    assert sent == ([(f"/simulations/{kind}", BODY)] if status == 200 else [])
+
+
+def test_simulation_bot_muet(client, fake_db, monkeypatch):
+    _login(client, fake_db, ADMIN)
+    _bot_post(monkeypatch, None)
+    assert client.post("/admin/simulations/purchase", json=BODY).status_code == 502
+
+
+@pytest.mark.parametrize("row,status", [(SETTINGS_ONLY, 200), (QUESTS, 200), (MODERATOR, 200), (TICKETS, 403)])
+def test_recherche_de_membre_pour_qui_simule(client, fake_db, row, status):
+    _login(client, fake_db, row)
+    assert client.get("/admin/users/search?q=ab").status_code == status

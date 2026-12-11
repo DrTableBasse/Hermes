@@ -126,6 +126,7 @@ POST /community-events/{event_id}/cancel
 
 _APERCU = """
 POST /automod/test-phrase
+POST /admin/simulations/{kind}
 POST /admin/channels/staff-resync/preview
 POST /admin/channels/{channel_id}/template/preview
 """

@@ -50,6 +50,7 @@ import type {
   CreatedChannel,
   QuestDeployResult,
   PhraseVerdict, TestStatus, CheckResult, SettingPutResult,
+  Simulation, SimulationKind,
   StreamAlertInput,
   StreamAlerts, TwitchChannel,
   StreamAlertUpdate,
@@ -355,6 +356,8 @@ export const api = {
     testStatus: () => request<TestStatus>("/admin/tests/status"),
     sendTest: (target: string) => request<{ message: string }>(`/admin/tests/${seg(target)}`, send("POST")),
     testAlert: () => request<{ message: string }>("/admin/tests/alert", send("POST")),
+    simulate: (kind: SimulationKind, member_id: string, target: string) =>
+      request<Simulation>(`/admin/simulations/${seg(kind)}`, send("POST", { member_id, target })),
     testPhrase: (content: string) => request<PhraseVerdict>("/automod/test-phrase", send("POST", { content })),
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),

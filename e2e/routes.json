@@ -433,6 +433,10 @@
   },
   {
     "method": "POST",
+    "route": "/admin/simulations/{kind}"
+  },
+  {
+    "method": "POST",
     "route": "/admin/channels/staff-resync/preview"
   },
   {

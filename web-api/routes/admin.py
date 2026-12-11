@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from middleware.auth_middleware import get_current_user, require_permission
+from middleware.auth_middleware import get_current_user, require_any_permission, require_permission
 import database as db
 import journal
 from labels import FORMER_MEMBER
@@ -370,7 +370,7 @@ async def delete_warn(warn_id: int, user: dict = Depends(get_current_user)):
 
 @router.get("/users/search")
 async def search_users(q: str, user: dict = Depends(get_current_user)):
-    require_permission(user, "moderation.view")
+    require_any_permission(user, "moderation.view", "settings.manage", "quests.manage")
     if len(q) < 2:
         return {"users": []}
     rows = await db.fetch(

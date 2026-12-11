@@ -1,0 +1,137 @@
+"""« Simuler » : ce qui se passerait pour un membre, sans rien modifier.
+
+Les vraies règles tournent dans ``db_manager.sandbox()`` (transaction toujours annulée) et rien n'est demandé à
+Discord hors lecture. Un refus simulé est un résultat, jamais une erreur.
+"""
+from __future__ import annotations
+
+import discord
+
+from utils import command_permissions, shop, voice_rooms
+from utils.command_manager import CommandStatusManager, toggleable_names
+from utils.database import db_manager, quest_manager
+
+REFUSALS = {
+    "funds": "Refusé : pas assez de WafiPièces.",
+    "owned": "Refusé : ce membre a déjà cet article.",
+    "unavailable": "Refusé : article indisponible.",
+    "role_unavailable": "Refusé : ce rôle ne peut pas être vendu.",
+    "banned": "Refusé : ce membre ne peut pas louer de salon.",
+    "full": "Refusé : le nombre maximum de salons loués est atteint.",
+    "muted": "Refusé : ce membre est muté.",
+    "no_category": "Refusé : la catégorie des salons loués n'est pas réglée.",
+}
+
+
+def _line(ok: bool | None, text: str) -> dict:
+    return {"ok": ok, "text": text}
+
+
+def _result(allowed: bool, *lines: dict) -> dict:
+    return {"allowed": allowed, "lines": list(lines)}
+
+
+def _refused(status: str, *lines: dict) -> dict:
+    return _result(False, *lines, _line(False, REFUSALS.get(status, f"Refusé ({status}).")))
+
+
+async def _purchase(bot, guild, member, target: str) -> dict:
+    item = await db_manager.fetchrow("SELECT * FROM shop_items WHERE id = $1", int(target)) \
+        if target.isdigit() and int(target) < 2**31 else None
+    if item is None:
+        return _result(False, _line(False, "Cet article n'existe plus."))
+    if not item["enabled"]:
+        return _result(False, _line(False, "Article désactivé : il n'apparaît pas dans la boutique."))
+    lines = []
+    if item["kind"] == "role":
+        problem = await shop.role_problem(guild, item["role_id"])
+        lines.append(_line(False, problem) if problem else _line(True, "Hermes peut donner ce rôle."))
+    async with db_manager.sandbox():
+        if item["kind"] == "voice_room":
+            if await voice_rooms.is_muted(member):
+                return _refused("muted", *lines)
+            if await voice_rooms._category(guild) is None:
+                return _refused("no_category", *lines)
+        else:
+            refusal, _ = await shop.check_role(guild, member, item)
+            if refusal:
+                return _refused(refusal, *lines)
+        infinite = await shop.mark_infinite(member)
+        balance = await shop.balance(member.id)
+        if item["kind"] == "voice_room":
+            row = await db_manager.fetchrow("SELECT * FROM voice_rent($1, $2, $3)", member.id, item["id"], 1)
+        else:
+            row = await db_manager.fetchrow("SELECT * FROM wafi_buy($1, $2)", member.id, item["id"])
+    lines.append(_line(None, "Solde infini : l'achat serait gratuit." if infinite
+                       else f"Solde actuel : {balance}, prix : {item['price']}."))
+    if row["status"] not in ("bought", "rented"):
+        return _refused(row["status"], *lines)
+    after = "" if infinite else f" Il resterait {row['new_balance']}."
+    return _result(True, *lines, _line(True, f"Achat accepté.{after}"))
+
+
+async def _quest(bot, guild, member, target: str) -> dict:
+    quest = await db_manager.fetchrow("SELECT * FROM weekly_quests WHERE id = $1", int(target)) \
+        if target.isdigit() and int(target) < 2**31 else None
+    if quest is None:
+        return _result(False, _line(False, "Cette quête n'existe plus."))
+    if not await db_manager.fetchval("SELECT 1 FROM user_voice_data WHERE user_id = $1", member.id):
+        return _result(False, _line(False, "Hermes ne connaît pas encore ce membre."))
+    from cogs.gamification.xp import boosted_xp
+    async with db_manager.sandbox():
+        await db_manager.execute(
+            "INSERT INTO user_quest_progress (user_id, quest_id, progress_value, completed, completed_at) "
+            "VALUES ($1, $2, $3, TRUE, NOW()) ON CONFLICT (user_id, quest_id) "
+            "DO UPDATE SET completed = TRUE", member.id, quest["id"], quest["target_value"])
+        before = await shop.balance(member.id)
+        xp = await quest_manager.claim_xp(member.id, quest["id"])
+        coins = await shop.balance(member.id) - before
+        gained = await boosted_xp(member.id, xp) if xp else 0
+    if xp is None:
+        return _result(False, _line(False, "Déjà récompensée : terminer cette quête ne paierait rien."))
+    bonus = f" ({xp} avant bonus de série et boost)" if gained != xp else ""
+    return _result(True, _line(True, f"XP versée : {gained}{bonus}."), _line(True, f"WafiPièces versées : {coins}."))
+
+
+def find_command(bot, guild, name: str):
+    """La commande désactivable de ce nom complet, globale ou du serveur."""
+    for root in [*bot.tree.get_commands(), *bot.tree.get_commands(guild=discord.Object(id=guild.id))]:
+        for command in [root, *getattr(root, "walk_commands", lambda: [])()]:
+            if command.qualified_name == name and name in toggleable_names([root]):
+                return command
+    return None
+
+
+async def _command(bot, guild, member, target: str) -> dict:
+    command = find_command(bot, guild, target)
+    if command is None:
+        return _result(False, _line(False, "Commande inconnue."))
+    await command_permissions.ensure_loaded()
+    async with db_manager.sandbox():
+        enabled = await CommandStatusManager.get(target, guild.id, use_cache=False)
+    allowed = command_permissions.member_allowed(
+        guild, member, command_permissions.command_key(command), command_permissions.is_admin_only(command))
+    lines = [
+        _line(enabled, "Commande activée." if enabled else "Commande désactivée pour tout le monde."),
+        _line(allowed, "Les rôles de ce membre l'autorisent." if allowed
+              else "Ses rôles ne l'autorisent pas (Commandes et Accès)."),
+    ]
+    needed = getattr(command.root_parent or command, "default_permissions", None)
+    if needed is not None and not member.guild_permissions.is_superset(needed):
+        lines.append(_line(None, "Par défaut, Discord la masque à ce membre (permissions du serveur)."))
+    lines.append(_line(None, "Les conditions propres à la commande (salon, délai, solde…) ne sont pas simulées."))
+    return _result(enabled and allowed, *lines)
+
+
+KINDS = {"purchase": _purchase, "quest": _quest, "command": _command}
+
+
+async def run(bot, guild, kind: str, member_id: int, target: str) -> dict | None:
+    """``{"allowed": bool, "lines": [{"ok": bool|None, "text": str}]}`` ; ``None`` pour un genre inconnu."""
+    simulation = KINDS.get(kind)
+    if simulation is None:
+        return None
+    member = guild.get_member(member_id)
+    if member is None:
+        return _result(False, _line(False, "Ce membre n'est pas sur le serveur."))
+    return await simulation(bot, guild, member, target)

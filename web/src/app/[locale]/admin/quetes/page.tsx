@@ -1,6 +1,7 @@
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { ActiveQuests } from "@/components/admin/active-quests"
 import { QuestLibrary } from "@/components/admin/quest-library"
+import { SimulationPanel } from "@/components/admin/simulation"
 import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
@@ -18,6 +19,7 @@ export default async function AdminQuestsPage() {
         tabs={[
           { id: "encours", label: "En cours" },
           { id: "bibliotheque", label: "Bibliothèque" },
+          { id: "simuler", label: "Simuler" },
         ]}
       >
         <TabPane id="encours">
@@ -28,6 +30,13 @@ export default async function AdminQuestsPage() {
             <QuestLibrary templates={templates} />
           ) : (
             <AdminNote tone="error">Bibliothèque de quêtes illisible pour l’instant.</AdminNote>
+          )}
+        </TabPane>
+        <TabPane id="simuler">
+          {active?.length ? (
+            <SimulationPanel kind="quest" label="Quête en cours" targets={active.map(a => ({ value: String(a.id), label: a.title }))} />
+          ) : (
+            <AdminNote>Aucune quête en cours à simuler.</AdminNote>
           )}
         </TabPane>
       </AdminTabs>

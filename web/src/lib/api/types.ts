@@ -1752,3 +1752,11 @@ export interface CommunityEventInput {
 }
 
 export type TwitchChannel = { login: string; name: string; avatar: string | null; live: boolean }
+
+export type SimulationKind = "purchase" | "quest" | "command"
+
+/** Réponse de « Simuler » : ce qui se passerait pour un membre ; `ok: null` : à savoir, sans jugement. */
+export interface Simulation {
+  allowed: boolean
+  lines: { ok: boolean | null; text: string }[]
+}

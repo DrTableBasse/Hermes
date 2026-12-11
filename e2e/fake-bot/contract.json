@@ -600,6 +600,20 @@
     },
     {
       "method": "POST",
+      "path": "/simulations/{kind}",
+      "body": {
+        "required": [
+          "member_id",
+          "target"
+        ],
+        "properties": [
+          "member_id",
+          "target"
+        ]
+      }
+    },
+    {
+      "method": "POST",
       "path": "/settings/ensure-channel",
       "body": {
         "required": [
