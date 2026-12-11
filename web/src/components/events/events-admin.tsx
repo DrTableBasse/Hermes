@@ -7,6 +7,7 @@ import { TestButton } from "@/components/admin/test-button"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
 import { FlatSection, SettingRow } from "@/components/admin/setting-row"
+import { SimulationPanel } from "@/components/admin/simulation"
 import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api/client"
@@ -106,7 +107,7 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
         tabs={[
           { id: "avenir", label: "À venir" },
           { id: "passes", label: "Passés" },
-          ...(canConfigure ? [{ id: "reglages", label: "Réglages" }] : []),
+          ...(canConfigure ? [{ id: "reglages", label: "Réglages" }, { id: "simuler", label: "Simuler" }] : []),
         ]}
       >
       {canConfigure && config && (
@@ -191,6 +192,11 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
         </TabPane>
       )}
 
+      {canConfigure && (
+        <TabPane id="simuler">
+          <SimulationPanel kind="event" />
+        </TabPane>
+      )}
       <TabPane id="avenir">
       {canCreate && (
         <FlatSection>

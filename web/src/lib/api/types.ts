@@ -1753,7 +1753,7 @@ export interface CommunityEventInput {
 
 export type TwitchChannel = { login: string; name: string; avatar: string | null; live: boolean }
 
-export type SimulationKind = "purchase" | "quest" | "command"
+export type SimulationKind = "purchase" | "quest" | "command" | "ticket" | "event" | "automod"
 
 /** Réponse de « Simuler » : ce qui se passerait pour un membre ; `ok: null` : à savoir, sans jugement. */
 export interface Simulation {

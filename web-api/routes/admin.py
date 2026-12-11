@@ -370,7 +370,7 @@ async def delete_warn(warn_id: int, user: dict = Depends(get_current_user)):
 
 @router.get("/users/search")
 async def search_users(q: str, user: dict = Depends(get_current_user)):
-    require_any_permission(user, "moderation.view", "settings.manage", "quests.manage")
+    require_any_permission(user, "moderation.view", "settings.manage", "quests.manage", "tickets.manage")
     if len(q) < 2:
         return {"users": []}
     rows = await db.fetch(

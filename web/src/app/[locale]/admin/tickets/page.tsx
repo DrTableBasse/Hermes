@@ -4,6 +4,7 @@ import { TicketTypesEditor } from "@/components/admin/ticket-types-editor"
 import { CheckButton } from "@/components/admin/check-button"
 import { TestButton } from "@/components/admin/test-button"
 import { FlatSection } from "@/components/admin/setting-row"
+import { SimulationPanel } from "@/components/admin/simulation"
 import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { RankPagination } from "@/components/members/rank-pagination"
 import { Chip } from "@/components/ui/chip"
@@ -60,6 +61,7 @@ export default async function AdminTicketsPage({
         tabs={[
           { id: "historique", label: "Historique" },
           { id: "types", label: "Types" },
+          { id: "simuler", label: "Simuler" },
         ]}
       >
       <TabPane id="historique">
@@ -161,6 +163,9 @@ export default async function AdminTicketsPage({
         <TestButton target="ticket_panel" name="Panneau de tickets" />
         <TicketTypesEditor types={ticketTypes ? ticketTypes.types : null} />
       </FlatSection>
+      </TabPane>
+      <TabPane id="simuler">
+        <SimulationPanel kind="ticket" />
       </TabPane>
       </AdminTabs>
     </div>

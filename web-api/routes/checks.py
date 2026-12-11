@@ -106,7 +106,8 @@ async def test_status(request: Request, user: dict = Depends(get_current_user)):
 
 
 # Simulations : le droit de la page d'où la règle se modifie.
-SIMULATIONS = {"purchase": "settings.manage", "quest": "quests.manage", "command": "settings.manage"}
+SIMULATIONS = {"purchase": "settings.manage", "quest": "quests.manage", "command": "settings.manage",
+               "ticket": "tickets.manage", "event": "settings.manage", "automod": "moderation.view"}
 
 
 class SimulationBody(BaseModel):

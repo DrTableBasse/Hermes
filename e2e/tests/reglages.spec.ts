@@ -479,3 +479,28 @@ test("simuler une commande : résultat affiché, bot muet signalé", async ({ as
   await page.getByRole("button", { name: "Simuler" }).click()
   await expect(page.getByRole("alert").filter({ hasText: "Le bot n'a pas pu faire la simulation" })).toBeVisible()
 })
+
+test("simuler : l'automod d'un membre et le début d'un événement", async ({ as, bot, db }) => {
+  const member = (await rows(db, "SELECT user_id::text AS id, username FROM user_voice_data ORDER BY username LIMIT 1"))[0]
+  const page = await as("admin")
+  await page.goto("/admin/automod?onglet=simuler")
+  await page.getByRole("combobox", { name: "Pour le membre" }).fill(String(member.username))
+  await page.getByRole("option", { name: String(member.username), exact: true }).click()
+  await bot.answer("POST", "^/simulations/automod$", {
+    body: { allowed: false, lines: [{ ok: false, text: "Un cas est ouvert : le staff doit trancher." }] },
+  })
+  await page.getByRole("button", { name: "Simuler" }).click()
+  await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("Un cas est ouvert")
+  expect(await recu(bot, "/simulations/automod")).toEqual({ member_id: member.id, target: "statut" })
+
+  await page.goto("/admin/evenements?onglet=simuler")
+  await page.getByRole("combobox", { name: "Pour le membre" }).fill(String(member.username))
+  await page.getByRole("option", { name: String(member.username), exact: true }).click()
+  await page.getByLabel("Date et heure de l’événement (Paris)").fill("24/12/2030 20:00")
+  await bot.answer("POST", "^/simulations/event$", {
+    body: { allowed: true, lines: [{ ok: true, text: "Dans les limites : il pourrait créer cet événement." }] },
+  })
+  await page.getByRole("button", { name: "Simuler" }).click()
+  await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("Dans les limites")
+  expect(await recu(bot, "/simulations/event")).toEqual({ member_id: member.id, target: "24/12/2030 20:00" })
+})

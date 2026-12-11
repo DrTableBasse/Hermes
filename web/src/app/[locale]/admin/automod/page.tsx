@@ -1,7 +1,8 @@
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { AutomodPanel } from "@/components/admin/automod-panel"
 import { ModerationSuitePanel } from "@/components/admin/moderation-suite-panel"
-import { AdminTabs } from "@/components/admin/tabs"
+import { SimulationPanel } from "@/components/admin/simulation"
+import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { CRASH_MESSAGE } from "@/lib/crash-message"
@@ -37,6 +38,7 @@ export default async function AdminAutomodPage() {
           { id: "cas", label: "Cas ouverts", count: toDecide },
           { id: "journal", label: "Journal" },
           { id: "rapport", label: "Rapport de la semaine" },
+          { id: "simuler", label: "Simuler" },
         ]}
       >
       {config ? (
@@ -58,6 +60,9 @@ export default async function AdminAutomodPage() {
         checks={checks?.checks ?? []}
         canAct={gate.permissions.includes("moderation.act")}
       />
+      <TabPane id="simuler">
+        <SimulationPanel kind="automod" />
+      </TabPane>
       </AdminTabs>
     </div>
   )

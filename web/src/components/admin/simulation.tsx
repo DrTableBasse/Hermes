@@ -11,7 +11,16 @@ import { UserSearchInput } from "./user-search-input"
 type Target = { value: string; label: string }
 
 /** Ce qu'on peut simuler, par genre : intitulé, message sans choix, lecture de la liste. */
-const SOURCES: Record<SimulationKind, { label: string; empty: string; load: () => Promise<Target[]> }> = {
+type Source = {
+  label: string
+  empty: string
+  load: () => Promise<Target[]>
+  /** Saisie libre à la place d'une liste (une date) ; `fixed` : rien à choisir. */
+  free?: { placeholder: string }
+  fixed?: string
+}
+
+const SOURCES: Record<SimulationKind, Source> = {
   purchase: {
     label: "Article",
     empty: "Aucun article à simuler.",
@@ -21,6 +30,23 @@ const SOURCES: Record<SimulationKind, { label: string; empty: string; load: () =
     label: "Quête en cours",
     empty: "Aucune quête en cours à simuler.",
     load: async () => (await api.admin.activeQuests()).quests.map(q => ({ value: String(q.id), label: q.title })),
+  },
+  ticket: {
+    label: "Type de ticket",
+    empty: "Aucun type de ticket à simuler.",
+    load: async () => (await api.admin.ticketTypes()).types.map(t => ({ value: String(t.id), label: t.label })),
+  },
+  event: {
+    label: "Date et heure de l’événement (Paris)",
+    empty: "",
+    load: async () => [],
+    free: { placeholder: "JJ/MM/AAAA HH:MM" },
+  },
+  automod: {
+    label: "",
+    empty: "",
+    load: async () => [],
+    fixed: "statut",
   },
   command: {
     label: "Commande",
@@ -46,7 +72,7 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
   const [busy, setBusy] = useState(false)
   const [state, setState] = useState<State>({ kind: "idle" })
   const list = targets || []
-  const target = list.some(t => t.value === chosen) ? chosen : (list[0]?.value ?? "")
+  const target = source.fixed ?? (source.free ? chosen.trim() : list.some(t => t.value === chosen) ? chosen : (list[0]?.value ?? ""))
   const id = `simulation-${kind}`
   // Numéro du dernier appel : une réponse arrivée après un autre choix ne s'affiche pas.
   const turn = useRef(0)
@@ -97,8 +123,22 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
           Liste illisible pour l’instant : recharge la page.
         </p>
       )}
-      {Array.isArray(targets) && targets.length === 0 && <p className="m-0 mb-3 text-sm text-muted">{source.empty}</p>}
+      {Array.isArray(targets) && targets.length === 0 && !source.free && !source.fixed && <p className="m-0 mb-3 text-sm text-muted">{source.empty}</p>}
       <div className="grid max-w-xl gap-3">
+        {source.free ? (
+          <label className="grid gap-1.5">
+            <span className={LABEL}>{source.label}</span>
+            <input
+              className={FIELD}
+              value={chosen}
+              placeholder={source.free.placeholder}
+              onChange={e => {
+                setChosen(e.target.value)
+                reset()
+              }}
+            />
+          </label>
+        ) : source.fixed ? null : (
         <label className="grid gap-1.5">
           <span className={LABEL}>{source.label}</span>
           <select
@@ -117,6 +157,7 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
             ))}
           </select>
         </label>
+        )}
         <UserSearchInput
           label="Pour le membre"
           selected={member}

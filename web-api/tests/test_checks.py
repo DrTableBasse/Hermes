@@ -208,6 +208,8 @@ def _bot_post(monkeypatch, answer):
 @pytest.mark.parametrize("row,kind,status", [
     (SETTINGS_ONLY, "purchase", 200), (SETTINGS_ONLY, "command", 200), (SETTINGS_ONLY, "quest", 403),
     (QUESTS, "quest", 200), (QUESTS, "purchase", 403), (MODERATOR, "command", 403), (ADMIN, "autre", 404),
+    (MODERATOR, "automod", 200), (SETTINGS_ONLY, "automod", 403), (TICKETS, "ticket", 200),
+    (SETTINGS_ONLY, "ticket", 403), (SETTINGS_ONLY, "event", 200), (TICKETS, "event", 403),
 ])
 def test_simulation_demande_le_droit_de_la_page(client, fake_db, monkeypatch, row, kind, status):
     _login(client, fake_db, row)
@@ -223,7 +225,7 @@ def test_simulation_bot_muet(client, fake_db, monkeypatch):
     assert client.post("/admin/simulations/purchase", json=BODY).status_code == 502
 
 
-@pytest.mark.parametrize("row,status", [(SETTINGS_ONLY, 200), (QUESTS, 200), (MODERATOR, 200), (TICKETS, 403)])
+@pytest.mark.parametrize("row,status", [(SETTINGS_ONLY, 200), (QUESTS, 200), (MODERATOR, 200), (TICKETS, 200), (ADMIN, 200)])
 def test_recherche_de_membre_pour_qui_simule(client, fake_db, row, status):
     _login(client, fake_db, row)
     assert client.get("/admin/users/search?q=ab").status_code == status

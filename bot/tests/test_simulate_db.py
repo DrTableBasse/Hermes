@@ -20,7 +20,9 @@ pytestmark = pytest.mark.skipif(not os.getenv("SIMULATION_DB"), reason="sans bas
 
 USER = 111111111111111111
 TABLES = ("wallets", "wafi_ledger", "shop_purchases", "shop_items", "user_quest_progress", "quest_payouts",
-          "weekly_quests", "user_voice_data", "command_status", "voice_rentals")
+          "weekly_quests", "user_voice_data", "command_status", "voice_rentals", "ticket_types", "tickets",
+          "ticket_panels", "community_events", "community_event_config", "automod_cases", "automod_logs",
+          "automod_config")
 
 
 class Role:
@@ -37,7 +39,7 @@ async def snapshot():
 
 def server(roles=(), manage=True):
     sold = Role(500)
-    member = SimpleNamespace(id=USER, roles=list(roles), guild_permissions=discord.Permissions.none())
+    member = SimpleNamespace(id=USER, bot=False, roles=list(roles), guild_permissions=discord.Permissions.none())
     guild = SimpleNamespace(id=1, owner_id=2, channels=[], get_role=lambda i: sold if i == 500 else None,
                             get_member=lambda i: member if i == USER else None, get_channel=lambda i: None)
     member.guild = guild
@@ -192,6 +194,88 @@ def test_location_de_salon_sans_rien_ecrire(monkeypatch, balance, manage, expect
         before = await snapshot()
         result = await simulate.run(None, server(manage=manage), "purchase", USER, str(item))
         assert expected in texts(result), texts(result)
+        assert await snapshot() == before
+
+    run(scenario)
+
+
+# ── ticket, événement, automod ──────────────────────────────────────────────
+
+async def seed_ticket_type():
+    panel = await db_manager.fetchval(
+        "INSERT INTO ticket_panels (guild_id, category_id, title, description) VALUES (1, 5, 'P', 'D') RETURNING id")
+    return str(await db_manager.fetchval(
+        "INSERT INTO ticket_types (panel_id, guild_id, slug, prefix, position, enabled, label, emoji, description, "
+        "welcome_message, fields) VALUES ($1, 1, 'essai', 'essai', 1, TRUE, 'Essai', '🛠️', 'D', '', '[]'::jsonb) "
+        "RETURNING id", panel))
+
+
+@pytest.mark.parametrize("open_ticket,category_problems,expected,allowed", [
+    (False, [], "Hermes peut créer le salon", True),
+    (True, [], "déjà un ticket", False),
+    (False, ["Hermes ne peut pas écrire dans cette catégorie."], "ne peut pas écrire", False),
+])
+def test_ticket_sans_rien_ecrire(monkeypatch, open_ticket, category_problems, expected, allowed):
+    async def category(guild, key):
+        return {"status": "ok" if not category_problems else "problems", "problems": category_problems, "notes": []}
+
+    monkeypatch.setattr(simulate.checks, "_channel_setting", category)
+
+    async def scenario():
+        await seed(0)
+        type_id = await seed_ticket_type()
+        if open_ticket:
+            await db_manager.execute(
+                "INSERT INTO tickets (guild_id, channel_id, user_id, ticket_number, status, type_id) "
+                "VALUES (1, 9, $1, 1, 'open', $2::int)", USER, int(type_id))
+        before = await snapshot()
+        result = await simulate.run(None, server(), "ticket", USER, type_id)
+        assert result["allowed"] is allowed and expected in texts(result), texts(result)
+        assert await snapshot() == before
+
+    run(scenario)
+
+
+def test_evenement_dans_les_limites_puis_jour_deja_pris(monkeypatch):
+    from datetime import datetime, timedelta
+    from utils import community_events as ce
+
+    async def settings_of(guild):
+        return await ce.config(), object(), object()
+
+    monkeypatch.setattr(simulate.flow, "_settings", settings_of)
+    monkeypatch.setattr(simulate.ce.settings, "get_role", lambda guild, key: None)
+    day = (datetime.now(ce.PARIS) + timedelta(days=3)).replace(hour=20, minute=0, second=0, microsecond=0)
+    target = f"{day:%d/%m/%Y %H:%M}"
+
+    async def scenario():
+        await seed(0)
+        await db_manager.execute("INSERT INTO community_event_config (id) VALUES (TRUE) ON CONFLICT DO NOTHING")
+        before = await snapshot()
+        free = await simulate.run(None, server(), "event", USER, target)
+        assert free["allowed"], texts(free)
+        assert await snapshot() == before
+        await db_manager.execute(
+            "INSERT INTO community_events (guild_id, title, starts_at, ends_at, organizer_id) "
+            "VALUES (1, 'E', $1::timestamptz, $1::timestamptz + interval '1 hour', $2)", day.astimezone(), USER)
+        before = await snapshot()
+        taken = await simulate.run(None, server(), "event", USER, target)
+        assert not taken["allowed"] and "ce jour-là" in texts(taken), texts(taken)
+        assert await snapshot() == before
+        assert "illisible" in texts(await simulate.run(None, server(), "event", USER, "demain"))
+
+    run(scenario)
+
+
+def test_automod_cas_ouvert_sans_rien_ecrire():
+    async def scenario():
+        await seed(0)
+        clean = await simulate.run(None, server(), "automod", USER, "statut")
+        assert clean["allowed"] and "0 sur 5" in texts(clean)
+        await db_manager.execute("INSERT INTO automod_cases (guild_id, user_id, ticket_channel_id) VALUES (1, $1, 9)", USER)
+        before = await snapshot()
+        result = await simulate.run(None, server(), "automod", USER, "statut")
+        assert not result["allowed"] and "cas est ouvert" in texts(result)
         assert await snapshot() == before
 
     run(scenario)

@@ -5,11 +5,12 @@ Discord hors lecture. Un refus simulé est un résultat, jamais une erreur.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 import discord
 
-from utils import command_permissions, shop, voice_rooms
+from utils import automod_store, checks, command_permissions, community_events as ce, \
+    community_events_flow as flow, shop, ticket_types, voice_rooms
 from utils.command_manager import CommandStatusManager, toggleable_names
 from utils.database import db_manager, quest_manager
 from utils.tenure import PARIS
@@ -145,7 +146,70 @@ async def _command(bot, guild, member, target: str) -> dict:
     return _result(enabled and allowed, *lines)
 
 
-KINDS = {"purchase": _purchase, "quest": _quest, "command": _command}
+async def _ticket(bot, guild, member, target: str) -> dict:
+    ticket_type = await ticket_types.get_type(int(target)) if _is_id(target) else None
+    if ticket_type is None:
+        return _result(False, _line(False, "Ce type de ticket n'existe plus."))
+    if not ticket_type.enabled:
+        return _result(False, _line(False, "Type désactivé : il n'apparaît pas dans le panneau."))
+    lines = []
+    if await ticket_types.has_open_panel_ticket(guild.id, member.id):
+        return _result(False, _line(False, "Ce membre a déjà un ticket de panneau ouvert : il doit le fermer d'abord."))
+    lines.append(_line(True, "Aucun ticket de panneau ouvert pour ce membre."))
+    problems = (await checks._channel_setting(guild, "ticket_category"))["problems"]
+    for problem in problems:
+        lines.append(_line(False, problem))
+    if not problems:
+        lines.append(_line(True, "Hermes peut créer le salon dans la catégorie des tickets."))
+    return _result(not problems, *lines)
+
+
+async def _event(bot, guild, member, target: str) -> dict:
+    date, _, hour = target.strip().partition(" ")
+    now = datetime.now(timezone.utc)
+    starts_at = ce.parse_when(date, hour, now)
+    if starts_at is None:
+        return _result(False, _line(False, "Date illisible : écris « JJ/MM/AAAA HH:MM » (heure de Paris)."))
+    config, announce, category = await flow._settings(guild)
+    lines = [_line(None, f"Début : {ce.paris_text(starts_at)}.")]
+    if announce is None or category is None:
+        return _result(False, *lines, _line(False, flow.NOT_CONFIGURED))
+    if member.bot:
+        return _result(False, *lines, _line(False, "Un bot ne crée pas d'événement."))
+    staff = await ce.has_events_right(member)
+    if not staff and await flow.is_muted(member):
+        return _result(False, *lines, _line(False, "Ce membre est muté : il ne peut pas créer d'événement."))
+    problem = ce.validate(title="x", description="", starts_at=starts_at, minutes=ce.MIN_MINUTES, capacity=None,
+                          now=now, max_minutes=config["max_minutes"])
+    if problem:
+        return _result(False, *lines, _line(False, problem))
+    if staff:
+        return _result(True, *lines, _line(True, "Staff : aucune limite ni filtre."))
+    problem = await flow._quota_problem(config, member.id, starts_at)
+    if problem:
+        return _result(False, *lines, _line(False, problem))
+    return _result(True, *lines, _line(True, "Dans les limites : il pourrait créer cet événement."),
+                   _line(None, "Le titre et la description sont filtrés (liens, mots bloqués) à la création."))
+
+
+async def _automod(bot, guild, member, target: str) -> dict:
+    cfg = await automod_store.load_config(guild.id)
+    strikes = await automod_store.count_strikes(guild.id, member.id, cfg.strike_window_days)
+    case = await automod_store.get_open_case(guild.id, member.id)
+    muted = any(r.id == cfg.mute_role_id for r in member.roles)
+    lines = [_line(None, f"Infractions sur {cfg.strike_window_days} jours : {strikes} sur {cfg.strike_threshold}."),
+             _line(not muted, "Ce membre est muté par l'automod." if muted else "Ce membre n'est pas muté."),
+             _line(not case, "Un cas est ouvert : le staff doit trancher."
+                   if case else "Aucun cas ouvert.")]
+    if not cfg.enabled:
+        lines.append(_line(None, "L'automod est désactivé : plus rien n'est compté."))
+    elif strikes + 1 >= cfg.strike_threshold:
+        lines.append(_line(None, "Une infraction de plus le muterait et ouvrirait un cas."))
+    return _result(not muted and not case, *lines)
+
+
+KINDS = {"purchase": _purchase, "quest": _quest, "command": _command, "ticket": _ticket, "event": _event,
+         "automod": _automod}
 
 
 async def run(bot, guild, kind: str, member_id: int, target: str) -> dict | None:
