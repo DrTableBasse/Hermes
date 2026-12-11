@@ -202,6 +202,11 @@ async def ensure_channel(guild: discord.Guild, key: str) -> discord.abc.GuildCha
             channel = await guild.create_category(definition.channel_name, reason=reason)
         elif kind == "forum":
             channel = await guild.create_forum(definition.channel_name, reason=reason)
+        elif key == "test_channel":
+            # Les messages d'essai du site : réservé au staff dès sa création.
+            from utils.test_channel import private_overwrites
+            channel = await guild.create_text_channel(definition.channel_name, reason=reason,
+                                                      overwrites=private_overwrites(guild))
         else:
             channel = await guild.create_text_channel(definition.channel_name, reason=reason)
 

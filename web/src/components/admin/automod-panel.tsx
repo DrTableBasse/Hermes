@@ -6,6 +6,7 @@ import type { AutomodCase, AutomodConfig, AutomodGap, AutomodLog, DiscordChannel
 import { cn } from "@/lib/cn"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
+import { CheckButton } from "./check-button"
 import { FIELD, LABEL, adminErrorText } from "./form"
 import { SettingRow } from "./setting-row"
 import { TabPane, decided } from "./tabs"
@@ -240,7 +241,11 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
             Rôle de mute et journal
           </h2>
           <div className="max-w-2xl">
-            <SettingRow label="Rôle attribué aux mutés" htmlFor="automod-mute-role">
+            <SettingRow
+              label="Rôle attribué aux mutés"
+              htmlFor="automod-mute-role"
+              below={canEdit && <CheckButton key={cfg.mute_role_id} target="automod:mute" name="Rôle attribué aux mutés" disabled={muteRole !== (cfg.mute_role_id ?? "")} />}
+            >
               <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={cn(FIELD, "w-64")}>
                 <option value="">Aucun</option>
                 {roles.map(x => (
@@ -248,7 +253,11 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
                 ))}
               </select>
             </SettingRow>
-            <SettingRow label="Salon du journal" htmlFor="automod-log-channel">
+            <SettingRow
+              label="Salon du journal"
+              htmlFor="automod-log-channel"
+              below={canEdit && <CheckButton key={cfg.log_channel_id} target="automod:log" name="Salon du journal" disabled={logChannel !== (cfg.log_channel_id ?? "")} />}
+            >
               <select id="automod-log-channel" value={logChannel} disabled={!canEdit} onChange={e => setLogChannel(e.target.value)} className={cn(FIELD, "w-64")}>
                 <option value="">Aucun</option>
                 {textChannels.map(x => (

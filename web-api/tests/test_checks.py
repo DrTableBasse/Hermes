@@ -1,0 +1,82 @@
+"""« Vérifier » : le droit demandé est celui qui permet de modifier ce qu'on teste ; le bot fait le contrôle."""
+import pytest
+
+import bot_client
+from routes import checks
+from settings_registry import SETTINGS
+
+ADMIN = {"discordId": "42", "isAdmin": True, "isRedacteur": False, "sitePermissions": []}
+SETTINGS_ONLY = {"discordId": "43", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["settings.manage"]}
+TICKETS = {"discordId": "44", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["tickets.manage"]}
+OK = {"status": "ok", "problems": [], "notes": []}
+
+
+def _login(client, fake_db, row):
+    fake_db.on("from session", row)
+    client.cookies.set("better-auth.session_token", "tok")
+
+
+def _bot(monkeypatch, answer):
+    sent = []
+
+    async def get(path, timeout=1.5):
+        sent.append(path)
+        return answer
+
+    monkeypatch.setattr(bot_client, "bot_get", get)
+    return sent
+
+
+@pytest.mark.parametrize("target", ["setting:welcome_channel", "setting:test_channel", "events:announce",
+                                    "ads:channel", "voice:category", "automod:log", "automod:mute"])
+def test_settings_right(client, fake_db, monkeypatch, target):
+    _login(client, fake_db, SETTINGS_ONLY)
+    sent = _bot(monkeypatch, OK)
+    r = client.get(f"/admin/checks/{target}")
+    assert r.status_code == 200 and r.json() == OK and sent == [f"/checks/{target}"]
+
+
+@pytest.mark.parametrize("target", ["setting:mod_role", "setting:staff_roles", "keys:twitch", "keys:youtube",
+                                    "tickets:panel"])
+def test_settings_right_is_not_enough(client, fake_db, monkeypatch, target):
+    _login(client, fake_db, SETTINGS_ONLY)
+    sent = _bot(monkeypatch, OK)
+    assert client.get(f"/admin/checks/{target}").status_code == 403 and sent == []
+
+
+def test_ticket_right_opens_the_panel_check_only(client, fake_db, monkeypatch):
+    _login(client, fake_db, TICKETS)
+    _bot(monkeypatch, OK)
+    assert client.get("/admin/checks/tickets:panel").status_code == 200
+    assert client.get("/admin/checks/setting:welcome_channel").status_code == 403
+
+
+@pytest.mark.parametrize("target", ["setting:nimporte", "setting:role_batman", "autre:chose", "setting"])
+def test_unknown_target(client, fake_db, monkeypatch, target):
+    _login(client, fake_db, ADMIN)
+    sent = _bot(monkeypatch, OK)
+    assert client.get(f"/admin/checks/{target}").status_code == 404 and sent == []
+
+
+def test_anonymous(client, monkeypatch):
+    assert _bot(monkeypatch, OK) == []
+    assert client.get("/admin/checks/keys:twitch").status_code in (401, 403)
+
+
+def test_platform_down_is_not_a_refusal(client, fake_db, monkeypatch):
+    _login(client, fake_db, ADMIN)
+    _bot(monkeypatch, {"status": "unreachable", "problems": [], "notes": []})
+    r = client.get("/admin/checks/keys:youtube")
+    assert r.status_code == 424 and "ne répond pas" in r.json()["detail"]
+
+
+def test_bot_down(client, fake_db, monkeypatch):
+    _login(client, fake_db, ADMIN)
+    _bot(monkeypatch, None)
+    assert client.get("/admin/checks/keys:twitch").status_code == 502
+
+
+def test_every_listed_setting_is_accepted(client):
+    for key in SETTINGS:
+        if key not in checks.SUPERSEDED_SETTINGS:
+            checks.require_target({"is_admin": True, "permissions": ["settings.manage"]}, f"setting:{key}")

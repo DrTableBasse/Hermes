@@ -237,6 +237,12 @@ Annonce : mention du rôle + message dédié en contenu, embed (auteur = streame
 
 ---
 
+## Vérifier (administration)
+
+Design : `docs/superpowers/specs/2026-12-10-admin-tests-design.md`. Un bouton « Vérifier » contrôle un réglage sans rien envoyer ni écrire : `components/admin/check-button.tsx` → `GET /admin/checks/{cible}` (web-api, droit de la page où la cible se règle ; rôles et clés : administrateurs) → `GET /checks/{cible}` du bot (`utils/checks.py`). **Tout nouveau réglage de type salon, catégorie, rôle ou adresse déclare son contrôle** dans `checks.py` (un test le vérifie). Les adresses saisies ne sont contactées que si elles sont publiques (`utils/public_http.py`). Un contrôle raté est un résultat normal : jamais d'`ERROR`. Réglage `test_channel` « Salon d'essai (staff) » : créé privé par Hermes, signalé s'il est visible hors staff.
+
+---
+
 ## Journal du site
 
 Design : `docs/superpowers/specs/2026-12-07-journal-du-site-design.md`. Migration `060_site_journal.sql`. Deux couches, page `/admin/journal` :

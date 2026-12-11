@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { CheckButton } from "@/components/admin/check-button"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
 import { FlatSection, SettingRow } from "@/components/admin/setting-row"
@@ -22,6 +23,7 @@ type Props = { canCreate: boolean; canConfigure: boolean; channels: Pick<Discord
 /** Réglages (`settings.manage`), création et suivi des événements (`events.manage`). */
 export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
   const [config, setConfig] = useState<CommunityEventConfig | null>(null)
+  const [saved, setSaved] = useState<CommunityEventConfig | null>(null)
   const [games, setGames] = useState<Array<{ key: string; name: string }>>([])
   const [list, setList] = useState<CommunityEventList | null>(null)
   const [form, setForm] = useState<Form>(EMPTY)
@@ -43,6 +45,7 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
     try {
       const [admin, events] = await Promise.all([api.communityEvents.admin(), api.communityEvents.list()])
       setConfig(admin.config)
+      setSaved(admin.config)
       setMissing(!admin.config.announce_channel_id || !admin.config.category_id)
       setGames(admin.games)
       setList(events)
@@ -122,7 +125,19 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
                 ["category_id", "Catégorie « Événements »", (c: Props["channels"][number]) => c.type === "category"],
               ] as const
             ).map(([key, label, keep]) => (
-              <SettingRow key={key} label={label} htmlFor={`event-${key}`}>
+              <SettingRow
+                key={key}
+                label={label}
+                htmlFor={`event-${key}`}
+                below={
+                  <CheckButton
+                    key={saved?.[key]}
+                    target={key === "category_id" ? "events:category" : "events:announce"}
+                    name={label}
+                    disabled={config[key] !== saved?.[key]}
+                  />
+                }
+              >
                 <select id={`event-${key}`} className={`${FIELD} w-full sm:w-72`} value={config[key] ?? ""} onChange={e => setConfig({ ...config, [key]: e.target.value || null })}>
                   <option value="">Aucun</option>
                   {config[key] && !channels.some(c => c.id === config[key]) && <option value={config[key]}>Introuvable ({config[key]})</option>}

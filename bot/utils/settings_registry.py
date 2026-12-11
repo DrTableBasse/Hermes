@@ -62,6 +62,8 @@ _DEFS = [
        env="GAME_FORUMS_CATEGORY_ID", channel_name="Jeux", channel_type="category"),
     _s("birthday_channel", "Salon des anniversaires", G_CHANNELS, "channel"),
     _s("suggestion_channel", "Salon des suggestions", G_CHANNELS, "channel"),
+    _s("test_channel", "Salon d'essai (staff)", G_CHANNELS, "channel",
+       channel_name="essais-hermes", channel_type="text"),
     _s("ticket_category", "Catégorie des tickets", G_CHANNELS, "category",
        env="TICKET_CATEGORY_ID", channel_name="Tickets", channel_type="category"),
     # Journaux

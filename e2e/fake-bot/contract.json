@@ -565,6 +565,11 @@
       "body": null
     },
     {
+      "method": "GET",
+      "path": "/checks/{target}",
+      "body": null
+    },
+    {
       "method": "POST",
       "path": "/settings/ensure-channel",
       "body": {

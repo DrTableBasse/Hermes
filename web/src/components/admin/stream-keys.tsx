@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api/client"
 import type { StreamAlerts as Data } from "@/lib/api/types"
+import { CheckButton } from "./check-button"
 import { ConfirmButton } from "./confirm-button"
 import { botActionErrorText, FIELD, LABEL, type Feedback } from "./form"
 import { FlatSection } from "./setting-row"
@@ -120,6 +121,14 @@ export function StreamKeys({ initial }: { initial: Data }) {
             </ConfirmButton>
           )}
         </div>
+        {data.twitch.configured && (
+          <CheckButton
+            key={data.twitch.updated_at}
+            target="keys:twitch"
+            name="Clés Twitch enregistrées"
+            disabled={secret.trim() !== "" || clientId.trim() !== (data.twitch.client_id ?? "")}
+          />
+        )}
       </form>
 
       <form
@@ -164,6 +173,9 @@ export function StreamKeys({ initial }: { initial: Data }) {
             </ConfirmButton>
           )}
         </div>
+        {data.youtube.configured && (
+          <CheckButton key={data.youtube.updated_at} target="keys:youtube" name="Clé YouTube enregistrée" disabled={youtubeKey.trim() !== ""} />
+        )}
       </form>
     </FlatSection>
   )

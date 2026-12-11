@@ -49,7 +49,7 @@ import type {
   SiteRequestsPage,
   CreatedChannel,
   QuestDeployResult,
-  SettingPutResult,
+  CheckResult, SettingPutResult,
   StreamAlertInput,
   StreamAlerts, TwitchChannel,
   StreamAlertUpdate,
@@ -351,6 +351,7 @@ export const api = {
     settings: () => request<SettingsResponse>("/admin/settings"),
     putSetting: (key: string, value: string) =>
       request<SettingPutResult>(`/admin/settings/${seg(key)}`, send("PUT", { value })),
+    check: (target: string) => request<CheckResult>(`/admin/checks/${seg(target)}`),
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),
     streamAlerts: () => request<StreamAlerts>("/admin/stream-alerts"),

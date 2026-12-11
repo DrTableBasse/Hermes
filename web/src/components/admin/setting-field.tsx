@@ -6,6 +6,7 @@ import { Chip } from "@/components/ui/chip"
 import { api } from "@/lib/api/client"
 import type { DiscordChannel, DiscordRole, SettingItem } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
+import { CheckButton } from "./check-button"
 import { adminErrorText, FIELD, type Feedback } from "./form"
 import { ForumsResync } from "./forums-resync"
 import { isIdKind, isKeySetting, ROLE_LIST_KEYS, splitIds } from "./key-settings"
@@ -101,6 +102,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
   const helpId = `${ids}-help`
   const labelId = `${ids}-label`
   const fieldId = `setting-${item.key}-input`
+  const checkable = isIdKind(item.kind) || item.kind === "url" || roleList
 
   async function save(value: string) {
     setBusy(true)
@@ -276,6 +278,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
           <p className="m-0 text-muted">Liste Discord indisponible (bot muet) : saisis l’identifiant.</p>
         ) : null}
       </div>
+      {checkable && <CheckButton key={saved} target={`setting:${item.key}`} name={item.label} disabled={!unchanged} />}
       {item.key === "staff_roles" && <ForumsResync blocked={!unchanged} />}
       </>
       )}

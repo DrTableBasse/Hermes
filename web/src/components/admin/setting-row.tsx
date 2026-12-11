@@ -19,7 +19,8 @@ export function SettingSection({ id, title, help, children }: { id: string; titl
   )
 }
 
-export function SettingRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+/** `below` : une action et son résultat sous la ligne (« Vérifier », « Envoyer un essai »). */
+export function SettingRow({ label, htmlFor, below, children }: { label: string; htmlFor?: string; below?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/60 py-3 last:border-b-0">
       {htmlFor ? (
@@ -30,6 +31,7 @@ export function SettingRow({ label, htmlFor, children }: { label: string; htmlFo
         <span className="text-sm font-semibold">{label}</span>
       )}
       {children}
+      {below && <div className="w-full">{below}</div>}
     </div>
   )
 }

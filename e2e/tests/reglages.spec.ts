@@ -41,6 +41,27 @@ test("enregistrer, effacer un réglage et créer son salon", async ({ as, bot, d
   expect(await journal(db, ADMIN, "setting_create_channel")).toEqual(["setting_create_channel"])
 })
 
+test("vérifier un réglage : succès, problème, bot en panne", async ({ as, bot }) => {
+  const page = await as("admin")
+  await page.goto("/admin/reglages")
+  const accueil = page.locator("#setting-welcome_channel")
+  const verifier = accueil.getByRole("button", { name: "Vérifier" })
+
+  await verifier.click()
+  await expect(accueil.getByText("Tout est en ordre.")).toBeVisible()
+  expect((await bot.calls()).some((call) => call.path === "/checks/setting:welcome_channel")).toBe(true)
+
+  await bot.answer("GET", "^/checks/setting:welcome_channel$", {
+    body: { status: "problems", problems: ["Il manque à Hermes, dans #général : Envoyer des messages."], notes: [] },
+  })
+  await verifier.click()
+  await expect(accueil.getByText("Il manque à Hermes, dans #général : Envoyer des messages.")).toBeVisible()
+
+  await bot.answer("GET", "^/checks/setting:welcome_channel$", { status: 500, body: { detail: "panne voulue" } })
+  await verifier.click()
+  await expect(accueil.getByRole("alert")).toContainText("Hermes (le bot) ne répond pas")
+})
+
 test("mettre à jour les forums de jeux après un changement du staff", async ({ as, bot, db }) => {
   await bot.answer("GET", "^/games/resync-preview$", { body: { forums: 2, details: [] } })
   await bot.answer("GET", "^/games/status$", { body: { loaded: true, games: {}, resync_forums: 2 } })

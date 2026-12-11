@@ -1,5 +1,6 @@
 [
   { "method": "POST", "path": "^/settings/reload$", "body": { "ok": true } },
+  { "method": "GET", "path": "^/checks/[a-z]+:[a-z0-9_]+$", "body": { "status": "ok", "problems": [], "notes": [] } },
   { "method": "POST", "path": "^/tickets/panel/refresh$", "body": { "ok": true } },
   { "method": "POST", "path": "^/automod/reload$", "body": { "ok": true } },
   { "method": "POST", "path": "^/command-permissions/reload$", "body": { "ok": true } },

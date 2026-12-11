@@ -83,6 +83,8 @@ function isSlowEventRoute(path: string, method: string): boolean {
 function isSlowBotRoute(path: string, method: string): boolean {
   const m = method.toUpperCase()
   if (isSlowEventRoute(path, m)) return true
+  // « Vérifier » : le bot interroge Twitch, YouTube ou une adresse (20 s côté web-api).
+  if (m === "GET" && /^admin\/checks\/[^/]+\/?$/.test(path)) return true
   // Export des données : web-api le prépare en 60 s au plus.
   if (m === "GET" && /^me\/export\/?$/.test(path)) return true
   // Fermer un ticket : le bot relit le salon et envoie la transcription (60 s côté web-api).

@@ -1468,6 +1468,17 @@ async def tickets_panel_refresh():
     return {"ok": True, "updated": message is not None}
 
 
+@app.get("/checks/{target}", dependencies=[Depends(_require_token)])
+@_handle_discord_errors
+async def check_target(target: str = FastApiPath(pattern=r"^[a-z]+:[a-z0-9_]+$")):
+    """« Vérifier » du site : n'envoie rien, n'écrit rien."""
+    from utils import checks
+    result = await checks.run(_get_bot(), _get_guild(), target)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Rien à vérifier pour cette cible")
+    return result
+
+
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):

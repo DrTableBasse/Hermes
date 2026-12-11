@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { CheckButton } from "@/components/admin/check-button"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD } from "@/components/admin/form"
 import { FlatSection, SettingRow } from "@/components/admin/setting-row"
@@ -64,7 +65,11 @@ export function VoiceRoomAdmin({ canManage = true, canRead = true }: { canManage
         e.preventDefault()
         void act(() => api.voiceRooms.setConfig(category.trim() || null, max))
       }}>
-        <SettingRow label="Identifiant de la catégorie Discord (vide : location fermée)" htmlFor="voice-category">
+        <SettingRow
+          label="Identifiant de la catégorie Discord (vide : location fermée)"
+          htmlFor="voice-category"
+          below={<CheckButton key={data.category_id} target="voice:category" name="Catégorie des salons loués" disabled={category.trim() !== (data.category_id ?? "")} />}
+        >
           <input id="voice-category" className={`${FIELD} w-full sm:w-72`} inputMode="numeric" pattern="\d{1,19}" value={category} onChange={e => setCategory(e.target.value)} />
         </SettingRow>
         <SettingRow label="Salons simultanés au maximum" htmlFor="voice-max">
