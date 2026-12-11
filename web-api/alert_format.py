@@ -22,6 +22,7 @@ MASK = "[masqué]"
 SENSITIVE_ENV = (
     "DISCORD_TOKEN", "BOT_API_TOKEN", "BETTER_AUTH_SECRET", "PG_PASSWORD", "PGPASSWORD",
     "ALERT_WEBHOOK_URL", "DISCORD_CLIENT_SECRET", "VAPID_PRIVATE_KEY", "SECRETS_KEY",
+    "BLAGUES_API_TOKEN", "JWT_SECRET", "AUTHENTIK_CLIENT_SECRET",
 )
 
 # kind -> (couleur de l'embed, pinguer l'utilisateur d'alerte ?)
@@ -46,11 +47,11 @@ KIND_STYLE = {
 
 _WEBHOOK = re.compile(r"https?://(?:[\w-]+\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d+/[\w-]+")
 _DISCORD_TOKEN = re.compile(r"\b[MNO][\w-]{23,27}\.[\w-]{6,7}\.[\w-]{27,}")
-_HEADER = re.compile(r"(?im)^(\s*(?:proxy-)?(?:authorization|cookie|set-cookie)\s*:\s*).*$")
+_HEADER = re.compile(r"(?im)^([ \t]*(?:proxy-)?(?:authorization|cookie|set-cookie)[ \t]*:[ \t]*).*$")
 _BEARER = re.compile(r"(?i)\bbearer\s+[\w.~+/=-]+")
-_URL_CREDS = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]*@")
+_URL_CREDS = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]{0,30}://)[^\s/@:]+:[^\s/@]*@")
 _KEY_VALUE = re.compile(
-    r"(?i)([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|session)[\w.-]*[\"']?\s*[=:]\s*[\"']?)"
+    r"(?i)([\w.-]{0,40}(?:password|passwd|pwd|secret|token|api[_-]?key|session)[\w.-]{0,40}[\"']?\s{0,5}[=:]\s{0,5}[\"']?)"
     r"([^\s\"',;&}]+)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _IPV4 = re.compile(r"(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.]*\d)")
@@ -208,10 +209,17 @@ class _NoHealthProbes(logging.Filter):
 
 
 class _SecretFreeFormatter(logging.Formatter):
-    """Masque les secrets de la ligne finale, trace comprise ; si le masquage échoue, rien n'est écrit."""
+    """Masque les secrets de la ligne finale, trace comprise ; si le masquage échoue, rien n'est écrit.
+
+    Enveloppe le formateur d'origine : celui d'uvicorn calcule ses propres champs.
+    """
+
+    def __init__(self, inner: logging.Formatter) -> None:
+        super().__init__()
+        self._inner = inner
 
     def format(self, record: logging.LogRecord) -> str:
-        line = super().format(record)
+        line = self._inner.format(record)
         try:
             return redact_secrets(line)
         except Exception:
@@ -220,6 +228,22 @@ class _SecretFreeFormatter(logging.Formatter):
 
 # Ces bibliothèques journalisent en INFO l'adresse complète des requêtes, jeton de webhook compris.
 _QUIET_LOGGERS = ("httpx", "httpcore")
+
+
+def secure_uvicorn_logging() -> None:
+    """Masque les sorties d'uvicorn et les écrit dans le fichier. Idempotent.
+
+    À rappeler après ``uvicorn.Config``, qui remet ses loggers à zéro avec ses propres handlers.
+    """
+    files = [h for h in logging.getLogger().handlers if (h.get_name() or "").startswith("alert-file:")]
+    for logger_name in _UVICORN_LOGGERS:
+        uvicorn_logger = logging.getLogger(logger_name)
+        for h in uvicorn_logger.handlers:
+            if not isinstance(h.formatter, _SecretFreeFormatter):
+                h.setFormatter(_SecretFreeFormatter(h.formatter or logging.Formatter()))
+        if not uvicorn_logger.propagate:
+            for h in files:
+                uvicorn_logger.addHandler(h)  # sans effet s'il y est déjà
 
 
 def setup_file_logging(service: str, directory: Optional[str] = None) -> Optional[str]:
@@ -247,21 +271,18 @@ def setup_file_logging(service: str, directory: Optional[str] = None) -> Optiona
         return None
     handler.set_name(name)
     handler.setLevel(logging.INFO)
-    handler.setFormatter(_SecretFreeFormatter(_LOG_FORMAT))
+    handler.setFormatter(_SecretFreeFormatter(logging.Formatter(_LOG_FORMAT)))
     handler.addFilter(_NoHealthProbes())
     if not root.handlers:
         console = logging.StreamHandler()
         console.set_name("alert-console")
         console.setLevel(logging.WARNING)
-        console.setFormatter(_SecretFreeFormatter(_LOG_FORMAT))
+        console.setFormatter(_SecretFreeFormatter(logging.Formatter(_LOG_FORMAT)))
         root.addHandler(console)
     if root.getEffectiveLevel() > logging.INFO:
         root.setLevel(logging.INFO)
     root.addHandler(handler)
     for logger_name in _QUIET_LOGGERS:
         logging.getLogger(logger_name).setLevel(logging.WARNING)
-    for logger_name in _UVICORN_LOGGERS:
-        uvicorn_logger = logging.getLogger(logger_name)
-        if not uvicorn_logger.propagate:
-            uvicorn_logger.addHandler(handler)
+    secure_uvicorn_logging()
     return path

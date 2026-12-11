@@ -172,9 +172,11 @@ def test_log_filename():
 
 # --- Logs fichier (volume partagé) ---------------------------------------------------------
 
+import io
 import logging
 import subprocess
 import sys
+import time
 
 UVICORN = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
@@ -296,3 +298,32 @@ def test_les_ip_restent_dans_le_fichier(tmp_path, propre):
     af.setup_file_logging("t", str(tmp_path))
     logging.getLogger("t.x").info("requete de 203.0.113.7")
     assert "203.0.113.7" in _contenu(tmp_path, "t.log")
+
+
+@pytest.mark.parametrize("texte", [
+    "a" * 15000, "a." * 7500, "token" * 400, "a://" * 4000, "\n" * 15000, "bearer " * 2000,
+])
+def test_le_masquage_reste_rapide_sur_un_texte_piege(texte):
+    """Il tourne sur chaque ligne écrite, dans la boucle asyncio : un long texte ne doit rien figer."""
+    debut = time.perf_counter()
+    af.redact_secrets(texte, env={})
+    assert time.perf_counter() - debut < 0.5
+
+
+def test_la_console_posee_par_uvicorn_est_masquee(tmp_path, propre):
+    """``uvicorn.Config`` pose ses handlers après le démarrage du fichier de logs (bot/main.py)."""
+    af.setup_file_logging("t", str(tmp_path))
+    sortie = io.StringIO()
+    log = logging.getLogger("uvicorn.error")
+    console = logging.StreamHandler(sortie)
+    avant = list(log.handlers)
+    log.handlers, log.propagate = [console], False
+    try:
+        af.secure_uvicorn_logging()
+        af.secure_uvicorn_logging()
+        log.error("envoi vers %s", FAUX_WEBHOOK)
+    finally:
+        log.handlers = avant
+    assert "envoi vers" in sortie.getvalue() and "faux_jeton" not in sortie.getvalue()
+    assert _contenu(tmp_path, "t.log").count("envoi vers") == 1
+    assert "faux_jeton" not in _contenu(tmp_path, "t.log")

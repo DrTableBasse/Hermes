@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 load_dotenv()
 
 # Logs dans le volume partagé (lus par web-api pour joindre les derniers logs aux alertes).
-from utils.alert_format import setup_file_logging
+from utils.alert_format import secure_uvicorn_logging, setup_file_logging
 setup_file_logging("bot")
 
 # Toute erreur journalisée part au salon d'alertes (cog health_watch).
@@ -343,6 +343,7 @@ async def main():
     from api import app as api_app
     uvicorn_config = uvicorn.Config(api_app, host="0.0.0.0", port=BOT_API_PORT, log_level="warning")
     uvicorn_server = uvicorn.Server(uvicorn_config)
+    secure_uvicorn_logging()
     install_error_capture(error_capture)  # Config vient de remettre les loggers d'uvicorn à zéro
     console.print(f"[green]✅ API interne démarrée sur :{BOT_API_PORT}[/green]")
 
