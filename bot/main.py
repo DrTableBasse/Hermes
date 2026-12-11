@@ -17,6 +17,7 @@ load_dotenv()
 
 # Logs dans le volume partagé (lus par web-api pour joindre les derniers logs aux alertes).
 from utils.alert_format import secure_uvicorn_logging, setup_file_logging
+from utils.startup_message import startup_embed
 setup_file_logging("bot")
 
 # Toute erreur journalisée part au salon d'alertes (cog health_watch).
@@ -32,7 +33,6 @@ from utils.command_manager import init_command_status_table
 from utils import command_permissions
 from utils import crash_notice
 from utils.audit_events import record_command, record_interaction
-from utils.embed_style import hermes_embed, Colors
 
 console = Console()
 intents  = discord.Intents.all()
@@ -146,17 +146,7 @@ async def on_ready():
         )
         if channel:
             bot_avatar = bot.user.avatar.url if bot.user.avatar else bot.user.default_avatar.url
-            embed = hermes_embed(
-                title="Hermes au pied ! 🐾",
-                description=(
-                    "Bark Bark ! Je suis prêt à servir ! 🐶"
-                ),
-                color=Colors.GOLD,
-                thumbnail_url=bot_avatar,
-                footer_extra="Développé avec ❤️ par Dr.TableBasse",
-            )
-            embed.add_field(name="Nom du Bot", value="Hermes", inline=False)
-            embed.add_field(name="Github du Bot", value="[Github](https://github.com/drtablebasse/Hermes)", inline=False)
+            embed = startup_embed(bot_avatar)
             await channel.send(embed=embed)
     except Exception as e:
         logger.warning(f"Impossible d'envoyer le message de démarrage: {e}")

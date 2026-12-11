@@ -22,6 +22,18 @@ def _attachments_field(message: discord.Message) -> str | None:
     return _clip("\n".join(f"📎 {a.filename}" for a in message.attachments))
 
 
+def deleted_embed(author: str, channel_id: int, avatar_url: str, message_id: int, content: str) -> discord.Embed:
+    embed = hermes_embed(
+        title="🗑️  Message supprimé",
+        description=f"**Auteur :** {author}\n**Salon :** <#{channel_id}>",
+        color=Colors.RED,
+        thumbnail_url=avatar_url,
+        footer_extra=f"ID {message_id}",
+    )
+    embed.add_field(name="Contenu", value=_clip(content), inline=False)
+    return embed
+
+
 class MessageLogsCog(commands.Cog):
     """Logs edited / deleted messages. Raw events cover messages absent from the cache."""
 
@@ -96,14 +108,8 @@ class MessageLogsCog(commands.Cog):
             await self._send(embed)
             return
 
-        embed = hermes_embed(
-            title="🗑️  Message supprimé",
-            description=f"**Auteur :** {message.author.mention}\n**Salon :** <#{payload.channel_id}>",
-            color=Colors.RED,
-            thumbnail_url=message.author.display_avatar.url,
-            footer_extra=f"ID {payload.message_id}",
-        )
-        embed.add_field(name="Contenu", value=_clip(message.content), inline=False)
+        embed = deleted_embed(message.author.mention, payload.channel_id, message.author.display_avatar.url,
+                              payload.message_id, message.content)
         attachments = _attachments_field(message)
         if attachments:
             embed.add_field(name="Pièces jointes", value=attachments, inline=False)

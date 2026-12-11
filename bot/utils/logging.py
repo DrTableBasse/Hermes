@@ -41,6 +41,19 @@ async def _send_embed(channel, embed: discord.Embed):
         print(f"[logging] Could not send embed to {channel.id}: {e}")
 
 
+def command_embed(user, command: str, channel: str) -> discord.Embed:
+    return hermes_embed(
+        title="📝  Commande utilisée",
+        description=(
+            f"**Utilisateur :** {user.mention}\n"
+            f"**Commande :** `/{command}`\n"
+            f"**Canal :** {channel}"
+        ),
+        color=Colors.BLUE,
+        thumbnail_url=user.avatar.url if user.avatar else user.default_avatar.url,
+    )
+
+
 def log_command():
     def decorator(func):
         @functools.wraps(func)
@@ -48,20 +61,7 @@ def log_command():
             result = await func(self, interaction, *args, **kwargs)
             try:
                 cmd = getattr(interaction.command, 'name', func.__name__)
-                embed = hermes_embed(
-                    title="📝  Commande utilisée",
-                    description=(
-                        f"**Utilisateur :** {interaction.user.mention}\n"
-                        f"**Commande :** `/{cmd}`\n"
-                        f"**Canal :** {getattr(interaction.channel, 'mention', 'N/A')}"
-                    ),
-                    color=Colors.BLUE,
-                    thumbnail_url=(
-                        interaction.user.avatar.url
-                        if interaction.user.avatar
-                        else interaction.user.default_avatar.url
-                    ),
-                )
+                embed = command_embed(interaction.user, cmd, getattr(interaction.channel, 'mention', 'N/A'))
                 await _send_embed(await _log_channel(self.bot, env_var='COMMAND_LOG_CHANNEL_ID'), embed)
             except Exception:
                 pass
@@ -70,8 +70,7 @@ def log_command():
     return decorator
 
 
-async def log_admin_action(bot, action: str, moderator: discord.Member, target,
-                           reason: str = None, duration: str = None):
+def admin_action_embed(action: str, moderator, target, reason: str = None, duration: str = None) -> discord.Embed:
     colors = {
         'warn': Colors.ORANGE, 'kick': Colors.RED,
         'ban': Colors.DARK_RED, 'mute': Colors.GREY,
@@ -93,10 +92,16 @@ async def log_admin_action(bot, action: str, moderator: discord.Member, target,
         embed.add_field(name="⏱️ Durée", value=f"**{duration}**", inline=True)
     if reason:
         embed.add_field(name="📝 Raison", value=reason, inline=False)
+    return embed
+
+
+async def log_admin_action(bot, action: str, moderator: discord.Member, target,
+                           reason: str = None, duration: str = None):
+    embed = admin_action_embed(action, moderator, target, reason, duration)
     await _send_embed(await _log_channel(bot, setting_key='admin_log_channel'), embed)
 
 
-async def log_voice_event(bot, event_type: str, user_id: int, detail: str):
+def voice_embed(event_type: str, user_id: int, detail: str) -> discord.Embed:
     colors = {
         'voice_join': Colors.GREEN, 'voice_leave': Colors.RED, 'voice_move': Colors.ORANGE,
     }
@@ -104,12 +109,15 @@ async def log_voice_event(bot, event_type: str, user_id: int, detail: str):
         'voice_join': '🟢', 'voice_leave': '🔴', 'voice_move': '🔄',
     }
     label = event_type.replace('voice_', '').capitalize()
-    embed = hermes_embed(
+    return hermes_embed(
         title=f"{icons.get(event_type, '🎤')}  Voice {label}",
         description=f"<@{user_id}> — {detail}",
         color=colors.get(event_type, Colors.BLUE),
     )
-    await _send_embed(await _log_channel(bot, setting_key='voice_log_channel'), embed)
+
+
+async def log_voice_event(bot, event_type: str, user_id: int, detail: str):
+    await _send_embed(await _log_channel(bot, setting_key='voice_log_channel'), voice_embed(event_type, user_id, detail))
 
 
 async def log_sanction(bot, action: str, moderator: discord.Member, target, reason: str):

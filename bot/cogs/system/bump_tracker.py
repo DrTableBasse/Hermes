@@ -45,6 +45,22 @@ def _extract_bumper_id(message: discord.Message) -> int | None:
     return None
 
 
+def bump_log_embed(member: str, channel: str, when, count: int, progression: str, coins: int,
+                   role_given: str | None, footer: str) -> discord.Embed:
+    embed = hermes_embed(title="📣 Commande /bump détectée !", color=Colors.BLUE)
+    embed.add_field(name="Utilisateur",     value=member,  inline=True)
+    embed.add_field(name="Salon",           value=channel, inline=True)
+    embed.add_field(name="Heure",           value=discord.utils.format_dt(when, 'F'), inline=False)
+    embed.add_field(name="Bumps total 🏅",  value=f"{count} bump{'s' if count != 1 else ''}", inline=True)
+    embed.add_field(name="Progression 🎖️", value=progression, inline=True)
+    if coins:
+        embed.add_field(name="WafiPièces 🪙", value=f"+{coins}", inline=True)
+    if role_given:
+        embed.add_field(name="🎊 Rôle obtenu", value=f"**{role_given}** attribué !", inline=False)
+    embed.set_footer(text=footer)
+    return embed
+
+
 class BumpTrackerCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -134,18 +150,9 @@ class BumpTrackerCog(commands.Cog):
         if progression is None:
             progression = f"{new_count} bumps au total"
 
-        embed = hermes_embed(title="📣 Commande /bump détectée !", color=Colors.BLUE)
-        embed.add_field(name="Utilisateur",     value=member.mention,  inline=True)
-        embed.add_field(name="Salon",           value=message.channel.mention, inline=True)
-        embed.add_field(name="Heure",           value=discord.utils.format_dt(message.created_at, 'F'), inline=False)
-        embed.add_field(name="Bumps total 🏅",  value=f"{new_count} bump{'s' if new_count != 1 else ''}", inline=True)
-        embed.add_field(name="Progression 🎖️", value=progression, inline=True)
-        if coins:
-            embed.add_field(name="WafiPièces 🪙", value=f"+{coins}", inline=True)
-        if role_just_given:
-            embed.add_field(name="🎊 Rôle obtenu", value=f"**{role_label}** attribué !", inline=False)
         source = "carl.gg" if message.author.id == CARLGG_ID else "DISBOARD"
-        embed.set_footer(text=f"Message {source} ID : {message.id}")
+        embed = bump_log_embed(member.mention, message.channel.mention, message.created_at, new_count, progression,
+                               coins, role_label if role_just_given else None, f"Message {source} ID : {message.id}")
         try:
             log_channel = await settings.configured_channel(message.guild, 'bump_log_channel')
             if log_channel:

@@ -10,9 +10,11 @@ from datetime import datetime, timedelta, timezone
 
 import discord
 
-from utils import (ads, birthdays, community_events_views, live_alerts, moderation_report, settings, suggestions,
-                   suggestions_views, test_channel)
+from utils import (ads, alert_format, birthdays, community_events_views, live_alerts, moderation_report, settings,
+                   suggestions, suggestions_views, test_channel)
+from utils import logging as logs
 from utils.database import db_manager
+from utils.startup_message import startup_embed
 from utils.ticket_types import load_types
 
 logger = logging.getLogger(__name__)
@@ -146,8 +148,89 @@ async def _stream(guild, member, source_id: int):
     return live_alerts.announcement_content(role, text), embed, None, name
 
 
+def _avatar(member) -> str:
+    return member.display_avatar.url
+
+
+async def _startup(guild, member, _):
+    return "", startup_embed(_avatar(guild.me)), None
+
+
+async def _confession(guild, member, _):
+    from cogs.fun.confess import confession_embed
+    return "", confession_embed("Confession d'exemple : je mange mes céréales sans lait."), None
+
+
+async def _anime(guild, member, _):
+    from cogs.utilities.anime import news_embed
+    return "", news_embed("Un anime d'exemple annonce sa saison 2", "https://example.com", "1 janvier 2026", None,
+                          discord.Color.blurple(), settings.get("anime_thumbnail_url"),
+                          settings.get("anime_author_avatar_url")), None
+
+
+async def _reaction_roles(guild, member, _):
+    from cogs.system.reaction_roles import _build_embed
+    return "", _build_embed([("🎲", "Jeu d'exemple", None)]), None
+
+
+async def _bump_reminder(guild, member, _):
+    from cogs.system.bump_reminder import reminder_embed
+    return "", reminder_embed(), None
+
+
+async def _bump_log(guild, member, _):
+    from cogs.system.bump_tracker import bump_log_embed
+    bumps = settings.get_int("bump_channel")
+    return "", bump_log_embed(member.mention, f"<#{bumps}>" if bumps else "—", datetime.now(timezone.utc), 12,
+                              "12 bumps au total", 5, None, "Message d'exemple"), None
+
+
+async def _general_log(guild, member, _):
+    return "", logs.command_embed(member, "exemple", "#salon-d-exemple"), None
+
+
+async def _admin_log(guild, member, _):
+    return "", logs.admin_action_embed("warn", member, member, "Raison d'exemple"), None
+
+
+async def _voice_log(guild, member, _):
+    return "", logs.voice_embed("voice_join", member.id, "a rejoint un salon d'exemple"), None
+
+
+async def _message_log(guild, member, _):
+    from cogs.moderation.message_logs import deleted_embed
+    return "", deleted_embed(member.mention, 0, _avatar(member), 0, "Message d'exemple supprimé."), None
+
+
+async def _health_alert(guild, member, _):
+    embed = alert_format.build_embed("Alerte d'essai", "Exemple d'alerte de santé : aucune action à faire.",
+                                     alert_format.KIND_STYLE["bot_recovered"][0], [("Service", "bot")],
+                                     datetime.now(timezone.utc))
+    return "", discord.Embed.from_dict(embed), None
+
+
 TARGETS = {"welcome": _welcome, "goodbye": _goodbye, "birthday": _birthday, "tenure": _tenure, "event": _event,
-           "ad": _ad, "suggestion": _suggestion, "ticket_panel": _ticket_panel, "mod_report": _mod_report}
+           "ad": _ad, "suggestion": _suggestion, "ticket_panel": _ticket_panel, "mod_report": _mod_report,
+           "startup": _startup, "confession": _confession, "anime": _anime, "reaction_roles": _reaction_roles,
+           "bump_reminder": _bump_reminder, "bump_log": _bump_log, "general_log": _general_log,
+           "admin_log": _admin_log, "voice_log": _voice_log, "message_log": _message_log,
+           "health_alert": _health_alert}
+
+# Chaque réglage de salon ou de catégorie a ses essais, ou la raison de ne pas en avoir (un test le vérifie).
+SETTING_TESTS = {
+    "welcome_channel": ("welcome", "goodbye"), "birthday_channel": ("birthday",), "achievements_channel": ("tenure",),
+    "suggestion_channel": ("suggestion",), "mod_report_channel": ("mod_report",), "bot_start_channel": ("startup",),
+    "confession_channel": ("confession",), "anime_news_channel": ("anime",),
+    "reaction_role_channel": ("reaction_roles",), "bump_log_channel": ("bump_log",), "bump_channel": ("bump_reminder",),
+    "log_channel": ("general_log",), "admin_log_channel": ("admin_log",), "voice_log_channel": ("voice_log",),
+    "message_log_channel": ("message_log",), "alert_channel": ("health_alert",),
+}
+NOTHING_TO_SEND = {
+    "test_channel": "C'est le salon qui reçoit les essais.",
+    "gallery_channel": "Hermes y lit les images, il n'y publie rien.",
+    "game_forums_category": "Hermes y crée des forums : un essai en créerait de vrais.",
+    "ticket_category": "Hermes y crée des salons : le panneau de tickets a son essai.",
+}
 
 
 async def send(guild, target: str, actor_id: int) -> dict | None:

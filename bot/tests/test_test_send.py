@@ -10,7 +10,7 @@ import discord  # noqa: E402
 import pytest  # noqa: E402
 
 import api  # noqa: E402
-from utils import settings, test_send  # noqa: E402
+from utils import checks, settings, test_send  # noqa: E402
 from utils.ticket_types import TicketType  # noqa: E402
 from tests.test_checks import MEMBER, Member, _staff_channel, guild  # noqa: E402
 
@@ -64,6 +64,8 @@ def server(channel=None):
     g = guild(channel)
     actor = Member(7, mention="<@7>", display_name="Zoé", guild=g,
                    display_avatar=SimpleNamespace(url="https://cdn.discordapp.com/embed/avatars/0.png"))
+    actor.avatar, actor.default_avatar = None, actor.display_avatar  # champs lus par le journal des commandes
+    g.me.display_avatar = actor.display_avatar
     g.member_count, g.get_member = 12, lambda uid: actor if uid == 7 else None
     return g, channel
 
@@ -157,3 +159,11 @@ def test_les_composants_ressemblent_aux_vrais(db):
     up, down = channel.sent[0][1]["view"].children
     assert (str(up.emoji), up.style, down.style) == ("👍", discord.ButtonStyle.success, discord.ButtonStyle.danger)
     assert channel.sent[1][1]["view"].children[0].placeholder == "Choisis un type de ticket…"
+
+
+def test_chaque_reglage_de_salon_a_un_essai_ou_sa_raison():
+    """Règle du propriétaire : toute fonctionnalité configurable se teste."""
+    declared = set(test_send.SETTING_TESTS) | set(test_send.NOTHING_TO_SEND)
+    assert declared == set(checks.CHANNELS)
+    assert not set(test_send.SETTING_TESTS) & set(test_send.NOTHING_TO_SEND)
+    assert all(t in test_send.TARGETS for targets in test_send.SETTING_TESTS.values() for t in targets)

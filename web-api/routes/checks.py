@@ -40,6 +40,17 @@ TESTS = {
     "suggestion": "settings.manage",
     "mod_report": "settings.manage",
     "ticket_panel": "tickets.manage",
+    "startup": "settings.manage",
+    "confession": "settings.manage",
+    "anime": "settings.manage",
+    "reaction_roles": "settings.manage",
+    "bump_reminder": "settings.manage",
+    "bump_log": "settings.manage",
+    "general_log": "settings.manage",
+    "admin_log": "settings.manage",
+    "voice_log": "settings.manage",
+    "message_log": "settings.manage",
+    "health_alert": "settings.manage",
 }
 _STREAM = re.compile(r"^stream:\d{1,18}$")
 

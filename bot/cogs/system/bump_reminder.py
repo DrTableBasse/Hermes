@@ -29,6 +29,18 @@ def _reminder_delay() -> timedelta:
     return timedelta(minutes=settings.get_int('bump_reminder_delay_minutes', 120))
 
 
+def reminder_embed() -> discord.Embed:
+    return hermes_embed(
+        title="⏰  Le bump est disponible !",
+        description=(
+            f"Le serveur peut de nouveau être bumpé.\n"
+            f"Rends-toi dans <#{_bump_channel_id()}> et tape `/bump` 🚀"
+        ),
+        color=Colors.GOLD,
+        footer_extra="/rappel-bump désactiver pour ne plus être prévenu",
+    )
+
+
 class BumpReminderCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -114,15 +126,7 @@ class BumpReminderCog(commands.Cog):
         logger.info("BumpReminder: bump dispo (dernier bump %s), %d rappel(s) à envoyer",
                     bumped_at, len(subscribers))
 
-        embed = hermes_embed(
-            title="⏰  Le bump est disponible !",
-            description=(
-                f"Le serveur peut de nouveau être bumpé.\n"
-                f"Rends-toi dans <#{_bump_channel_id()}> et tape `/bump` 🚀"
-            ),
-            color=Colors.GOLD,
-            footer_extra="/rappel-bump désactiver pour ne plus être prévenu",
-        )
+        embed = reminder_embed()
         sent = 0
         for user_id in subscribers:
             try:

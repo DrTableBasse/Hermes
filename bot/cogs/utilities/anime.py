@@ -70,6 +70,37 @@ def _filter_yesterday(articles: list) -> list:
     return [a for a in articles if a[2].strip().lower() == target]
 
 
+ANIME_KEYWORDS = {"anime", "épisode", "episode", "épisodes", "episodes"}
+
+
+def news_embed(title: str, link: str, date: str, image: str | None, color,
+               thumbnail_url: str | None, author_avatar_url: str | None) -> discord.Embed:
+    title_lower = title.lower()
+    if any(k in title_lower for k in ANIME_KEYWORDS):
+        category = "Anime"
+    elif "manga" in title_lower:
+        category = "Manga"
+    else:
+        category = ""
+    embed = discord.Embed(
+        title=f"{category} News !" if category else "News !",
+        description=title,
+        url=link,
+        colour=color,
+    )
+    embed.set_author(
+        name="Yù",
+        url="https://github.com/YuToutCourt",
+        icon_url=author_avatar_url or discord.utils.MISSING,
+    )
+    if image:
+        embed.set_image(url=image)
+    if thumbnail_url:
+        embed.set_thumbnail(url=thumbnail_url)
+    embed.set_footer(text=f"📰 Date de publication : {date}\nFonctionnalité développée par Yù")
+    return embed
+
+
 class AnimeCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -86,34 +117,9 @@ class AnimeCog(commands.Cog):
     async def _send_articles(self, channel: discord.TextChannel, articles: list):
         thumbnail_url = settings.get('anime_thumbnail_url')
         author_avatar_url = settings.get('anime_author_avatar_url')
-        anime_keywords = {"anime", "épisode", "episode", "épisodes", "episodes"}
         for title, link, date, thumbnail in articles:
-            title_lower = title.lower()
-            if any(k in title_lower for k in anime_keywords):
-                category = "Anime"
-            elif "manga" in title_lower:
-                category = "Manga"
-            else:
-                category = ""
-
             color = await asyncio.to_thread(_get_dominant_color, thumbnail) if thumbnail else discord.Color.blurple()
-
-            embed = discord.Embed(
-                title=f"{category} News !" if category else "News !",
-                description=title,
-                url=link,
-                colour=color,
-            )
-            embed.set_author(
-                name="Yù",
-                url="https://github.com/YuToutCourt",
-                icon_url=author_avatar_url or discord.utils.MISSING,
-            )
-            if thumbnail:
-                embed.set_image(url=thumbnail)
-            if thumbnail_url:
-                embed.set_thumbnail(url=thumbnail_url)
-            embed.set_footer(text=f"📰 Date de publication : {date}\nFonctionnalité développée par Yù")
+            embed = news_embed(title, link, date, thumbnail, color, thumbnail_url, author_avatar_url)
 
             await channel.send(embed=embed)
 

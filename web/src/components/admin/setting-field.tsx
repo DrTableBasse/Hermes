@@ -48,6 +48,17 @@ const TESTS: Record<string, [string, string, string][]> = {
   achievements_channel: [["tenure", "Envoyer un essai", "Palier d’ancienneté"]],
   suggestion_channel: [["suggestion", "Envoyer un essai", "Suggestion"]],
   mod_report_channel: [["mod_report", "Envoyer un essai", "Rapport de modération"]],
+  bot_start_channel: [["startup", "Envoyer un essai", "Message de démarrage"]],
+  confession_channel: [["confession", "Envoyer un essai", "Confession"]],
+  anime_news_channel: [["anime", "Envoyer un essai", "Actualité anime"]],
+  reaction_role_channel: [["reaction_roles", "Envoyer un essai", "Rôles par réaction"]],
+  bump_channel: [["bump_reminder", "Envoyer un essai", "Rappel de bump"]],
+  bump_log_channel: [["bump_log", "Envoyer un essai", "Journal du bump"]],
+  log_channel: [["general_log", "Envoyer un essai", "Journal général"]],
+  admin_log_channel: [["admin_log", "Envoyer un essai", "Journal d’administration"]],
+  voice_log_channel: [["voice_log", "Envoyer un essai", "Journal vocal"]],
+  message_log_channel: [["message_log", "Envoyer un essai", "Journal des messages"]],
+  alert_channel: [["health_alert", "Envoyer un essai", "Alerte de santé"]],
 }
 
 /** Contrôle côté navigateur, aligné sur `settings_registry.validate` ; l'API reste juge (422). */

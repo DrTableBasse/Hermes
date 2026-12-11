@@ -7,6 +7,15 @@ from utils.logging import log_confession
 from utils.embed_style import hermes_embed, Colors
 
 
+def confession_embed(message: str) -> discord.Embed:
+    return hermes_embed(
+        title="🤫  Confession anonyme",
+        description=f">>> {message}",
+        color=Colors.PURPLE,
+        footer_extra="Utilise /confess pour envoyer la tienne",
+    )
+
+
 class ConfessCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -29,13 +38,7 @@ class ConfessCog(commands.Cog):
             )
             return
 
-        embed = hermes_embed(
-            title="🤫  Confession anonyme",
-            description=f">>> {message}",
-            color=Colors.PURPLE,
-            footer_extra="Utilise /confess pour envoyer la tienne",
-        )
-        await channel.send(embed=embed)
+        await channel.send(embed=confession_embed(message))
         await interaction.response.send_message(
             embed=hermes_embed(description="✅ Confession publiée sans ton nom. Seuls les administrateurs peuvent en retrouver l’auteur.", color=Colors.GREEN),
             ephemeral=True,
