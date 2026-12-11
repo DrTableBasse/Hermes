@@ -201,8 +201,11 @@ async def _automod(bot, guild, member, target: str) -> dict:
              _line(not muted, "Ce membre est muté par l'automod." if muted else "Ce membre n'est pas muté."),
              _line(not case, "Un cas est ouvert : le staff doit trancher."
                    if case else "Aucun cas ouvert.")]
+    exempt = [r for r in member.roles if r.id in cfg.exempt_role_ids]
     if not cfg.enabled:
         lines.append(_line(None, "L'automod est désactivé : plus rien n'est compté."))
+    elif exempt:
+        lines.append(_line(None, "Ce membre a un rôle exempté : l'automod ne le sanctionne pas."))
     elif strikes + 1 >= cfg.strike_threshold:
         lines.append(_line(None, "Une infraction de plus le muterait et ouvrirait un cas."))
     return _result(not muted and not case, *lines)

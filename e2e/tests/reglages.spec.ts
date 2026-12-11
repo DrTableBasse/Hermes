@@ -504,3 +504,18 @@ test("simuler : l'automod d'un membre et le début d'un événement", async ({ a
   await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("Dans les limites")
   expect(await recu(bot, "/simulations/event")).toEqual({ member_id: member.id, target: "24/12/2030 20:00" })
 })
+
+test("simuler l'ouverture d'un ticket", async ({ as, bot, db }) => {
+  const member = (await rows(db, "SELECT user_id::text AS id, username FROM user_voice_data ORDER BY username LIMIT 1"))[0]
+  const type = (await rows(db, "SELECT id::text AS id, label FROM ticket_types WHERE enabled ORDER BY position LIMIT 1"))[0]
+  const page = await as("admin")
+  await page.goto("/admin/tickets?onglet=simuler")
+  await page.getByRole("combobox", { name: "Pour le membre" }).fill(String(member.username))
+  await page.getByRole("option", { name: String(member.username), exact: true }).click()
+  await bot.answer("POST", "^/simulations/ticket$", {
+    body: { allowed: false, lines: [{ ok: false, text: "Ce membre a déjà un ticket de panneau ouvert : il doit le fermer d'abord." }] },
+  })
+  await page.getByRole("button", { name: "Simuler" }).click()
+  await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("déjà un ticket")
+  expect(await recu(bot, "/simulations/ticket")).toEqual({ member_id: member.id, target: type.id })
+})

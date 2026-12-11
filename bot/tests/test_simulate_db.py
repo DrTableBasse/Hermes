@@ -279,3 +279,23 @@ def test_automod_cas_ouvert_sans_rien_ecrire():
         assert await snapshot() == before
 
     run(scenario)
+
+
+def test_date_forgee_hors_plage(monkeypatch):
+    from utils import community_events as ce
+
+    async def settings_of(guild):
+        return await ce.config(), object(), object()
+
+    monkeypatch.setattr(simulate.flow, "_settings", settings_of)
+    monkeypatch.setattr(simulate.ce.settings, "get_role", lambda guild, key: None)
+
+    async def scenario():
+        await seed(0)
+        await db_manager.execute("INSERT INTO community_event_config (id) VALUES (TRUE) ON CONFLICT DO NOTHING")
+        for forged in ("01/01/0001 10:00", "31/12/9999 23:59", "99/99/2030 10:00", "x"):
+            result = await simulate.run(None, server(), "event", USER, forged)  # ne lève jamais
+            assert not result["allowed"] and ("illisible" in texts(result) or "futur" in texts(result)
+                                              or "30 jours" in texts(result)), (forged, texts(result))
+
+    run(scenario)

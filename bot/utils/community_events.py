@@ -37,10 +37,13 @@ def parse_when(date_text: str, time_text: str, now: datetime) -> datetime | None
         when = datetime(int(year or local.year), month, day, int(time[1]), int(time[2] or 0), tzinfo=PARIS)
         if year is None and when < local:
             when = when.replace(year=when.year + 1)
-    except ValueError:
+    except (ValueError, OverflowError):  # « 01/01/0001 » sort de la plage une fois converti en UTC
         return None
     # En UTC : ajouter une durée en heure de Paris fausserait un changement d'heure.
-    return when.astimezone(timezone.utc)
+    try:
+        return when.astimezone(timezone.utc)
+    except OverflowError:
+        return None
 
 
 def paris_text(when: datetime) -> str:

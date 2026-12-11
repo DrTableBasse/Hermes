@@ -126,10 +126,13 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
       {Array.isArray(targets) && targets.length === 0 && !source.free && !source.fixed && <p className="m-0 mb-3 text-sm text-muted">{source.empty}</p>}
       <div className="grid max-w-xl gap-3">
         {source.free ? (
+          <div className="grid gap-1.5">
           <label className="grid gap-1.5">
             <span className={LABEL}>{source.label}</span>
             <input
               className={FIELD}
+              maxLength={100}
+              aria-describedby={`${id}-format`}
               value={chosen}
               placeholder={source.free.placeholder}
               onChange={e => {
@@ -138,6 +141,10 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
               }}
             />
           </label>
+          <span id={`${id}-format`} className="text-xs text-muted">
+            Écris « {source.free.placeholder} », par exemple 24/12/2030 20:00.
+          </span>
+          </div>
         ) : source.fixed ? null : (
         <label className="grid gap-1.5">
           <span className={LABEL}>{source.label}</span>
