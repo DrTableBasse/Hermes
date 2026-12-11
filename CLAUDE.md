@@ -243,6 +243,8 @@ Design : `docs/superpowers/specs/2026-12-10-admin-tests-design.md`. Un bouton «
 
 **Envoyer un essai** (`utils/test_send.py`, `POST /admin/tests/{cible}`, 5/min, journalisé) : le message réel avec des valeurs d'exemple, dans ce salon seulement et seulement s'il est réservé au staff. Toujours le même code de rendu que le vrai message, `AllowedMentions.none()`, préfixe « Essai », composants grisés sous `essai:…`, aucune écriture. Une annonce nouvelle ne s'ajoute aux cibles qu'avec l'accord du propriétaire.
 
+Aussi : « Vérifier » par fiche de streamer (`stream:<id>`, `streamers.manage`) ; « Essayer une phrase » sur `/admin/automod` (`moderation.view`, `POST /automod/test-phrase`, aperçu sans strike ni journal, hors spam) ; « Envoyer une alerte d'essai » sur Réglages (administrateurs, webhook depuis web-api, sans ping).
+
 ---
 
 ## Journal du site

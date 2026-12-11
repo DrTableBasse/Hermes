@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn"
 import { formatDate } from "@/lib/format"
 import { ConfirmButton } from "./confirm-button"
 import { CheckButton } from "./check-button"
+import { PhraseTest } from "./phrase-test"
 import { FIELD, LABEL, adminErrorText } from "./form"
 import { SettingRow } from "./setting-row"
 import { TabPane, decided } from "./tabs"
@@ -234,6 +235,20 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
               Enregistrer les mots
             </button>
           )}
+        </section>
+
+        <section aria-labelledby="automod-essai" className={CARD}>
+          <h2 id="automod-essai" className="m-0 mb-3 text-lg font-semibold">
+            Essayer une phrase
+          </h2>
+          <PhraseTest
+            key={JSON.stringify(cfg)}
+            unsaved={
+              changed.length > 0 ||
+              parseWords(words).join("\n") !== cfg.blocked_words.join("\n") ||
+              parseWords(invites).join("\n") !== cfg.invite_whitelist.join("\n")
+            }
+          />
         </section>
 
         <section aria-labelledby="automod-role" className={CARD}>

@@ -434,6 +434,18 @@
     },
     {
       "method": "POST",
+      "path": "/automod/test-phrase",
+      "body": {
+        "required": [
+          "content"
+        ],
+        "properties": [
+          "content"
+        ]
+      }
+    },
+    {
+      "method": "POST",
       "path": "/automod/reload",
       "body": null
     },

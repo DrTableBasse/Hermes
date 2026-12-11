@@ -141,3 +141,46 @@ def test_status_for_anyone_who_can_send(client, fake_db, monkeypatch, row):
     _login(client, fake_db, row)
     _bot(monkeypatch, {"ready": True, "reason": None, "channel": "essais"})
     assert client.get("/admin/tests/status").json()["ready"] is True
+
+
+# ── Fiches, phrase d'automod, alerte d'essai ─────────────────────────────────
+
+def test_stream_check_needs_the_streamers_right(client, fake_db, monkeypatch):
+    _login(client, fake_db, SETTINGS_ONLY)
+    sent = _bot(monkeypatch, OK)
+    assert client.get("/admin/checks/stream:3").status_code == 403 and sent == []
+    fake_db.rules.clear()
+    _login(client, fake_db, STREAMERS)
+    assert client.get("/admin/checks/stream:3").status_code == 200 and sent == ["/checks/stream:3"]
+
+
+def test_phrase(client, fake_db, monkeypatch):
+    verdict = {"deleted": True, "detail": "mot bloqué : zut", "notes": []}
+    _login(client, fake_db, SETTINGS_ONLY)
+    sent = _posts(monkeypatch, verdict)
+    assert client.post("/automod/test-phrase", json={"content": "zut"}).status_code == 403 and sent == []
+    fake_db.rules.clear()
+    _login(client, fake_db, {**SETTINGS_ONLY, "sitePermissions": ["moderation.view"]})
+    assert client.post("/automod/test-phrase", json={"content": "zut"}).json() == verdict
+    assert sent == [("/automod/test-phrase", {"content": "zut"})]
+    assert client.post("/automod/test-phrase", json={"content": ""}).status_code == 422
+
+
+def test_alert_is_for_administrators_and_never_pings(client, fake_db, monkeypatch):
+    checks.limiter.reset()
+    monkeypatch.setenv("ALERT_WEBHOOK_URL", "https://discord.test/api/webhooks/1/x")
+    sent = []
+
+    async def webhook(content="", **kwargs):
+        sent.append((content, kwargs))
+        return True
+
+    monkeypatch.setattr(checks, "send_webhook", webhook)
+    _login(client, fake_db, SETTINGS_ONLY)
+    assert client.post("/admin/tests/alert").status_code == 403 and sent == []
+    fake_db.rules.clear()
+    _login(client, fake_db, ADMIN)
+    assert client.post("/admin/tests/alert").status_code == 200
+    [(content, kwargs)] = sent
+    assert content == "" and "kind" not in kwargs and kwargs["embed"]["title"] == "Alerte d'essai"
+    checks.limiter.reset()

@@ -310,7 +310,28 @@ def case_test_send_refused(client, fake_db, monkeypatch):
     failed_row(fake_db, "test_send")
 
 
+def case_test_alert(client, fake_db, monkeypatch):
+    from routes import checks
+    login(client, monkeypatch, is_admin=True)
+    monkeypatch.setenv("ALERT_WEBHOOK_URL", "https://discord.test/api/webhooks/1/x")
+
+    async def sent(content="", **kwargs):
+        return True
+
+    monkeypatch.setattr(checks, "send_webhook", sent)
+    assert client.post("/admin/tests/alert").status_code == 200
+    one_row(fake_db, "test_alert", kind="setting")
+
+
+def case_test_alert_without_webhook(client, fake_db, monkeypatch):
+    login(client, monkeypatch, is_admin=True)
+    monkeypatch.delenv("ALERT_WEBHOOK_URL", raising=False)
+    assert client.post("/admin/tests/alert").status_code == 409
+    failed_row(fake_db, "test_alert")
+
+
 CASES = {
+    ("POST", "/admin/tests/alert"): both(case_test_alert, case_test_alert_without_webhook),
     ("POST", "/admin/tests/{target}"): both(case_test_send, case_test_send_refused),
     ("PUT", "/admin/settings/{key}"): both(case_setting_update, case_setting_unchanged),
     ("POST", "/admin/settings/{key}/create-channel"): both(case_create_channel, case_create_channel_refused),

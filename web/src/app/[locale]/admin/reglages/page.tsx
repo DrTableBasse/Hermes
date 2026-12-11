@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
+import { AlertTest } from "@/components/admin/alert-test"
 import { SettingsPanel } from "@/components/admin/settings-panel"
 import { StreamKeys } from "@/components/admin/stream-keys"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -52,6 +53,7 @@ export default async function AdminSettingsPage() {
             .
           </p>
           <SettingsPanel groups={settings.groups} channels={channels} roles={roles} isAdmin={gate.isAdmin} />
+          {gate.isAdmin && <AlertTest />}
           {gate.isAdmin &&
             (streams ? (
               <StreamKeys initial={streams} />

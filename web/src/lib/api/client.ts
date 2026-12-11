@@ -49,7 +49,7 @@ import type {
   SiteRequestsPage,
   CreatedChannel,
   QuestDeployResult,
-  TestStatus, CheckResult, SettingPutResult,
+  PhraseVerdict, TestStatus, CheckResult, SettingPutResult,
   StreamAlertInput,
   StreamAlerts, TwitchChannel,
   StreamAlertUpdate,
@@ -354,6 +354,8 @@ export const api = {
     check: (target: string) => request<CheckResult>(`/admin/checks/${seg(target)}`),
     testStatus: () => request<TestStatus>("/admin/tests/status"),
     sendTest: (target: string) => request<{ message: string }>(`/admin/tests/${seg(target)}`, send("POST")),
+    testAlert: () => request<{ message: string }>("/admin/tests/alert", send("POST")),
+    testPhrase: (content: string) => request<PhraseVerdict>("/automod/test-phrase", send("POST", { content })),
     createSettingChannel: (key: string) =>
       request<CreatedChannel>(`/admin/settings/${seg(key)}/create-channel`, send("POST")),
     streamAlerts: () => request<StreamAlerts>("/admin/stream-alerts"),

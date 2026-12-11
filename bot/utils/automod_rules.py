@@ -104,6 +104,17 @@ def check_message(cfg: AutomodConfig, content: str, mention_count: int) -> Optio
     return None
 
 
+_ID_MENTION_RE = re.compile(r"<@[!&]?\d+>")
+# Pas après « / » : « youtube.com/@chaine » est une adresse. Le point final d'une phrase ne fait pas partie du nom.
+_NAME_MENTION_RE = re.compile(r"(?<![\w</])@(?!everyone\b|here\b)\w(?:[\w.-]*\w)?")
+
+
+def typed_mentions(content: str) -> int:
+    """Mentions d'une phrase d'essai tapée sur le site : « <@id> » ou « @Nom », distinctes, hors @everyone."""
+    by_id = {m.replace("<@!", "<@") for m in _ID_MENTION_RE.findall(content)}
+    return len(by_id) + len({m.casefold() for m in _NAME_MENTION_RE.findall(content)})
+
+
 class SpamTracker:
     """Vrai quand un membre envoie ``spam_threshold`` messages en ``spam_window_seconds``."""
 

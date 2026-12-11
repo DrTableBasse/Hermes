@@ -51,6 +51,7 @@ PUT /admin/settings/{key}
 POST /admin/settings/{key}/create-channel
 POST /admin/stream-alerts
 POST /admin/tests/{target}
+POST /admin/tests/alert
 PATCH /admin/stream-alerts/{alert_id}
 DELETE /admin/stream-alerts/{alert_id}
 PUT /admin/integrations/twitch
@@ -124,6 +125,7 @@ POST /community-events/{event_id}/cancel
 """
 
 _APERCU = """
+POST /automod/test-phrase
 POST /admin/channels/staff-resync/preview
 POST /admin/channels/{channel_id}/template/preview
 """

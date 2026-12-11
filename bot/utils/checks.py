@@ -314,6 +314,64 @@ async def _youtube_key() -> dict:
     return result() if verdict == "ok" else result([youtube_problem(body)])
 
 
+# ── Fiche de streamer ────────────────────────────────────────────────────────
+
+def _role_problems(guild, source) -> list[str]:
+    if not source["ping_role_id"]:
+        return []
+    role = guild.get_role(source["ping_role_id"])
+    if role is None:
+        return ["Le rôle à mentionner n'existe plus : l'annonce partirait sans mention."]
+    if role.is_default() or role.permissions.administrator:
+        return ["Ce rôle ne peut pas être mentionné par une alerte : choisis-en un autre."]
+    channel = guild.get_channel(source["discord_channel_id"])
+    if not role.mentionable and not (channel and channel.permissions_for(guild.me).mention_everyone):
+        return [f"@{role.name} n'est pas mentionnable : son nom s'affichera sans faire sonner personne. "
+                "Active « Permettre à tout le monde de mentionner ce rôle »."]
+    return []
+
+
+async def _channel_exists(source) -> bool | None:
+    """La chaîne existe-t-elle ? ``None`` : pas de clé ; ``PlatformDown`` : la plateforme ne répond pas."""
+    if source["platform"] == "twitch":
+        if await live_keys.twitch() is None:
+            return None
+        return await live_alerts.twitch_user(source["external_id"]) is not None
+    # Le même flux, lu de la même façon que le passage qui annonce : une page à la place du flux n'annonce rien.
+    status, body = await live_alerts._request("GET", "https://www.youtube.com/feeds/videos.xml",
+                                              params={"channel_id": source["external_id"]})
+    if status in (400, 404):
+        return False
+    # « <feed » : une page bien formée se lirait comme un flux sans vidéo.
+    if status != 200 or "<feed" not in body or live_alerts.parse_youtube_feed(body) is None:
+        raise live_alerts.PlatformDown
+    return True
+
+
+async def _stream(guild, source_id: int) -> dict:
+    source = await db_manager.fetchrow("SELECT * FROM live_sources WHERE id = $1 AND guild_id = $2",
+                                       source_id, guild.id)
+    if source is None:
+        return result(["Cette fiche n'existe plus."])
+    problems = channel_problems(guild, source["discord_channel_id"], "text", EMBED) + _role_problems(guild, source)
+    notes = [] if source["enabled"] else ["Fiche en pause : aucune annonce tant qu'elle l'est."]
+    try:
+        found = await _channel_exists(source)
+    except live_alerts.PlatformDown:
+        # Twitch muet, ou clés refusées ? Les deux lèvent la même chose.
+        if source["platform"] == "twitch" and (await _twitch_keys())["status"] == "problems":
+            return result(problems + ["Twitch refuse les clés enregistrées : aucune alerte Twitch ne part."], notes)
+        if not problems:
+            return unreachable()
+        notes.append("La plateforme ne répond pas : la chaîne n'a pas été vérifiée.")
+    else:
+        if found is None:
+            problems.append("Aucune clé Twitch enregistrée : aucune alerte Twitch ne part.")
+        elif not found:
+            problems.append("Chaîne introuvable sur la plateforme (renommée ou supprimée ?).")
+    return result(problems, notes)
+
+
 # ── Entrée ───────────────────────────────────────────────────────────────────
 
 async def run(bot, guild, target: str) -> dict | None:
@@ -325,6 +383,8 @@ async def run(bot, guild, target: str) -> dict | None:
     if target in EXTRA:
         return await _extra(guild, target)
     kind, _, key = target.partition(":")
+    if kind == "stream" and key.isdigit() and int(key) < 2**31:  # identifiant SERIAL
+        return await _stream(guild, int(key))
     if kind != "setting":
         return None
     if key in UNUSED:

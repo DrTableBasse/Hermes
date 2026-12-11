@@ -17,7 +17,8 @@ def test_kinds_are_known_and_counts():
     assert set(CLASSES.values()) == {"gestion", "membre", "apercu"}
     assert sorted(k for k, v in CLASSES.items() if v == "apercu") == [
         ("POST", "/admin/channels/staff-resync/preview"),
-        ("POST", "/admin/channels/{channel_id}/template/preview")]
+        ("POST", "/admin/channels/{channel_id}/template/preview"),
+        ("POST", "/automod/test-phrase")]
 
 
 def test_staff_on_member_goods_are_member():

@@ -156,6 +156,10 @@
     "route": "/admin/tests/{target}"
   },
   {
+    "method": "POST",
+    "route": "/admin/tests/alert"
+  },
+  {
     "method": "PATCH",
     "route": "/admin/stream-alerts/{alert_id}"
   },
@@ -422,6 +426,10 @@
   {
     "method": "POST",
     "route": "/community-events/{event_id}/cancel"
+  },
+  {
+    "method": "POST",
+    "route": "/automod/test-phrase"
   },
   {
     "method": "POST",

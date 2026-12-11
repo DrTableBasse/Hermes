@@ -351,3 +351,110 @@ def test_invitation_avec_www(db):
             return SimpleNamespace(guild=SimpleNamespace(id=1000), expires_at=None)
 
     assert check(guild(), "setting:invite_url", Recorder())["status"] == "ok" and asked == ["https://discord.gg/abc"]
+
+
+# ── Fiches de streamers et phrase d'automod ──────────────────────────────────
+
+state: dict = {}
+
+
+def _source(db, monkeypatch, found=True, **values):
+    source = {"platform": "twitch", "external_id": "login", "discord_channel_id": 50, "ping_role_id": None,
+              "enabled": True, **values}
+
+    async def fetchrow(sql, *args):
+        return source if "live_sources" in sql else None
+
+    async def keys():
+        return ("a", "b")
+
+    async def user(login):
+        if isinstance(found, Exception):
+            raise found
+        return {"login": login} if found else None
+
+    async def request(*args, **kwargs):
+        return state["status"], state["body"]
+
+    state.update(status=200, body="")
+    db.fetchrow = fetchrow
+    monkeypatch.setattr(checks.live_alerts, "_request", request)
+    monkeypatch.setattr(checks.live_keys, "twitch", keys)
+    monkeypatch.setattr(checks.live_alerts, "twitch_user", user)
+    return guild(Channel(50, "lives", {99: checks.EMBED}))
+
+
+def test_fiche_en_ordre_et_en_pause(db, monkeypatch):
+    g = _source(db, monkeypatch, enabled=False)
+    found = check(g, "stream:4")
+    assert found["status"] == "ok" and "en pause" in found["notes"][0]
+    assert db.writes == []
+
+
+def test_fiche_chaine_introuvable_et_role_non_mentionnable(db, monkeypatch):
+    g = _source(db, monkeypatch, found=False, ping_role_id=5)
+    monkeypatch.setattr(MEMBER, "mentionable", False, raising=False)
+    problems = check(g, "stream:4")["problems"]
+    assert "pas mentionnable" in problems[0] and "introuvable" in problems[1]
+
+
+def test_fiche_plateforme_muette(db, monkeypatch):
+    g = _source(db, monkeypatch, found=checks.live_alerts.PlatformDown())
+    assert check(g, "stream:4")["status"] == "unreachable"
+
+
+def test_fiche_disparue_ou_identifiant_hors_limites(db):
+    assert "n'existe plus" in check(guild(), "stream:4")["problems"][0]
+    assert check(guild(), "stream:3000000000") is None
+
+
+@pytest.mark.parametrize("text, count", [("salut", 0), ("@Zoé @Max @Zoé", 2), ("<@1> <@&2> <@!3>", 3),
+                                         ("@everyone @here", 0), ("moi@exemple.test", 0),
+                                         ("https://tiktok.com/@truc youtube.com/@chaine", 0),
+                                         ("@Max @max. <@1> <@!1>", 2)])
+def test_mentions_tapees(text, count):
+    from utils.automod_rules import typed_mentions
+    assert typed_mentions(text) == count
+
+
+def test_phrase_route(monkeypatch):
+    import api
+    from fastapi.testclient import TestClient
+    from utils import automod_store
+    from utils.automod_rules import AutomodConfig
+
+    state = {"config": AutomodConfig(blocked_words=("zut",))}
+
+    async def load(guild_id):
+        return state["config"]
+
+    monkeypatch.setattr(automod_store, "load_config", load)
+    monkeypatch.setattr(api, "BOT_API_TOKEN", "t")
+    monkeypatch.setattr(api, "_get_guild", lambda: SimpleNamespace(id=1000))
+    client, headers = TestClient(api.app), {"Authorization": "Bearer t"}
+
+    def ask(content):
+        return client.post("/automod/test-phrase", json={"content": content}, headers=headers).json()
+
+    assert ask("oh ZUT !")["detail"] == "mot bloqué : zut"
+    assert ask("bonjour")["deleted"] is False
+    state["config"] = AutomodConfig(enabled=False, blocked_words=("zut",))
+    assert "désactivé" in ask("zut")["notes"][0]
+
+
+def test_fiche_cles_twitch_refusees(db, monkeypatch):
+    g = _source(db, monkeypatch, found=checks.live_alerts.PlatformDown())
+    state["status"] = 403
+    assert "refuse les clés" in check(g, "stream:4")["problems"][0]
+
+
+@pytest.mark.parametrize("status, body, expected", [
+    (200, '<feed xmlns="http://www.w3.org/2005/Atom"><title>x</title></feed>', "ok"),
+    (200, "<!DOCTYPE html><p>Avant de continuer</p>", "unreachable"),
+    (404, "", "problems"),
+    (500, "", "unreachable"),
+])
+def test_fiche_youtube(db, monkeypatch, status, body, expected):
+    g = _source(db, monkeypatch, platform="youtube", external_id="UCx")
+    state.update(status=status, body=body)
+    assert check(g, "stream:4")["status"] == expected

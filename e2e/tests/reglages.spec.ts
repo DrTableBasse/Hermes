@@ -87,6 +87,35 @@ test("envoyer un essai : succès, refus, salon d'essai absent", async ({ as, bot
   await expect(accueil.getByText("Règle d'abord le salon d'essai.")).toBeVisible()
 })
 
+test("essayer une phrase, une alerte, et vérifier une fiche de streamer", async ({ as, bot }) => {
+  const page = await as("admin")
+  await page.goto("/admin/automod")
+  await bot.answer("POST", "^/automod/test-phrase$", { body: { deleted: true, detail: "mot bloqué : zut", notes: [] } })
+  await page.getByLabel("Phrase à essayer").fill("zut alors")
+  await page.getByRole("button", { name: "Tester la phrase" }).click()
+  await expect(page.getByText("Serait supprimée : mot bloqué : zut.")).toBeVisible()
+  expect(await recu(bot, "/automod/test-phrase")).toEqual({ content: "zut alors" })
+
+  await page.goto("/admin/reglages")
+  await page.getByRole("button", { name: "Envoyer une alerte d’essai" }).click()
+  await expect(page.getByText("Alerte d'essai envoyée dans le salon d'alertes.")).toBeVisible()
+  const alerte = (await bot.webhooks()).find((corps) => corps.includes("Alerte d'essai"))!
+  expect(JSON.parse(alerte).allowed_mentions).toEqual({ parse: [] }) // aucun ping
+
+  await bot.answer("GET", "^/live-alerts$", {
+    body: {
+      alerts: [{ id: 1, platform: "youtube", name: "Chaîne d'essai", channel_id: GENERAL, role_id: null, message: null, enabled: true }],
+      twitch: { configured: false, client_id: null, updated_at: null },
+      youtube: { configured: false, updated_at: null },
+    },
+  })
+  await page.goto("/admin/streamers")
+  const suivis = page.getByRole("region", { name: "Streamers suivis" })
+  await suivis.getByRole("button", { name: "Vérifier" }).click()
+  await expect(suivis.getByText("Tout est en ordre.")).toBeVisible()
+  expect((await bot.calls()).some((call) => call.path === "/checks/stream:1")).toBe(true)
+})
+
 test("mettre à jour les forums de jeux après un changement du staff", async ({ as, bot, db }) => {
   await bot.answer("GET", "^/games/resync-preview$", { body: { forums: 2, details: [] } })
   await bot.answer("GET", "^/games/status$", { body: { loaded: true, games: {}, resync_forums: 2 } })

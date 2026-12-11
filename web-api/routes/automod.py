@@ -7,12 +7,13 @@ l'API interne du bot.
 import os
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 import bot_client
 import database as db
 import journal
+from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_permission
 from routes.admin import _log
 
@@ -245,3 +246,18 @@ async def audit_fix(user: dict = Depends(get_current_user)):
         await _log("automod_audit_fix", int(user["sub"]),
                    details={"error": str(result.get("error") or "Réponse inattendue du bot")}, success=False)
     return result
+
+
+class Phrase(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/test-phrase")
+@limiter.limit("20/minute")
+async def test_phrase(request: Request, body: Phrase, user: dict = Depends(get_current_user)):
+    """Aperçu : cette phrase serait-elle supprimée ? Rien n'est écrit ni gardé."""
+    require_permission(user, "moderation.view")
+    answer = await bot_client.bot_post("/automod/test-phrase", json={"content": body.content}, timeout=5)
+    if answer is None:
+        raise HTTPException(status_code=502, detail="Bot injoignable")
+    return answer

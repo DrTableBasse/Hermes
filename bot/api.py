@@ -1254,6 +1254,23 @@ async def _mute_role_and_gaps(guild: discord.Guild):
     return role, await automod_audit.run_audit(guild, role.id, cfg.audit_excluded_category_ids)
 
 
+class PhraseBody(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/automod/test-phrase", dependencies=[Depends(_require_token)])
+@_handle_discord_errors
+async def automod_test_phrase(body: PhraseBody):
+    """Cette phrase serait-elle supprimée ? Rien n'est gardé : ni strike, ni journal."""
+    from utils import automod_rules, automod_store
+    cfg = await automod_store.load_config(_get_guild().id)
+    violation = automod_rules.check_message(cfg, body.content, automod_rules.typed_mentions(body.content))
+    notes = ["Le spam (répétition) n'est pas testé. Le staff et les salons ou rôles exemptés ne sont pas contrôlés."]
+    if not cfg.enabled:
+        notes.insert(0, "L'automod est désactivé : rien n'est supprimé.")
+    return {"deleted": violation is not None, "detail": violation.detail if violation else None, "notes": notes}
+
+
 @app.post("/automod/reload", dependencies=[Depends(_require_token)])
 async def automod_reload():
     guild = _get_guild()

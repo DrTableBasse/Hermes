@@ -1148,6 +1148,13 @@ export interface TestStatus {
   channel: string | null
 }
 
+/** Une phrase essayée contre l'automod : rien n'est gardé. */
+export interface PhraseVerdict {
+  deleted: boolean
+  detail: string | null
+  notes: string[]
+}
+
 export interface SettingPutResult {
   key: string
   value: string

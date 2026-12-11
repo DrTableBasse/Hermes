@@ -95,7 +95,7 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
   it("réglages : une carte par groupe ; bot muet signalé ; API muette → erreur", async () => {
     api.getAdminSettings.mockResolvedValue(SETTINGS)
     render(await SettingsPage())
-    expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["Salons", "Rôles", "Site"])
+    expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["Salons", "Rôles", "Site", "Alertes techniques"])
     expect(screen.getByText(/Hermes ne répond pas : les listes/)).toBeTruthy()
     cleanup()
     api.getAdminSettings.mockResolvedValue(null)

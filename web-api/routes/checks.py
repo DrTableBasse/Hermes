@@ -1,10 +1,14 @@
 """« Vérifier » et « Envoyer un essai » : le bot contrôle un réglage, ou envoie un message d'exemple dans le salon
 d'essai du staff. Chaque cible demande le droit qui permet de la modifier."""
+import os
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 import bot_client
+from alert_format import build_embed
+from discord_webhook import send_webhook
 from limiter import limiter
 from middleware.auth_middleware import get_current_user, require_any_permission, require_permission
 from routes import admin
@@ -53,6 +57,9 @@ def require_target(user: dict, target: str) -> None:
     if target in KEYS:
         _admins_only(user)
         return
+    if _STREAM.match(target):
+        require_permission(user, "streamers.manage")
+        return
     kind, _, key = target.partition(":")
     require_permission(user, "settings.manage")
     if kind != "setting" or key not in SETTINGS or key in SUPERSEDED_SETTINGS:
@@ -84,6 +91,26 @@ async def test_status(request: Request, user: dict = Depends(get_current_user)):
     if answer is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
     return answer
+
+
+@router.post("/admin/tests/alert")
+@limiter.limit("5/minute")
+async def test_alert(request: Request, user: dict = Depends(get_current_user)):
+    """Une alerte d'essai par le webhook, depuis web-api : le chemin des vraies alertes, sans passer par le bot."""
+    _admins_only(user)
+    actor = int(user["sub"])
+    if not os.getenv("ALERT_WEBHOOK_URL", "").strip():
+        error = HTTPException(status_code=409, detail="Aucun webhook d'alerte n'est configuré (ALERT_WEBHOOK_URL)")
+    else:
+        embed = build_embed("Alerte d'essai", "Envoyée depuis le site : tout va bien, aucune action à faire.",
+                            0x5865F2, [("Service", "web-api"), ("Version", os.getenv("GIT_SHA") or "inconnue")],
+                            datetime.now(timezone.utc))
+        if await send_webhook(embed=embed):  # sans ``kind`` : aucun ping
+            await admin._log("test_alert", actor)
+            return {"message": "Alerte d'essai envoyée dans le salon d'alertes."}
+        error = HTTPException(status_code=409, detail="Discord n'a pas accepté l'alerte : vérifie le webhook")
+    await admin._log_failure("test_alert", actor, error)
+    raise error
 
 
 @router.post("/admin/tests/{target}")
