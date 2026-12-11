@@ -570,6 +570,23 @@
       "body": null
     },
     {
+      "method": "GET",
+      "path": "/tests/status",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/tests/{target}",
+      "body": {
+        "required": [
+          "actor_id"
+        ],
+        "properties": [
+          "actor_id"
+        ]
+      }
+    },
+    {
       "method": "POST",
       "path": "/settings/ensure-channel",
       "body": {

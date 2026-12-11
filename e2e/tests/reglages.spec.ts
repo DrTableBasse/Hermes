@@ -62,6 +62,31 @@ test("vérifier un réglage : succès, problème, bot en panne", async ({ as, bo
   await expect(accueil.getByRole("alert")).toContainText("Hermes (le bot) ne répond pas")
 })
 
+test("envoyer un essai : succès, refus, salon d'essai absent", async ({ as, bot, db }) => {
+  const page = await as("admin")
+  await page.goto("/admin/reglages")
+  const accueil = page.locator("#setting-welcome_channel")
+  const arrivee = accueil.getByRole("button", { name: "Essai : arrivée" })
+
+  await bot.answer("POST", "^/tests/welcome$", { body: { status: "ok", message: "Essai envoyé dans #essais-hermes." } })
+  await arrivee.click()
+  await expect(accueil.getByText("Essai envoyé dans #essais-hermes.")).toBeVisible()
+  expect(await recu(bot, "/tests/welcome")).toEqual({ actor_id: ADMIN })
+
+  await bot.answer("POST", "^/tests/welcome$", { body: { status: "refused", message: "Le salon n'est pas réservé au staff" } })
+  await arrivee.click()
+  await expect(accueil.getByRole("alert")).toContainText("Le salon n'est pas réservé au staff")
+  expect(await rows(db, "SELECT success FROM audit_events WHERE action = 'test_send' ORDER BY id")).toEqual([
+    { success: true },
+    { success: false },
+  ])
+
+  await bot.answer("GET", "^/tests/status$", { body: { ready: false, reason: "Règle d'abord le salon d'essai.", channel: null } })
+  await page.reload()
+  await expect(arrivee).toBeDisabled()
+  await expect(accueil.getByText("Règle d'abord le salon d'essai.")).toBeVisible()
+})
+
 test("mettre à jour les forums de jeux après un changement du staff", async ({ as, bot, db }) => {
   await bot.answer("GET", "^/games/resync-preview$", { body: { forums: 2, details: [] } })
   await bot.answer("GET", "^/games/status$", { body: { loaded: true, games: {}, resync_forums: 2 } })

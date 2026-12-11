@@ -80,3 +80,64 @@ def test_every_listed_setting_is_accepted(client):
     for key in SETTINGS:
         if key not in checks.SUPERSEDED_SETTINGS:
             checks.require_target({"is_admin": True, "permissions": ["settings.manage"]}, f"setting:{key}")
+
+
+# ── Envoyer un essai ─────────────────────────────────────────────────────────
+
+STREAMERS = {"discordId": "45", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["streamers.manage"]}
+SENT = {"status": "ok", "message": "Essai envoyé dans #essais."}
+
+
+def _posts(monkeypatch, answer):
+    sent = []
+
+    async def post(path, json=None, timeout=1.5):
+        sent.append((path, json))
+        return answer
+
+    monkeypatch.setattr(bot_client, "bot_post", post)
+    return sent
+
+
+@pytest.mark.parametrize("row, allowed, refused", [
+    (SETTINGS_ONLY, ["welcome", "goodbye", "birthday", "tenure", "event", "ad", "suggestion", "mod_report"],
+     ["ticket_panel", "stream:3"]),
+    (TICKETS, ["ticket_panel"], ["welcome", "stream:3"]),
+    (STREAMERS, ["stream:3"], ["welcome", "ticket_panel"]),
+])
+def test_send_rights(client, fake_db, monkeypatch, row, allowed, refused):
+    monkeypatch.setattr(checks.limiter, "enabled", False)
+    _login(client, fake_db, row)
+    sent = _posts(monkeypatch, SENT)
+    for target in refused:
+        assert client.post(f"/admin/tests/{target}").status_code == 403, target
+    assert sent == []
+    for target in allowed:
+        r = client.post(f"/admin/tests/{target}")
+        assert r.status_code == 200 and r.json() == {"message": SENT["message"]}, target
+    assert sent == [(f"/tests/{t}", {"actor_id": row["discordId"]}) for t in allowed]
+
+
+def test_send_unknown_target_and_bot_down(client, fake_db, monkeypatch):
+    monkeypatch.setattr(checks.limiter, "enabled", False)
+    _login(client, fake_db, ADMIN)
+    sent = _posts(monkeypatch, None)
+    assert client.post("/admin/tests/everyone").status_code == 404 and sent == []
+    assert client.post("/admin/tests/welcome").status_code == 502
+
+
+def test_send_is_rate_limited(client, fake_db, monkeypatch):
+    checks.limiter.reset()
+    _login(client, fake_db, ADMIN)
+    _posts(monkeypatch, SENT)
+    targets = ["welcome", "goodbye", "birthday", "stream:3", "stream:03", "stream:003"]
+    codes = [client.post(f"/admin/tests/{t}").status_code for t in targets]
+    assert codes == [200] * 5 + [429]
+    checks.limiter.reset()
+
+
+@pytest.mark.parametrize("row", [SETTINGS_ONLY, TICKETS, STREAMERS])
+def test_status_for_anyone_who_can_send(client, fake_db, monkeypatch, row):
+    _login(client, fake_db, row)
+    _bot(monkeypatch, {"ready": True, "reason": None, "channel": "essais"})
+    assert client.get("/admin/tests/status").json()["ready"] is True

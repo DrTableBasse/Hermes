@@ -2,6 +2,7 @@ import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { TicketTypesEditor } from "@/components/admin/ticket-types-editor"
 import { CheckButton } from "@/components/admin/check-button"
+import { TestButton } from "@/components/admin/test-button"
 import { FlatSection } from "@/components/admin/setting-row"
 import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { RankPagination } from "@/components/members/rank-pagination"
@@ -157,6 +158,7 @@ export default async function AdminTicketsPage({
           disparaît des deux sans être supprimé.
         </p>
         <CheckButton target="tickets:panel" name="Salon du panneau de tickets" />
+        <TestButton target="ticket_panel" name="Panneau de tickets" />
         <TicketTypesEditor types={ticketTypes ? ticketTypes.types : null} />
       </FlatSection>
       </TabPane>

@@ -1479,6 +1479,28 @@ async def check_target(target: str = FastApiPath(pattern=r"^[a-z]+:[a-z0-9_]+$")
     return result
 
 
+class TestSendBody(BaseModel):
+    actor_id: str = Field(pattern=r"^\d{1,20}$")
+
+
+@app.get("/tests/status", dependencies=[Depends(_require_token)])
+@_handle_discord_errors
+async def test_status():
+    from utils import test_send
+    return await test_send.status(_get_guild())
+
+
+@app.post("/tests/{target}", dependencies=[Depends(_require_token)])
+@_handle_discord_errors
+async def test_send_target(body: TestSendBody, target: str = FastApiPath(pattern=r"^[a-z_]+(:\d+)?$")):
+    """« Envoyer un essai » du site : un message d'exemple dans le salon d'essai, sans aucune mention."""
+    from utils import test_send
+    result = await test_send.send(_get_guild(), target, int(body.actor_id))
+    if result is None:
+        raise HTTPException(status_code=404, detail="Aucun essai pour cette cible")
+    return result
+
+
 @app.post("/settings/ensure-channel", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
 async def settings_ensure_channel(req: EnsureChannelRequest):

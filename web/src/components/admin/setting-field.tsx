@@ -8,6 +8,7 @@ import type { DiscordChannel, DiscordRole, SettingItem } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
 import { CheckButton } from "./check-button"
 import { adminErrorText, FIELD, type Feedback } from "./form"
+import { TEST_CHANNEL_CHANGED, TestButton } from "./test-button"
 import { ForumsResync } from "./forums-resync"
 import { isIdKind, isKeySetting, ROLE_LIST_KEYS, splitIds } from "./key-settings"
 import { RoleChecklist } from "./role-checklist"
@@ -35,6 +36,18 @@ function choicesFor(kind: string, channels: DiscordChannel[] | null, roles: Disc
       .filter(c => c.type === "text" || c.type === "forum")
       .map(c => ({ id: c.id, name: `#${c.name}`, group: c.category }))
   )
+}
+
+/** Messages qu'on peut essayer depuis la ligne d'un réglage : cible, libellé du bouton, ce qui est essayé. */
+const TESTS: Record<string, [string, string, string][]> = {
+  welcome_channel: [
+    ["welcome", "Essai : arrivée", "Message de bienvenue"],
+    ["goodbye", "Essai : départ", "Message d’au revoir"],
+  ],
+  birthday_channel: [["birthday", "Envoyer un essai", "Annonce d’anniversaire"]],
+  achievements_channel: [["tenure", "Envoyer un essai", "Palier d’ancienneté"]],
+  suggestion_channel: [["suggestion", "Envoyer un essai", "Suggestion"]],
+  mod_report_channel: [["mod_report", "Envoyer un essai", "Rapport de modération"]],
 }
 
 /** Contrôle côté navigateur, aligné sur `settings_registry.validate` ; l'API reste juge (422). */
@@ -110,6 +123,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
     try {
       const res = await api.admin.putSetting(item.key, value)
       setSaved(res.value)
+      window.dispatchEvent(new Event(TEST_CHANNEL_CHANGED))
       setDraft(res.value)
       const reload = res.bot_reloaded ? "" : " Hermes le prendra en compte sous 5 minutes."
       setFeedback({ kind: "ok", text: (res.value === "" ? "Enregistré : la valeur par défaut s’applique." : "Enregistré.") + reload })
@@ -127,6 +141,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
       const ch = await api.admin.createSettingChannel(item.key)
       onChannelCreated({ id: ch.id, name: ch.name, type: item.kind === "category" ? "category" : "text", category: null })
       setSaved(ch.id)
+      window.dispatchEvent(new Event(TEST_CHANNEL_CHANGED))
       setDraft(ch.id)
       setFeedback({ kind: "ok", text: `Enregistré : ${item.kind === "category" ? ch.name : `#${ch.name}`} est prêt.` })
     } catch (e) {
@@ -279,6 +294,7 @@ export function SettingField({ item, channels, roles, onChannelCreated, readOnly
         ) : null}
       </div>
       {checkable && <CheckButton key={saved} target={`setting:${item.key}`} name={item.label} disabled={!unchanged} />}
+      {TESTS[item.key]?.map(([target, label, name], i) => <TestButton key={target} target={target} label={label} name={name} quiet={i > 0} />)}
       {item.key === "staff_roles" && <ForumsResync blocked={!unchanged} />}
       </>
       )}

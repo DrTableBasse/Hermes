@@ -27,6 +27,7 @@ import {
 } from "@/lib/streamer-message";
 import { ConfirmButton } from "./confirm-button";
 import { botActionErrorText, FIELD, LABEL, type Feedback } from "./form";
+import { TestButton } from "./test-button";
 
 const PLATFORMS: Record<StreamPlatform, string> = {
   twitch: "Twitch",
@@ -475,6 +476,14 @@ export function StreamersAdmin({ initial, channels, roles }: Props) {
                     </ConfirmButton>
                   </div>
                 </div>
+
+                {editing !== a.id && (
+                  <TestButton
+                    target={`stream:${a.id}`}
+                    name={`Annonce de ${a.name}`}
+                    quiet={a.id !== data.alerts.find((x) => x.id !== editing)?.id}
+                  />
+                )}
 
                 {editing === a.id && draft && (
                   <form

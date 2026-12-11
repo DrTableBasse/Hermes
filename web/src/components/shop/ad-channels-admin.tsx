@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { CheckButton } from "@/components/admin/check-button"
+import { TestButton } from "@/components/admin/test-button"
 import { FIELD } from "@/components/admin/form"
 import { FlatSection, SettingRow } from "@/components/admin/setting-row"
 import { Button } from "@/components/ui/button"
@@ -51,7 +52,14 @@ export function AdChannelsAdmin() {
         <SettingRow
           label="Salon de publication (identifiant)"
           htmlFor="ads-channel"
-          below={loaded && <CheckButton key={saved} target="ads:channel" name="Salon de publication" disabled={channel.trim() !== saved} />}
+          below={
+            loaded && (
+              <div className="grid gap-1">
+                <CheckButton key={saved} target="ads:channel" name="Salon de publication" disabled={channel.trim() !== saved} />
+                <TestButton target="ad" name="Publicité" />
+              </div>
+            )
+          }
         >
           <input id="ads-channel" className={`${FIELD} w-full sm:w-72`} inputMode="numeric" pattern="[1-9]\d{0,18}" value={channel} onChange={e => setChannel(e.target.value)} />
         </SettingRow>

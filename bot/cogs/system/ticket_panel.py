@@ -98,6 +98,14 @@ class TicketPanelView(discord.ui.View):
         self.add_item(TicketTypeSelect(types))
 
 
+def panel_embed(panel) -> discord.Embed:
+    embed = hermes_embed(title=panel["title"], description=panel["description"],
+                         color=panel["color"] or Colors.BLUE)
+    if panel["footer"]:
+        embed.set_footer(text=panel["footer"])
+    return embed
+
+
 async def publish_panel(bot, guild: discord.Guild,
                         channel: Optional[discord.TextChannel] = None) -> Optional[discord.Message]:
     """Publie le panneau, ou met à jour le message existant (types modifiés depuis le site)."""
@@ -112,10 +120,7 @@ async def publish_panel(bot, guild: discord.Guild,
         return None
 
     types = await load_types(guild.id)
-    embed = hermes_embed(title=panel["title"], description=panel["description"],
-                         color=panel["color"] or Colors.BLUE)
-    if panel["footer"]:
-        embed.set_footer(text=panel["footer"])
+    embed = panel_embed(panel)
     view = TicketPanelView(types) if types else None
 
     message = None

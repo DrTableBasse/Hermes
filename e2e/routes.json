@@ -152,6 +152,10 @@
     "route": "/admin/stream-alerts"
   },
   {
+    "method": "POST",
+    "route": "/admin/tests/{target}"
+  },
+  {
     "method": "PATCH",
     "route": "/admin/stream-alerts/{alert_id}"
   },

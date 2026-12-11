@@ -400,6 +400,10 @@ async def listing() -> list[dict]:
 
 # ── Passages ─────────────────────────────────────────────────────────────────
 
+def announcement_content(role, text: str) -> str:
+    return (f"{role.mention} {text}" if role else text)[:2000]
+
+
 async def _send(guild, source, embed: discord.Embed, item_id: str, text: str) -> None:
     """Annonce une seule fois : réservée avant l'envoi, rendue si Discord refuse (nouvel essai au passage suivant)."""
     if not await claim(source["id"], item_id):
@@ -411,8 +415,7 @@ async def _send(guild, source, embed: discord.Embed, item_id: str, text: str) ->
         return
     role = guild.get_role(source["ping_role_id"]) if source["ping_role_id"] else None
     try:
-        content = f"{role.mention} {text}" if role else text
-        await channel.send(content=content[:2000], embed=embed,
+        await channel.send(content=announcement_content(role, text), embed=embed,
                            allowed_mentions=discord.AllowedMentions(roles=[role] if role else False, users=False,
                                                                     everyone=False))
     except discord.HTTPException as e:

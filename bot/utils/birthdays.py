@@ -187,6 +187,11 @@ async def _already_announced(guild, channel, member, today: date) -> bool:
     return False
 
 
+def announcement_text(mention: str, amount: int) -> str:
+    gift = f" Cadeau : **{amount}** WafiPièces 🎁" if amount else ""
+    return f"🎂 Joyeux anniversaire {mention} !{gift}"
+
+
 async def _announce(guild, today: date) -> None:
     channel_id = settings.get("birthday_channel")
     channel = guild.get_channel(int(channel_id)) if channel_id and channel_id.isdigit() else None
@@ -196,11 +201,10 @@ async def _announce(guild, today: date) -> None:
         member = guild.get_member(row["user_id"])
         if member is None:
             continue
-        gift = f" Cadeau : **{row['amount']}** WafiPièces 🎁" if row["amount"] else ""
         try:
             if not await _already_announced(guild, channel, member, today):
                 await channel.send(
-                    f"🎂 Joyeux anniversaire {member.mention} !{gift}",
+                    announcement_text(member.mention, row["amount"]),
                     allowed_mentions=discord.AllowedMentions(
                         everyone=False, roles=False, users=[member], replied_user=False))
             await db_manager.execute(

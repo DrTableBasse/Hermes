@@ -296,7 +296,22 @@ def case_keys_refused(client, fake_db, monkeypatch):
     assert "shhzzz" not in json.dumps(row) and "idzzz" not in json.dumps(row)
 
 
+def case_test_send(client, fake_db, monkeypatch):
+    login(client, monkeypatch)
+    posts = fake_bot(monkeypatch, {"status": "ok", "message": "Essai envoyé dans #essais."})
+    assert client.post("/admin/tests/welcome").status_code == 200 and posts == ["/tests/welcome"]
+    assert one_row(fake_db, "test_send", kind="setting")["details"] == {"cible": "welcome"}
+
+
+def case_test_send_refused(client, fake_db, monkeypatch):
+    login(client, monkeypatch)
+    fake_bot(monkeypatch, {"status": "refused", "message": "Règle d'abord le salon d'essai."})
+    assert client.post("/admin/tests/welcome").status_code == 409
+    failed_row(fake_db, "test_send")
+
+
 CASES = {
+    ("POST", "/admin/tests/{target}"): both(case_test_send, case_test_send_refused),
     ("PUT", "/admin/settings/{key}"): both(case_setting_update, case_setting_unchanged),
     ("POST", "/admin/settings/{key}/create-channel"): both(case_create_channel, case_create_channel_refused),
     ("POST", "/shop/admin/items"): case_shop_create,

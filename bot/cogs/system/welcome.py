@@ -8,6 +8,41 @@ from utils import settings
 logger = logging.getLogger(__name__)
 
 
+def welcome_embed(member: discord.Member, used_invite: discord.Invite | None = None) -> discord.Embed:
+    embed = discord.Embed(
+        title="🎉 Bienvenue sur le serveur !",
+        description=(
+            f"Salut {member.mention}, bienvenue chez nous ! 🎊\n"
+            "Nous sommes heureux de t'accueillir. "
+            "Consulte le règlement et amuse-toi bien !"
+        ),
+        color=0x2ECC71,
+    )
+    embed.set_thumbnail(url=member.display_avatar.url)
+    if used_invite and used_invite.inviter:
+        embed.add_field(
+            name="Invitation",
+            value=f"Invité par {used_invite.inviter.mention} (code `{used_invite.code}`)",
+            inline=False,
+        )
+    embed.set_footer(text=f"Nous sommes maintenant {member.guild.member_count} membres.")
+    return embed
+
+
+def goodbye_embed(member: discord.Member) -> discord.Embed:
+    embed = discord.Embed(
+        title="👋 Au revoir !",
+        description=(
+            f"**{member.display_name}** vient de quitter le serveur. 😢\n"
+            "On espère te revoir bientôt !"
+        ),
+        color=0xE74C3C,
+    )
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.set_footer(text=f"Nous sommes maintenant {member.guild.member_count} membres.")
+    return embed
+
+
 class WelcomeCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -19,27 +54,7 @@ class WelcomeCog(commands.Cog):
             logger.warning(f"Welcome channel {settings.get('welcome_channel')} not found")
             return
 
-        member_count = member.guild.member_count
-
-        embed = discord.Embed(
-            title="🎉 Bienvenue sur le serveur !",
-            description=(
-                f"Salut {member.mention}, bienvenue chez nous ! 🎊\n"
-                "Nous sommes heureux de t'accueillir. "
-                "Consulte le règlement et amuse-toi bien !"
-            ),
-            color=0x2ECC71,
-        )
-        embed.set_thumbnail(url=member.display_avatar.url)
-
-        if used_invite and used_invite.inviter:
-            embed.add_field(
-                name="Invitation",
-                value=f"Invité par {used_invite.inviter.mention} (code `{used_invite.code}`)",
-                inline=False,
-            )
-
-        embed.set_footer(text=f"Nous sommes maintenant {member_count} membres.")
+        embed = welcome_embed(member, used_invite)
 
         try:
             await channel.send(embed=embed)
@@ -58,18 +73,7 @@ class WelcomeCog(commands.Cog):
             logger.warning(f"Welcome channel {settings.get('welcome_channel')} not found")
             return
 
-        member_count = member.guild.member_count
-
-        embed = discord.Embed(
-            title="👋 Au revoir !",
-            description=(
-                f"**{member.display_name}** vient de quitter le serveur. 😢\n"
-                "On espère te revoir bientôt !"
-            ),
-            color=0xE74C3C,
-        )
-        embed.set_thumbnail(url=member.display_avatar.url)
-        embed.set_footer(text=f"Nous sommes maintenant {member_count} membres.")
+        embed = goodbye_embed(member)
 
         try:
             await channel.send(embed=embed)

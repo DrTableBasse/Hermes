@@ -50,6 +50,7 @@ POST /tickets/admin/panel/refresh
 PUT /admin/settings/{key}
 POST /admin/settings/{key}/create-channel
 POST /admin/stream-alerts
+POST /admin/tests/{target}
 PATCH /admin/stream-alerts/{alert_id}
 DELETE /admin/stream-alerts/{alert_id}
 PUT /admin/integrations/twitch

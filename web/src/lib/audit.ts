@@ -98,6 +98,7 @@ export const ACTION_LABELS: Record<string, string> = {
   member_check_kick: "nouveau membre exclu",
   setting_update: "réglage modifié",
   setting_create_channel: "salon créé depuis les réglages",
+  test_send: "message d’essai envoyé",
   shop_item_create: "article de boutique créé",
   shop_item_update: "article de boutique modifié",
   shop_item_delete: "article de boutique supprimé",
@@ -150,7 +151,7 @@ const SECTION_RULES: [RegExp, string][] = [
   [/^game_/, "Jeux"],
   [/^channel_/, "Salons"],
   [/^(article_|tag_|media_|page_|grade_|staff_|gallery_|comment_|lfg_)/, "Contenu"],
-  [/^(setting_|command_toggle|automod_config_|ads_)/, "Réglages"],
+  [/^(setting_|test_send|command_toggle|automod_config_|ads_)/, "Réglages"],
 ]
 
 export const SECTIONS = ["Modération", "Réglages", "Boutique", "Salons vocaux", "Événements", "Tickets", "Streamers", "Contenu", "Rôles", "Salons", "Jeux", "Accès", "Quêtes"]

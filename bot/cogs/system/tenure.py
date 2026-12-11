@@ -55,6 +55,11 @@ BACKFILL_SQL = """
 SELECT_SQL = "SELECT user_id, joined_at FROM member_tenure WHERE user_id = ANY($1::bigint[])"
 
 
+def congratulation_text(display_name: str, years: int) -> str:
+    name = discord.utils.escape_markdown(display_name)
+    return f"🎉 **{name}** fête ses **{tenure_label(years)}** sur SaucisseLand !"
+
+
 class Tenure(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -124,9 +129,8 @@ class Tenure(commands.Cog):
         try:
             channel = await settings.configured_channel(member.guild, "achievements_channel")
             if channel is not None:
-                name = discord.utils.escape_markdown(member.display_name)
                 await channel.send(
-                    f"🎉 **{name}** fête ses **{tenure_label(years)}** sur SaucisseLand !",
+                    congratulation_text(member.display_name, years),
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
         except Exception as e:

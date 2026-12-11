@@ -100,6 +100,7 @@ KIND_OF_ACTION: dict[str, str] = {
     # Réglages et boutique (settings.py, shop.py, voice_rooms.py, community_events.py, tickets.py, stream_alerts.py)
     "setting_update": "setting",
     "setting_create_channel": "channel",
+    "test_send": "setting",
     "shop_item_create": "setting",
     "shop_item_update": "setting",
     "shop_item_delete": "setting",

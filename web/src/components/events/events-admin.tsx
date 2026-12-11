@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CheckButton } from "@/components/admin/check-button"
+import { TestButton } from "@/components/admin/test-button"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
 import { FlatSection, SettingRow } from "@/components/admin/setting-row"
@@ -130,12 +131,15 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
                 label={label}
                 htmlFor={`event-${key}`}
                 below={
-                  <CheckButton
-                    key={saved?.[key]}
-                    target={key === "category_id" ? "events:category" : "events:announce"}
-                    name={label}
-                    disabled={config[key] !== saved?.[key]}
-                  />
+                  <div className="grid gap-1">
+                    <CheckButton
+                      key={saved?.[key]}
+                      target={key === "category_id" ? "events:category" : "events:announce"}
+                      name={label}
+                      disabled={config[key] !== saved?.[key]}
+                    />
+                    {key !== "category_id" && <TestButton target="event" name="Annonce d’événement" />}
+                  </div>
                 }
               >
                 <select id={`event-${key}`} className={`${FIELD} w-full sm:w-72`} value={config[key] ?? ""} onChange={e => setConfig({ ...config, [key]: e.target.value || null })}>

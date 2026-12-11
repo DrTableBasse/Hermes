@@ -1141,6 +1141,13 @@ export interface CheckResult {
   notes: string[]
 }
 
+/** Le salon d'essai est-il prêt à recevoir ? */
+export interface TestStatus {
+  ready: boolean
+  reason: string | null
+  channel: string | null
+}
+
 export interface SettingPutResult {
   key: string
   value: string

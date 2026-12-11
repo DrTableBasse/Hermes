@@ -25,6 +25,10 @@ class Role:
     def is_default(self):
         return self._default
 
+    @property
+    def mention(self):
+        return f"<@&{self.id}>"
+
     def __ge__(self, other):
         return self.position >= other.position
 

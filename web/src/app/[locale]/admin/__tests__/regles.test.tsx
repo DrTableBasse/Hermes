@@ -345,8 +345,8 @@ describe("page /admin/regles", () => {
     server.getRoleRules.mockResolvedValue([{ ...BATMAN, role_id: "400", role_name: "Fortnite", previous_role_id: "500" }])
     render(await AdminRulesPage())
     const p = await preview("Vocal total")
+    expect(await p.findByText(/Donner ou retirer des rôles/)).toBeTruthy()
     expect(p.queryByRole("checkbox")).toBeNull()
-    expect(p.getByText(/Donner ou retirer des rôles/)).toBeTruthy()
   })
 
   it("supprimer une règle : confirmation, ligne retirée", async () => {

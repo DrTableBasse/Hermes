@@ -78,7 +78,8 @@ web-api (relais, droit `streamers.manage`, clés toujours `is_admin`) :
 
 ## Non-buts
 
-- Pas d'envoi d'essai sur Discord (il pinguerait le rôle) ; l'aperçu est local.
+- ~~Pas d'envoi d'essai sur Discord (il pinguerait le rôle) ; l'aperçu est local.~~ Remplacé par
+  `2026-12-10-admin-tests-design.md` : essai possible dans un salon réservé au staff, sans aucune mention.
 - Pas de rôle « En live » automatique, pas de modification de l'annonce à la fin du live (idées pour plus tard).
 - Pas de lien entre un streamer et un compte Discord de membre.
 - Pas de multi-serveur.
