@@ -19,11 +19,7 @@ export default async function AdminCommandsPage() {
         <AdminNote>Aucune commande enregistrée.</AdminNote>
       ) : (
         <>
-          <SimulationPanel
-            kind="command"
-            label="Commande"
-            targets={Object.keys(data.commands).sort((a, b) => a.localeCompare(b, "fr")).map(n => ({ value: n, label: `/${n}` }))}
-          />
+          <SimulationPanel kind="command" />
           <CommandsPanel commands={data.commands} descriptions={data.descriptions ?? {}} />
         </>
       )}

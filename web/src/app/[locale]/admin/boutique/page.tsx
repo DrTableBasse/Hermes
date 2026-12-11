@@ -1,7 +1,7 @@
 import { AdminDenied } from "@/components/admin/admin-denied"
+import { SimulationPanel } from "@/components/admin/simulation"
 import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { AdChannelsAdmin } from "@/components/shop/ad-channels-admin"
-import { PurchaseSimulation } from "@/components/shop/purchase-simulation"
 import { ShopAdmin } from "@/components/shop/shop-admin"
 import { VoiceRoomAdmin } from "@/components/shop/voice-room-admin"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -40,7 +40,7 @@ export default async function AdminShopPage() {
         )}
         {manage && (
           <TabPane id="simuler">
-            <PurchaseSimulation />
+            <SimulationPanel kind="purchase" />
           </TabPane>
         )}
         <TabPane id="vocaux">

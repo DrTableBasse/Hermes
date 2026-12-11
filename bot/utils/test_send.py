@@ -199,7 +199,8 @@ async def _voice_log(guild, member, _):
 
 async def _message_log(guild, member, _):
     from cogs.moderation.message_logs import deleted_embed
-    return "", deleted_embed(member.mention, 0, _avatar(member), 0, "Message d'exemple supprimé."), None
+    return "", deleted_embed(member.mention, settings.get_int("test_channel") or 0, _avatar(member), 0,
+                             "Message d'exemple supprimé."), None
 
 
 async def _health_alert(guild, member, _):

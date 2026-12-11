@@ -33,11 +33,7 @@ export default async function AdminQuestsPage() {
           )}
         </TabPane>
         <TabPane id="simuler">
-          {active?.length ? (
-            <SimulationPanel kind="quest" label="Quête en cours" targets={active.map(a => ({ value: String(a.id), label: a.title }))} />
-          ) : (
-            <AdminNote>Aucune quête en cours à simuler.</AdminNote>
-          )}
+          <SimulationPanel kind="quest" />
         </TabPane>
       </AdminTabs>
     </div>

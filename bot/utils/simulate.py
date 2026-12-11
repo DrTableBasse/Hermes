@@ -5,11 +5,14 @@ Discord hors lecture. Un refus simulé est un résultat, jamais une erreur.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 import discord
 
 from utils import command_permissions, shop, voice_rooms
 from utils.command_manager import CommandStatusManager, toggleable_names
 from utils.database import db_manager, quest_manager
+from utils.tenure import PARIS
 
 REFUSALS = {
     "funds": "Refusé : pas assez de WafiPièces.",
@@ -21,6 +24,11 @@ REFUSALS = {
     "muted": "Refusé : ce membre est muté.",
     "no_category": "Refusé : la catégorie des salons loués n'est pas réglée.",
 }
+
+
+def _is_id(target: str) -> bool:
+    """Identifiant SERIAL écrit en chiffres ordinaires (``isdigit`` seul accepte « ² »)."""
+    return target.isascii() and target.isdigit() and int(target) < 2**31
 
 
 def _line(ok: bool | None, text: str) -> dict:
@@ -37,7 +45,7 @@ def _refused(status: str, *lines: dict) -> dict:
 
 async def _purchase(bot, guild, member, target: str) -> dict:
     item = await db_manager.fetchrow("SELECT * FROM shop_items WHERE id = $1", int(target)) \
-        if target.isdigit() and int(target) < 2**31 else None
+        if _is_id(target) else None
     if item is None:
         return _result(False, _line(False, "Cet article n'existe plus."))
     if not item["enabled"]:
@@ -50,8 +58,11 @@ async def _purchase(bot, guild, member, target: str) -> dict:
         if item["kind"] == "voice_room":
             if await voice_rooms.is_muted(member):
                 return _refused("muted", *lines)
-            if await voice_rooms._category(guild) is None:
+            category = await voice_rooms._category(guild)
+            if category is None:
                 return _refused("no_category", *lines)
+            # Même ordre de verrous que la vraie location (voice_rent, puis portefeuille) : pas d'interblocage.
+            await db_manager.fetchval("SELECT pg_advisory_xact_lock(hashtext('voice_rent'))")
         else:
             refusal, _ = await shop.check_role(guild, member, item)
             if refusal:
@@ -66,15 +77,26 @@ async def _purchase(bot, guild, member, target: str) -> dict:
                        else f"Solde actuel : {balance}, prix : {item['price']}."))
     if row["status"] not in ("bought", "rented"):
         return _refused(row["status"], *lines)
+    # La base accepte ; reste ce que Discord refuserait au moment de livrer (le vrai achat rembourse alors).
+    if item["kind"] == "role" and not guild.me.guild_permissions.manage_roles:
+        return _result(False, *lines, _line(False, "Hermes n'a pas « Gérer les rôles » : l'achat échouerait "
+                                                   "et serait remboursé."))
+    if item["kind"] == "voice_room":
+        have = category.permissions_for(guild.me)
+        if not (have.manage_channels and have.manage_roles):
+            return _result(False, *lines, _line(False, "Hermes ne peut pas créer de salon dans la catégorie des "
+                                                       "locations : la location échouerait et serait remboursée."))
     after = "" if infinite else f" Il resterait {row['new_balance']}."
     return _result(True, *lines, _line(True, f"Achat accepté.{after}"))
 
 
 async def _quest(bot, guild, member, target: str) -> dict:
     quest = await db_manager.fetchrow("SELECT * FROM weekly_quests WHERE id = $1", int(target)) \
-        if target.isdigit() and int(target) < 2**31 else None
+        if _is_id(target) else None
     if quest is None:
         return _result(False, _line(False, "Cette quête n'existe plus."))
+    if not quest["is_active"] or quest["week_end"] < datetime.now(PARIS).date():
+        return _result(False, _line(False, "Cette quête n'est plus en cours."))
     if not await db_manager.fetchval("SELECT 1 FROM user_voice_data WHERE user_id = $1", member.id):
         return _result(False, _line(False, "Hermes ne connaît pas encore ce membre."))
     from cogs.gamification.xp import boosted_xp

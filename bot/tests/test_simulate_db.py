@@ -35,12 +35,13 @@ async def snapshot():
     return {t: await db_manager.fetch(f"SELECT * FROM {t} ORDER BY 1") for t in TABLES}
 
 
-def server(roles=()):
+def server(roles=(), manage=True):
     sold = Role(500)
     member = SimpleNamespace(id=USER, roles=list(roles), guild_permissions=discord.Permissions.none())
     guild = SimpleNamespace(id=1, owner_id=2, channels=[], get_role=lambda i: sold if i == 500 else None,
                             get_member=lambda i: member if i == USER else None, get_channel=lambda i: None)
     member.guild = guild
+    guild.me = SimpleNamespace(guild_permissions=discord.Permissions(manage_roles=manage, manage_channels=manage))
     return guild
 
 
@@ -146,6 +147,51 @@ def test_commande_sans_creer_son_statut(monkeypatch):
         CACHE.clear()
         result = await simulate.run(bot, server(), "command", USER, "essai")
         assert result["allowed"], texts(result)
+        assert await snapshot() == before
+
+    run(scenario)
+
+
+def test_quete_remplacee_et_cible_forgee():
+    async def scenario():
+        _, quest = await seed(0)
+        await db_manager.execute("UPDATE weekly_quests SET is_active = FALSE")
+        result = await simulate.run(None, server(), "quest", USER, quest)
+        assert not result["allowed"] and "plus en cours" in texts(result)
+        for kind in ("quest", "purchase"):
+            assert not (await simulate.run(None, server(), kind, USER, "²"))["allowed"]
+
+    run(scenario)
+
+
+def test_hermes_sans_gerer_les_roles():
+    async def scenario():
+        item, _ = await seed(250)
+        before = await snapshot()
+        result = await simulate.run(None, server(manage=False), "purchase", USER, item)
+        assert not result["allowed"] and "Gérer les rôles" in texts(result)
+        assert await snapshot() == before
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("balance,manage,expected", [(500, True, "Achat accepté"), (0, True, "pas assez"),
+                                                     (500, False, "serait remboursée")])
+def test_location_de_salon_sans_rien_ecrire(monkeypatch, balance, manage, expected):
+    category = SimpleNamespace(permissions_for=lambda who: who.guild_permissions)
+
+    async def found(guild):
+        return category
+
+    monkeypatch.setattr(simulate.voice_rooms, "_category", found)
+
+    async def scenario():
+        await seed(balance)
+        item = await db_manager.fetchval("INSERT INTO shop_items (kind, name, price, duration_days, enabled) "
+                                         "VALUES ('voice_room', 'Salon', 100, 7, TRUE) RETURNING id")
+        before = await snapshot()
+        result = await simulate.run(None, server(manage=manage), "purchase", USER, str(item))
+        assert expected in texts(result), texts(result)
         assert await snapshot() == before
 
     run(scenario)

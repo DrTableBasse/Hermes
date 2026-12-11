@@ -1,7 +1,24 @@
 #!/bin/sh
 # Les simulations contre une vraie base jetable : leurs règles répondent et rien n'est écrit.
-# Depuis la racine du dépôt ; Docker et l'image de tests du bot (hermes-bot-tests) requis.
+# Depuis la racine du dépôt. En CI (PGHOST défini) : base du service. Sinon Docker et l'image hermes-bot-tests.
 set -eu
+
+if [ -n "${PGHOST:-}" ]; then
+  export PIP_CACHE_DIR="$PWD/.pip" PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null
+  i=0
+  until pg_isready -q; do
+    i=$((i + 1)); [ "$i" -lt 30 ] || { echo "PostgreSQL injoignable." >&2; exit 1; }; sleep 1
+  done
+  psql -q -v ON_ERROR_STOP=1 -f db/init.sql
+  MIGRATE_ALLOW_REPLAY=1 sh db/migrate.sh
+  cd bot
+  pip install -q -r requirements.txt -r requirements-dev.txt
+  SIMULATION_DB=1 PG_HOST="$PGHOST" PG_USER="$PGUSER" PG_PASSWORD="$PGPASSWORD" PG_DB="$PGDATABASE" \
+    exec python -m pytest -q -p no:cacheprovider tests/test_simulate_db.py
+fi
+
 nom="hermes-sim-$$"
 fin() { docker rm -f "$nom-db" >/dev/null 2>&1 || true; docker network rm "$nom" >/dev/null 2>&1 || true; }
 trap fin EXIT INT TERM
