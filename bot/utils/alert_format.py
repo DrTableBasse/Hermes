@@ -70,8 +70,8 @@ def _mask_ipv6(m: "re.Match[str]") -> str:
     return m.group(0) if m.group(0).lower().startswith(("fe80", "fc", "fd")) else "[ip masquée]"
 
 
-def redact(text: str, env: Optional[Mapping[str, str]] = None) -> str:
-    """Retire secrets, e-mails et IP publiques. Les identifiants Discord et les IP privées restent."""
+def redact_secrets(text: str, env: Optional[Mapping[str, str]] = None) -> str:
+    """Retire les secrets seuls : c'est ce qui s'applique à tout ce qui est écrit dans les logs."""
     env = os.environ if env is None else env
     for name in SENSITIVE_ENV:
         value = env.get(name) or ""
@@ -83,7 +83,12 @@ def redact(text: str, env: Optional[Mapping[str, str]] = None) -> str:
     text = _HEADER.sub(lambda m: m.group(1) + MASK, text)
     text = _BEARER.sub("Bearer " + MASK, text)
     text = _URL_CREDS.sub(lambda m: m.group(1) + MASK + "@", text)
-    text = _KEY_VALUE.sub(lambda m: m.group(1) + MASK, text)
+    return _KEY_VALUE.sub(lambda m: m.group(1) + MASK, text)
+
+
+def redact(text: str, env: Optional[Mapping[str, str]] = None) -> str:
+    """Retire secrets, e-mails et IP publiques. Les identifiants Discord et les IP privées restent."""
+    text = redact_secrets(text, env)
     text = _EMAIL.sub("[email masqué]", text)
     text = _IPV4.sub(_mask_ipv4, text)
     text = _IPV6_FULL.sub(_mask_ipv6, text)
@@ -202,6 +207,21 @@ class _NoHealthProbes(logging.Filter):
         return not (record.name == "uvicorn.access" and "GET /health" in record.getMessage())
 
 
+class _SecretFreeFormatter(logging.Formatter):
+    """Masque les secrets de la ligne finale, trace comprise ; si le masquage échoue, rien n'est écrit."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = super().format(record)
+        try:
+            return redact_secrets(line)
+        except Exception:
+            return f"{record.levelname} {record.name}: [ligne omise : nettoyage impossible]"
+
+
+# Ces bibliothèques journalisent en INFO l'adresse complète des requêtes, jeton de webhook compris.
+_QUIET_LOGGERS = ("httpx", "httpcore")
+
+
 def setup_file_logging(service: str, directory: Optional[str] = None) -> Optional[str]:
     """Écrit les logs du service dans ``<dossier>/<service>.log`` (5 Mo × 3) et renvoie le chemin.
 
@@ -227,17 +247,19 @@ def setup_file_logging(service: str, directory: Optional[str] = None) -> Optiona
         return None
     handler.set_name(name)
     handler.setLevel(logging.INFO)
-    handler.setFormatter(logging.Formatter(_LOG_FORMAT))
+    handler.setFormatter(_SecretFreeFormatter(_LOG_FORMAT))
     handler.addFilter(_NoHealthProbes())
     if not root.handlers:
         console = logging.StreamHandler()
         console.set_name("alert-console")
         console.setLevel(logging.WARNING)
-        console.setFormatter(logging.Formatter(_LOG_FORMAT))
+        console.setFormatter(_SecretFreeFormatter(_LOG_FORMAT))
         root.addHandler(console)
     if root.getEffectiveLevel() > logging.INFO:
         root.setLevel(logging.INFO)
     root.addHandler(handler)
+    for logger_name in _QUIET_LOGGERS:
+        logging.getLogger(logger_name).setLevel(logging.WARNING)
     for logger_name in _UVICORN_LOGGERS:
         uvicorn_logger = logging.getLogger(logger_name)
         if not uvicorn_logger.propagate:

@@ -258,3 +258,41 @@ def test_the_attached_log_file_announces_utf8_to_discord():
     data = log_bytes("pas répondu")
     assert data.startswith(b"\xef\xbb\xbf")
     assert data.decode("utf-8-sig") == "pas répondu"
+
+
+# --- Aucun secret dans les fichiers de logs --------------------------------------------------
+
+FAUX_WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/faux_jeton-ABCdef0123456789"
+
+
+def test_httpx_n_ecrit_pas_l_adresse_du_webhook(tmp_path, propre):
+    """httpx journalise en INFO l'adresse complète de chaque requête, jeton compris."""
+    import httpx
+
+    af.setup_file_logging("t", str(tmp_path))
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(204))) as client:
+        client.post(FAUX_WEBHOOK, json={})
+    logging.getLogger("t.x").info("temoin")
+    texte = _contenu(tmp_path, "t.log")
+    assert "temoin" in texte and "faux_jeton" not in texte
+
+
+def test_un_secret_journalise_est_masque_dans_le_fichier_trace_comprise(tmp_path, propre, monkeypatch):
+    monkeypatch.setenv("BOT_API_TOKEN", "jeton-interne-factice")
+    af.setup_file_logging("t", str(tmp_path))
+    log = logging.getLogger("t.x")
+    log.info("envoi vers %s", FAUX_WEBHOOK)
+    try:
+        raise RuntimeError("refus pour jeton-interne-factice")
+    except RuntimeError:
+        log.exception("echec")
+    texte = _contenu(tmp_path, "t.log")
+    assert "faux_jeton" not in texte and "jeton-interne-factice" not in texte
+    assert "RuntimeError" in texte
+
+
+def test_les_ip_restent_dans_le_fichier(tmp_path, propre):
+    """Le fichier sert au diagnostic : seuls les secrets en sortent, le reste est nettoyé à l'envoi."""
+    af.setup_file_logging("t", str(tmp_path))
+    logging.getLogger("t.x").info("requete de 203.0.113.7")
+    assert "203.0.113.7" in _contenu(tmp_path, "t.log")
