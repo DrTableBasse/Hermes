@@ -3,7 +3,6 @@
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Chip } from "@/components/ui/chip"
-import { Panel } from "@/components/ui/panel"
 import { api, journalActionsCsvUrl, journalRequestsCsvUrl } from "@/lib/api/client"
 import type {
   SiteAction,
@@ -17,6 +16,8 @@ import type {
 import { SECTIONS, actionLabel, beforeAfterLines, eventActionLabel, formatAuditDate, otherDetailEntries, sectionOf } from "@/lib/audit"
 import { cn } from "@/lib/cn"
 import { FIELD, adminErrorText } from "./form"
+import { FlatSection } from "./setting-row"
+import { tabClass, useUrlTab } from "./tabs"
 
 type Tab = "actions" | "discord" | "requests"
 
@@ -31,7 +32,7 @@ const orUndefined = (v: string) => v.trim() || undefined
  */
 export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
   const ids = useId()
-  const [tab, setTab] = useState<Tab>("actions")
+  const [tab, setTab] = useUrlTab<Tab>(isAdmin ? ["actions", "discord", "requests"] : ["actions", "discord"])
   const [requestId, setRequestId] = useState<string | undefined>(undefined)
 
   const tabs: { id: Tab; label: string }[] = [
@@ -45,9 +46,9 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
     setTab("requests")
   }
 
-  function selectTab(id: Tab) {
+  function selectTab(id: Tab, replace?: boolean) {
     if (id === "requests") setRequestId(undefined)
-    setTab(id)
+    setTab(id, replace)
   }
 
   function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -59,13 +60,13 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
     else if (e.key === "End") next = tabs.length - 1
     if (next < 0) return
     e.preventDefault()
-    selectTab(tabs[next].id)
+    selectTab(tabs[next].id, true)
     document.getElementById(`${ids}-tab-${tabs[next].id}`)?.focus()
   }
 
   return (
     <div className="grid gap-4">
-      <div role="tablist" aria-label="Journal du site" className="flex gap-2" onKeyDown={onTabKeyDown}>
+      <div role="tablist" aria-label="Journal du site" className="flex gap-6 overflow-x-auto border-b border-line" onKeyDown={onTabKeyDown}>
         {tabs.map(t => (
           <button
             key={t.id}
@@ -76,10 +77,7 @@ export function SiteJournal({ isAdmin }: { isAdmin: boolean }) {
             aria-controls={tab === t.id ? `${ids}-panel-${t.id}` : undefined}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => selectTab(t.id)}
-            className={cn(
-              "rounded-full border px-4 py-1.5 text-sm font-semibold",
-              tab === t.id ? "border-violet bg-violet/10 text-violet" : "border-line text-muted hover:text-fg",
-            )}
+            className={tabClass(tab === t.id)}
           >
             {t.label}
           </button>
@@ -225,7 +223,7 @@ function ActionsTab({
   const titleId = `${ids}-title`
 
   return (
-    <Panel as="section" aria-labelledby={titleId} className="grid gap-4">
+    <FlatSection aria-labelledby={titleId} className="grid gap-4">
       <Header id={titleId} title={`${title}${data ? ` (${data.total})` : ""}`} csv={emptySection ? undefined : journalActionsCsvUrl(filters)} />
 
       <form onSubmit={submit} aria-label="Filtres des actions" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -330,7 +328,7 @@ function ActionsTab({
         </div>
       )}
       {!emptySection && data && <Pager page={page} pages={data.pages} onPage={setPage} />}
-    </Panel>
+    </FlatSection>
   )
 }
 
@@ -448,7 +446,7 @@ function RequestsTab({ initialRequestId }: { initialRequestId?: string }) {
   const titleId = `${ids}-title`
 
   return (
-    <Panel as="section" aria-labelledby={titleId} className="grid gap-4">
+    <FlatSection aria-labelledby={titleId} className="grid gap-4">
       <Header id={titleId} title={`Requêtes${data ? ` (${data.total})` : ""}`} csv={journalRequestsCsvUrl(filters)} />
 
       {filters.requestId && (
@@ -541,7 +539,7 @@ function RequestsTab({ initialRequestId }: { initialRequestId?: string }) {
         </div>
       )}
       {data && <Pager page={page} pages={data.pages} onPage={setPage} />}
-    </Panel>
+    </FlatSection>
   )
 }
 

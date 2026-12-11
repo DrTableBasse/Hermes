@@ -14,7 +14,7 @@ const ApiError = vi.hoisted(() => class extends Error { status = 409 })
 vi.mock("@/lib/api/client", () => ({ ...client, ApiError }))
 const signIn = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/auth-client", () => ({ authClient: { signIn: { social: signIn } } }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, useRouter: () => ({ refresh }) }))
 
 import { EventsAdmin } from "@/components/events/events-admin"
 import { OrganizerActions, ProposeEvent } from "@/components/events/member-events"

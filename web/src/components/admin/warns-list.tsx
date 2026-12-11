@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react"
 import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { AdminWarn } from "@/lib/api/types"
 import { moderatorName } from "@/lib/format"
@@ -61,7 +61,7 @@ export function WarnsList({ refreshKey, canAct = true }: { refreshKey: number; c
   )
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
           Sanctions du serveur{warns ? ` (${warns.length})` : ""}
@@ -109,6 +109,6 @@ export function WarnsList({ refreshKey, canAct = true }: { refreshKey: number; c
           ))}
         </ul>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

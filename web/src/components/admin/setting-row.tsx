@@ -1,3 +1,11 @@
+import type { ComponentProps } from "react"
+import { cn } from "@/lib/cn"
+
+/** Section d'une page d'administration : un filet au-dessus, pas de carte. */
+export function FlatSection({ className, ...rest }: ComponentProps<"section">) {
+  return <section className={cn("border-t border-line pt-6", className)} {...rest} />
+}
+
 /** Une page de réglages : des sections séparées par un filet, des lignes « nom à gauche, champ à droite ». */
 export function SettingSection({ id, title, help, children }: { id: string; title: string; help?: string; children: React.ReactNode }) {
   return (

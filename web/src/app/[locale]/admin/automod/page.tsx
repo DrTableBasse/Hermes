@@ -38,7 +38,7 @@ export default async function AdminAutomodPage() {
           { id: "journal", label: "Journal" },
           { id: "rapport", label: "Rapport de la semaine" },
         ]}
-      />
+      >
       {config ? (
         <AutomodPanel
           config={config}
@@ -58,6 +58,7 @@ export default async function AdminAutomodPage() {
         checks={checks?.checks ?? []}
         canAct={gate.permissions.includes("moderation.act")}
       />
+      </AdminTabs>
     </div>
   )
 }

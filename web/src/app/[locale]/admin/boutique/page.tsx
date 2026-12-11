@@ -1,4 +1,5 @@
 import { AdminDenied } from "@/components/admin/admin-denied"
+import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { AdChannelsAdmin } from "@/components/shop/ad-channels-admin"
 import { ShopAdmin } from "@/components/shop/shop-admin"
 import { VoiceRoomAdmin } from "@/components/shop/voice-room-admin"
@@ -17,9 +18,28 @@ export default async function AdminShopPage() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <SectionHeading as="h1" title="Boutique" />
-      {manage && <ShopAdmin roles={roles.map(r => ({ id: String(r.id), name: r.name }))} />}
-      {manage && <AdChannelsAdmin />}
-      <VoiceRoomAdmin canManage={manage} canRead={gate.permissions.includes("moderation.view")} />
+      <AdminTabs
+        tabs={[
+          ...(manage
+            ? [
+                { id: "articles", label: "Articles" },
+                { id: "pieces", label: "Pièces" },
+                { id: "publicites", label: "Publicités" },
+              ]
+            : []),
+          { id: "vocaux", label: "Salons vocaux" },
+        ]}
+      >
+        {manage && <ShopAdmin roles={roles.map(r => ({ id: String(r.id), name: r.name }))} />}
+        {manage && (
+          <TabPane id="publicites">
+            <AdChannelsAdmin />
+          </TabPane>
+        )}
+        <TabPane id="vocaux">
+          <VoiceRoomAdmin canManage={manage} canRead={gate.permissions.includes("moderation.view")} />
+        </TabPane>
+      </AdminTabs>
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { UserSearchResult } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -64,7 +64,7 @@ export function ModerationActions({ target, onTarget, onDone }: Props) {
   const name = target?.username ?? ""
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-5">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-5">
       <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
         Sanctionner un membre
       </h2>
@@ -127,6 +127,6 @@ export function ModerationActions({ target, onTarget, onDone }: Props) {
           {feedback.text}
         </p>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "tok" }) }) }))
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/moderation" }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, usePathname: () => "/admin/moderation" }))
 
 const server = vi.hoisted(() => ({ getSessionUser: vi.fn(), getAdminAccess: vi.fn() }))
 vi.mock("@/lib/api/server", () => server)

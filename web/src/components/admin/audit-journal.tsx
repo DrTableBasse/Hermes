@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation"
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Chip } from "@/components/ui/chip"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api, auditCsvUrl } from "@/lib/api/client"
 import type { AuditEvent, AuditFacets, AuditFilters, AuditPage, Snowflake, UserSearchResult } from "@/lib/api/types"
 import {
@@ -72,9 +72,24 @@ export function AuditJournal({ onInspect, inspectorId }: Props) {
   }, [filters, page])
 
   useEffect(() => {
-    const qs = filtersToParams(filters, page).toString()
+    const params = filtersToParams(filters, page)
+    const tab = new URLSearchParams(window.location.search).get("onglet")
+    if (tab) params.set("onglet", tab)
+    const qs = params.toString()
     window.history.replaceState(window.history.state, "", qs ? `?${qs}` : window.location.pathname)
   }, [filters, page])
+
+  // Retour arrière (entre onglets) : le journal, resté monté, relit les filtres de l'URL.
+  useEffect(() => {
+    const sync = () => {
+      const next = filtersFromParams(new URLSearchParams(window.location.search))
+      setFilters(f => (filtersToParams(f, 1).toString() === filtersToParams(next.filters, 1).toString() ? f : next.filters))
+      setPage(next.page)
+      setDrafts(draftsOf(next.filters))
+    }
+    window.addEventListener("popstate", sync)
+    return () => window.removeEventListener("popstate", sync)
+  }, [])
 
   /** Nouveaux filtres : retour à la page 1. */
   function apply(next: AuditFilters) {
@@ -103,7 +118,7 @@ export function AuditJournal({ onInspect, inspectorId }: Props) {
   const data = loaded?.status === "ok" ? loaded.page : null
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
           Journal{data ? ` (${data.total})` : ""}
@@ -308,7 +323,7 @@ export function AuditJournal({ onInspect, inspectorId }: Props) {
           </Button>
         </div>
       )}
-    </Panel>
+    </FlatSection>
   )
 }
 
@@ -376,7 +391,11 @@ function Person({ id, name, onInspect, inspectorId }: { id: Snowflake | null; na
   return (
     <a
       href={`#${inspectorId}`}
-      onClick={() => onInspect({ user_id: id, username: label, discord_avatar: null })}
+      onClick={e => {
+        // La page change d'onglet et défile elle-même : l'ancre ajouterait une entrée d'historique en trop.
+        e.preventDefault()
+        onInspect({ user_id: id, username: label, discord_avatar: null })
+      }}
       className="font-semibold text-fg underline decoration-violet/50 underline-offset-2 hover:decoration-violet"
     >
       {label}

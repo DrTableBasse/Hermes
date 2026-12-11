@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useState } from "react"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { ActiveQuest } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -39,7 +39,7 @@ export function ActiveQuests({ quests: initial }: { quests: ActiveQuest[] | null
   }
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-4">
       <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
         Quêtes en cours
       </h2>
@@ -100,6 +100,6 @@ export function ActiveQuests({ quests: initial }: { quests: ActiveQuest[] | null
           ))}
         </ul>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

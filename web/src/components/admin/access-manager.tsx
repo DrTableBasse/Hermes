@@ -4,6 +4,7 @@ import { useState } from "react"
 import type { AccessBatchItem, AccessOverview, AccessRole } from "@/lib/api/types"
 import { AccessBatch } from "./access-batch"
 import { AccessGrid } from "./access-grid"
+import { AdminTabs, TabPane } from "./tabs"
 
 type Props = {
   roles: AccessRole[]
@@ -24,9 +25,18 @@ export function AccessManager({ roles: initial, actor, adminRoleId }: Props) {
   }
 
   return (
-    <>
-      <AccessBatch roles={roles} actor={actor} adminRoleId={adminRoleId} onApplied={applied} />
-      <AccessGrid key={version} roles={roles} actor={actor} adminRoleId={adminRoleId} />
-    </>
+    <AdminTabs
+      tabs={[
+        { id: "roles", label: "Rôle par rôle" },
+        { id: "groupe", label: "Par groupe" },
+      ]}
+    >
+      <TabPane id="roles">
+        <AccessGrid key={version} roles={roles} actor={actor} adminRoleId={adminRoleId} />
+      </TabPane>
+      <TabPane id="groupe">
+        <AccessBatch roles={roles} actor={actor} adminRoleId={adminRoleId} onApplied={applied} />
+      </TabPane>
+    </AdminTabs>
   )
 }

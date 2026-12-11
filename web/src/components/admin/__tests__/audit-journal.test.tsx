@@ -111,6 +111,21 @@ describe("AuditJournal", () => {
     expect(within(row).getAllByRole("cell")[3].textContent).toBe("—")
   })
 
+  it("la réécriture de l’URL garde l’onglet", async () => {
+    window.history.replaceState(null, "", "/admin/moderation?onglet=journal")
+    await mount()
+    expect(window.location.search).toBe("?onglet=journal")
+  })
+
+  it("retour arrière : les filtres de l’URL sont relus", async () => {
+    await mount()
+    window.history.pushState(null, "", "/admin/moderation?type=sanction&onglet=journal")
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"))
+    })
+    expect(lastCall()?.[0]).toEqual({ kind: ["sanction"] })
+  })
+
   it("changer un filtre recharge la page 1", async () => {
     admin.audit.mockResolvedValue(page([event({})], { pages: 3, total: 120 }))
     await mount()

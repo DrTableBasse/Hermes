@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "tok" }) }) }))
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/roles" }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, usePathname: () => "/admin/roles" }))
 // Suivi des travaux accéléré : quelques millisecondes entre deux relevés.
 vi.mock("@/lib/jobs", async orig => ({ ...(await orig<typeof import("@/lib/jobs")>()), JOB_POLL_MS: 5 }))
 

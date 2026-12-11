@@ -10,6 +10,7 @@ import { plural } from "@/lib/jobs"
 import { BulkRoles } from "./bulk-roles"
 import { ConfirmButton } from "./confirm-button"
 import { adminErrorText, FIELD, LABEL } from "./form"
+import { AdminTabs, TabPane } from "./tabs"
 
 /** Couleur Discord (entier) → `#rrggbb` ; 0 (pas de couleur) → noir, comme le sélecteur de Discord. */
 export const colorHex = (color: number) => `#${color.toString(16).padStart(6, "0")}`
@@ -98,7 +99,9 @@ export function RolesAdmin({ initial, canManage, canBulk }: Props) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <AdminTabs tabs={[{ id: "roles", label: "Rôles" }, ...(canBulk ? [{ id: "lot", label: "Attribution en lot" }] : [])]}>
+      <TabPane id="roles">
       <div className="flex flex-wrap items-center gap-3">
         {canManage && (
           <Button
@@ -205,7 +208,13 @@ export function RolesAdmin({ initial, canManage, canBulk }: Props) {
         />
       )}
 
-      {canBulk && <BulkRoles roles={overview.roles} onDone={reload} />}
+      </TabPane>
+      {canBulk && (
+        <TabPane id="lot">
+          <BulkRoles roles={overview.roles} onDone={reload} />
+        </TabPane>
+      )}
+      </AdminTabs>
     </div>
   )
 }

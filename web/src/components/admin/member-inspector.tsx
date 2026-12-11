@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react"
 import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api, ApiError } from "@/lib/api/client"
 import type { ManagedRole, MemberRole, UserSearchResult, UserStats, Warn } from "@/lib/api/types"
 import { formatNumber, formatVoice, moderatorName } from "@/lib/format"
@@ -60,7 +60,7 @@ export function MemberInspector({ id, member, onMember, refreshKey, onSanction, 
   }
 
   return (
-    <Panel as="section" id={id} tabIndex={-1} aria-labelledby={`${ids}-title`} className="grid scroll-mt-24 gap-5">
+    <FlatSection id={id} tabIndex={-1} aria-labelledby={`${ids}-title`} className="grid scroll-mt-24 gap-5">
       <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
         Fiche d’un membre
       </h2>
@@ -148,7 +148,7 @@ export function MemberInspector({ id, member, onMember, refreshKey, onSanction, 
           )}
         </div>
       )}
-    </Panel>
+    </FlatSection>
   )
 }
 

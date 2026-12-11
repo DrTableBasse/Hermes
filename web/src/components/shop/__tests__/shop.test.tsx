@@ -17,7 +17,7 @@ const client = vi.hoisted(() => {
 })
 vi.mock("@/lib/api/client", () => client)
 const refresh = vi.fn()
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, useRouter: () => ({ refresh }) }))
 
 import { ShopAdmin } from "@/components/shop/shop-admin"
 import { ShopView } from "@/components/shop/shop-view"

@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { cn } from "@/lib/cn"
+import { useId, useRef, type KeyboardEvent, type ReactNode } from "react"
+import { tabClass, useUrlTab } from "./tabs"
 
 type Tab = { key: string; label: string; panel: ReactNode }
 
@@ -13,7 +13,9 @@ type Tab = { key: string; label: string; panel: ReactNode }
  */
 export function PermissionsTabs({ tabs, siteHref }: { tabs: Tab[]; siteHref: string }) {
   const base = useId()
-  const [active, setActive] = useState(0)
+  const [key, select] = useUrlTab(tabs.map(t => t.key))
+  const active = tabs.findIndex(t => t.key === key)
+  const setActive = (i: number, replace?: boolean) => select(tabs[i].key, replace)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
 
   function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -26,14 +28,14 @@ export function PermissionsTabs({ tabs, siteHref }: { tabs: Tab[]; siteHref: str
       : null
     if (next === null) return
     e.preventDefault()
-    setActive(next)
+    setActive(next, true)
     refs.current[next]?.focus()
   }
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Permissions" className="flex flex-wrap gap-1.5">
+        <div role="tablist" aria-label="Permissions" className="flex flex-wrap gap-6">
           {tabs.map((t, i) => (
             <button
               key={t.key}
@@ -48,12 +50,7 @@ export function PermissionsTabs({ tabs, siteHref }: { tabs: Tab[]; siteHref: str
               tabIndex={i === active ? 0 : -1}
               onClick={() => setActive(i)}
               onKeyDown={e => onKeyDown(e, i)}
-              className={cn(
-                "rounded-full border px-4 py-1.5 text-sm font-semibold",
-                i === active
-                  ? "border-violet bg-violet/10 text-violet"
-                  : "border-line text-muted hover:border-violet/40 hover:text-fg",
-              )}
+              className={tabClass(i === active)}
             >
               {t.label}
             </button>

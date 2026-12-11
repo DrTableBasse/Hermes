@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { GradeBadge } from "@/components/ui/grade-badge"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { Grade } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -111,7 +111,7 @@ function GradeRow({ grade }: { grade: Grade }) {
 export function GradesEditor({ grades }: { grades: Grade[] }) {
   const ids = useId()
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-4">
       <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
         Grades
       </h2>
@@ -120,6 +120,6 @@ export function GradesEditor({ grades }: { grades: Grade[] }) {
           <GradeRow key={g.slug} grade={g} />
         ))}
       </ol>
-    </Panel>
+    </FlatSection>
   )
 }

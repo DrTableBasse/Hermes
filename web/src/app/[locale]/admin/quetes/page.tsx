@@ -1,6 +1,7 @@
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { ActiveQuests } from "@/components/admin/active-quests"
 import { QuestLibrary } from "@/components/admin/quest-library"
+import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { adminGate } from "@/lib/admin-gate"
 import { getActiveQuests, getQuestTemplates } from "@/lib/api/server"
@@ -13,12 +14,23 @@ export default async function AdminQuestsPage() {
   return (
     <div className="grid gap-8">
       <SectionHeading as="h1" title="Quêtes" sub="Chaque semaine, Hermes tire des quêtes dans la bibliothèque (deux par condition au plus)." />
-      <ActiveQuests quests={active} />
-      {templates ? (
-        <QuestLibrary templates={templates} />
-      ) : (
-        <AdminNote tone="error">Bibliothèque de quêtes illisible pour l’instant.</AdminNote>
-      )}
+      <AdminTabs
+        tabs={[
+          { id: "encours", label: "En cours" },
+          { id: "bibliotheque", label: "Bibliothèque" },
+        ]}
+      >
+        <TabPane id="encours">
+          <ActiveQuests quests={active} />
+        </TabPane>
+        <TabPane id="bibliotheque">
+          {templates ? (
+            <QuestLibrary templates={templates} />
+          ) : (
+            <AdminNote tone="error">Bibliothèque de quêtes illisible pour l’instant.</AdminNote>
+          )}
+        </TabPane>
+      </AdminTabs>
     </div>
   )
 }

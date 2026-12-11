@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
-import { FIELD, LABEL } from "@/components/admin/form"
+import { FIELD } from "@/components/admin/form"
+import { FlatSection, SettingRow } from "@/components/admin/setting-row"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { VoiceRoomAdminData, VoiceRoomMessage } from "@/lib/api/types"
 import { formatDate } from "@/lib/format"
@@ -56,22 +56,20 @@ export function VoiceRoomAdmin({ canManage = true, canRead = true }: { canManage
   const banned = new Set(data?.bans.map(b => b.user_id))
 
   return (
-    <Panel className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <FlatSection className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <h2 className="m-0 text-lg font-semibold">Salons vocaux loués</h2>
       {error && <p role="alert" className="m-0 text-orange">{error}</p>}
 
-      {data && canManage && <form className="grid gap-4 sm:grid-cols-2" onSubmit={e => {
+      {data && canManage && <form className="grid gap-2" onSubmit={e => {
         e.preventDefault()
         void act(() => api.voiceRooms.setConfig(category.trim() || null, max))
       }}>
-        <label className={LABEL}>
-          Identifiant de la catégorie Discord (vide : location fermée)
-          <input className={FIELD} inputMode="numeric" pattern="\d{1,19}" value={category} onChange={e => setCategory(e.target.value)} />
-        </label>
-        <label className={LABEL}>
-          Salons simultanés au maximum
-          <input className={FIELD} type="number" min={0} max={50} required value={max} onChange={e => setMax(Number(e.target.value))} />
-        </label>
+        <SettingRow label="Identifiant de la catégorie Discord (vide : location fermée)" htmlFor="voice-category">
+          <input id="voice-category" className={`${FIELD} w-full sm:w-72`} inputMode="numeric" pattern="\d{1,19}" value={category} onChange={e => setCategory(e.target.value)} />
+        </SettingRow>
+        <SettingRow label="Salons simultanés au maximum" htmlFor="voice-max">
+          <input id="voice-max" className={`${FIELD} w-full sm:w-28`} type="number" min={0} max={50} required value={max} onChange={e => setMax(Number(e.target.value))} />
+        </SettingRow>
         <div><Button type="submit">Enregistrer</Button></div>
       </form>}
 
@@ -145,6 +143,6 @@ export function VoiceRoomAdmin({ canManage = true, canRead = true }: { canManage
           </ul>
         </div>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

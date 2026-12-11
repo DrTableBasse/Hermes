@@ -36,13 +36,13 @@ export function CommandsPanel({ commands: initial, descriptions }: Props) {
       <p role="alert" className={cn("m-0 text-sm text-orange", !error && "sr-only")}>
         {error}
       </p>
-      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="m-0 list-none border-t border-line p-0">
         {names.map(name => {
           const enabled = commands[name]
           return (
             <li
               key={name}
-              className="flex items-start justify-between gap-3 rounded-2xl border border-line bg-[rgb(19_22_42/0.92)] px-4 py-3"
+              className="flex items-center justify-between gap-6 border-b border-line/60 py-3 last:border-b-0"
             >
               <div className="min-w-0">
                 <p className="m-0 font-mono text-sm font-semibold">/{name}</p>

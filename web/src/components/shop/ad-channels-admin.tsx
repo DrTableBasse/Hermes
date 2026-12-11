@@ -1,9 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { FIELD, LABEL } from "@/components/admin/form"
+import { FIELD } from "@/components/admin/form"
+import { FlatSection, SettingRow } from "@/components/admin/setting-row"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 
 const text = (e: unknown) => (e instanceof Error ? e.message : "Action impossible.")
@@ -41,19 +41,18 @@ export function AdChannelsAdmin() {
   }
 
   return (
-    <Panel className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <FlatSection className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <h2 className="m-0 text-lg font-semibold">Publicités</h2>
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void save() }}>
-        <label className={LABEL}>
-          Salon de publication (identifiant)
-          <input className={FIELD} inputMode="numeric" pattern="[1-9]\d{0,18}" value={channel} onChange={e => setChannel(e.target.value)} />
-        </label>
-        <p className="m-0 text-sm text-muted sm:col-span-2">Chaque demande ouvre un ticket où le staff tranche. Un champ vide ferme les publicités.</p>
+      <form className="grid gap-4" onSubmit={e => { e.preventDefault(); void save() }}>
+        <SettingRow label="Salon de publication (identifiant)" htmlFor="ads-channel">
+          <input id="ads-channel" className={`${FIELD} w-full sm:w-72`} inputMode="numeric" pattern="[1-9]\d{0,18}" value={channel} onChange={e => setChannel(e.target.value)} />
+        </SettingRow>
+        <p className="m-0 text-sm text-muted">Chaque demande ouvre un ticket où le staff tranche. Un champ vide ferme les publicités.</p>
         <div><Button type="submit" disabled={!loaded || busy}>Enregistrer le salon</Button></div>
       </form>
       {message && (
         <p role={message.ok ? "status" : "alert"} className={message.ok ? "m-0 text-green" : "m-0 text-orange"}>{message.text}</p>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

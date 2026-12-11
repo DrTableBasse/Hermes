@@ -1,5 +1,5 @@
 // Réglages et contenus : réglages, clés, streamers, tickets, boutique, événements, textes du site, journal.
-import { readFile } from "node:fs/promises"
+import { text } from "node:stream/consumers"
 import type { Page } from "@playwright/test"
 
 import { confirmer, journal, rows } from "../support/actions"
@@ -129,6 +129,8 @@ test("suivre, mettre en pause puis retirer un streamer", async ({ as, bot, db })
   expect(await recu(bot, "/live-alerts")).toMatchObject({ platform: "youtube", channel: "UCessai", discord_channel_id: GENERAL, role_id: ROLE })
 
   const suivis = page.getByRole("region", { name: "Streamers suivis" })
+  // La liste est relue après le message : attendre qu'elle le soit avant de changer la réponse.
+  await expect(suivis.getByRole("button", { name: "Mettre en pause" })).toBeEnabled()
   await bot.answer("POST", "^/live-alerts/1/update$", { body: { status: "ok" } })
   await liste([{ ...alerte, enabled: false }])
   await suivis.getByRole("button", { name: "Mettre en pause" }).click()
@@ -147,7 +149,7 @@ test("suivre, mettre en pause puis retirer un streamer", async ({ as, bot, db })
 
 test("créer, modifier et supprimer un type de ticket, mettre à jour le panneau", async ({ as, bot, db }) => {
   const page = await as("admin")
-  await page.goto("/admin/tickets")
+  await page.goto("/admin/tickets?onglet=types")
   const main = page.getByRole("main")
   const type = () => rows(db, "SELECT label FROM ticket_types WHERE slug = 'neuf'")
 
@@ -207,6 +209,7 @@ test("tenir le catalogue, donner des pièces et régler le salon des publicités
   expect(await article()).toEqual([])
   expect(await journal(db, ADMIN, "shop\\_item\\_%")).toEqual(["shop_item_create", "shop_item_update", "shop_item_delete"])
 
+  await page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "Pièces" }).click()
   const pieces = page.locator("form").filter({ has: page.getByLabel("Montant (négatif pour retirer)") })
   await pieces.getByRole("combobox", { name: "Membre Discord" }).fill("Chipo")
   await pieces.getByRole("option", { name: users.autre.name }).click()
@@ -222,6 +225,7 @@ test("tenir le catalogue, donner des pièces et régler le salon des publicités
   expect(await recu(bot, "/shop/pieces")).toMatchObject({ user_id: users.autre.discordId, amount: 100, reason: "Motif du test" })
   expect(await journal(db, ADMIN, "wafi_adjust")).toEqual(["wafi_adjust"])
 
+  await page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "Publicités" }).click()
   const pubs = page.locator("form").filter({ has: page.getByLabel("Salon de publication (identifiant)") })
   await pubs.getByLabel("Salon de publication (identifiant)").fill(GENERAL)
   await bot.answer("POST", "^/ads/channels$", { body: { ok: false, problem: "Salon refusé par l'essai" } })
@@ -240,7 +244,7 @@ test("régler les salons loués, terminer une location et interdire un membre", 
   const [{ id }] = await rows(db, "INSERT INTO voice_rentals (user_id, status, expires_at) VALUES ($1, 'active', NOW() + INTERVAL '3 days') RETURNING id", [AUTRE])
   try {
     const page = await as("admin")
-    await page.goto("/admin/boutique")
+    await page.goto("/admin/boutique?onglet=vocaux")
     const main = page.getByRole("main")
     const reglage = page.locator("form").filter({ has: page.getByLabel("Salons simultanés au maximum") })
     await reglage.getByLabel(/Identifiant de la catégorie Discord/).fill("900000000000000300")
@@ -281,7 +285,7 @@ test("régler les événements et créer le salon d'annonces", async ({ as, bot,
   const [avant] = await rows(db, "SELECT announce_channel_id, max_minutes FROM community_event_config")
   try {
     const page = await as("admin")
-    await page.goto("/admin/evenements")
+    await page.goto("/admin/evenements?onglet=reglages")
     const main = page.getByRole("main")
     await main.getByLabel("Salon d’annonce").selectOption(GENERAL)
     await main.getByLabel("Durée maximale (minutes)").fill("90")
@@ -322,6 +326,7 @@ test("modifier le règlement, un grade et une carte de l'état-major", async ({ 
   await texte.getByRole("button", { name: "Enregistrer" }).click()
   await expect(texte.getByRole("status")).toContainText("Enregistré.")
 
+  await page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "Grades" }).click()
   const recrue = page.getByRole("form", { name: `Grade ${grade.name}` })
   for (const nom of ["Bleusaille", grade.name]) {
     await recrue.getByLabel("Nom").fill(nom)
@@ -345,7 +350,8 @@ test("modifier le règlement, un grade et une carte de l'état-major", async ({ 
 async function exporter(page: Page) {
   const [fichier] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Exporter CSV" }).click()])
   expect(fichier.suggestedFilename()).toMatch(/\.csv$/)
-  return (await readFile(await fichier.path(), "utf8")).trim().split(/\r?\n/)
+  // Un flux, et non `path()` : il marche aussi quand le navigateur tourne dans un autre conteneur.
+  return (await text(await fichier.createReadStream())).trim().split(/\r?\n/)
 }
 
 test("lire le journal et l'audit puis les exporter", async ({ as, db }) => {
@@ -369,7 +375,7 @@ test("lire le journal et l'audit puis les exporter", async ({ as, db }) => {
   const requetes = await exporter(page)
   expect(requetes.join("\n")).toContain("/admin/")
 
-  await page.goto("/admin/moderation")
+  await page.goto("/admin/moderation?onglet=journal")
   await expect(page.getByRole("heading", { name: /^Journal/ })).toBeVisible()
   // Le détail est replié : on le déplie avant de lire les valeurs.
   const detail = page.getByRole("row").filter({ hasText: "réglages de l’automod modifiés" }).last()

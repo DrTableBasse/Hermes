@@ -4,8 +4,9 @@ import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL, botActionErrorText, type Feedback } from "@/components/admin/form"
+import { FlatSection, SettingRow } from "@/components/admin/setting-row"
+import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { CommunityEvent, CommunityEventConfig, CommunityEventList, CommunityEventTranscript, DiscordChannel } from "@/lib/api/types"
 import { EMPTY_EVENT_FORM, type EventForm, changedFields, eventDate, formOf, inputOf, placesText } from "@/lib/community-events"
@@ -97,11 +98,19 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
         </p>
       )}
 
+      <AdminTabs
+        tabs={[
+          { id: "avenir", label: "À venir" },
+          { id: "passes", label: "Passés" },
+          ...(canConfigure ? [{ id: "reglages", label: "Réglages" }] : []),
+        ]}
+      >
       {canConfigure && config && (
-        <Panel>
+        <TabPane id="reglages">
+        <FlatSection>
           <h2 className="mt-0 mb-4 text-lg font-semibold">Réglages</h2>
           <form
-            className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"
+            className="grid grid-cols-[minmax(0,1fr)] gap-4"
             onSubmit={e => {
               e.preventDefault()
               void act(() => api.communityEvents.setConfig(config), "Réglages enregistrés.")
@@ -113,24 +122,22 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
                 ["category_id", "Catégorie « Événements »", (c: Props["channels"][number]) => c.type === "category"],
               ] as const
             ).map(([key, label, keep]) => (
-              <label key={key} className={LABEL}>
-                {label}
-                <select className={FIELD} value={config[key] ?? ""} onChange={e => setConfig({ ...config, [key]: e.target.value || null })}>
+              <SettingRow key={key} label={label} htmlFor={`event-${key}`}>
+                <select id={`event-${key}`} className={`${FIELD} w-full sm:w-72`} value={config[key] ?? ""} onChange={e => setConfig({ ...config, [key]: e.target.value || null })}>
                   <option value="">Aucun</option>
                   {config[key] && !channels.some(c => c.id === config[key]) && <option value={config[key]}>Introuvable ({config[key]})</option>}
                   {channels.filter(keep).map(c => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-              </label>
+              </SettingRow>
             ))}
-            <label className={LABEL}>
-              Durée maximale (minutes)
-              <input className={FIELD} type="number" min={15} max={240} required value={config.max_minutes} onChange={e => setConfig({ ...config, max_minutes: Number(e.target.value) })} />
-            </label>
-            <fieldset className="m-0 grid gap-4 border-0 p-0 sm:col-span-2 sm:grid-cols-2">
+            <SettingRow label="Durée maximale (minutes)" htmlFor="event-max-minutes">
+              <input id="event-max-minutes" className={`${FIELD} w-full sm:w-28`} type="number" min={15} max={240} required value={config.max_minutes} onChange={e => setConfig({ ...config, max_minutes: Number(e.target.value) })} />
+            </SettingRow>
+            <fieldset className="m-0 grid grid-cols-[minmax(0,1fr)] border-0 p-0">
               <legend className="mb-2 p-0 font-semibold">Événements proposés par les membres (le staff n’est soumis à aucune limite)</legend>
-              <label className="flex items-center gap-2 sm:col-span-2">
+              <label className="flex items-center gap-2 border-b border-line/60 py-3 text-sm font-semibold">
                 <input type="checkbox" checked={config.member_creation} onChange={e => setConfig({ ...config, member_creation: e.target.checked })} />
                 Les membres peuvent proposer des événements
               </label>
@@ -141,12 +148,11 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
                   ["day_max", "Au total par jour, sur le serveur"],
                 ] as const
               ).map(([key, label]) => (
-                <label key={key} className={LABEL}>
-                  {label}
-                  <input className={FIELD} type="number" min={0} max={50} required value={config[key]} onChange={e => setConfig({ ...config, [key]: Number(e.target.value) })} />
-                </label>
+                <SettingRow key={key} label={label} htmlFor={`event-${key}`}>
+                  <input id={`event-${key}`} className={`${FIELD} w-full sm:w-28`} type="number" min={0} max={50} required value={config[key]} onChange={e => setConfig({ ...config, [key]: Number(e.target.value) })} />
+                </SettingRow>
               ))}
-              <p className="m-0 text-sm text-muted sm:col-span-2">Jour de début, heure de Paris ; les événements annulés ne comptent pas. 0 ferme la création aux membres.</p>
+              <p className="m-0 mt-3 text-sm text-muted">Jour de début, heure de Paris ; les événements annulés ne comptent pas. 0 ferme la création aux membres.</p>
             </fieldset>
             <div className="flex flex-wrap items-end gap-2">
               <Button type="submit" disabled={busy}>Enregistrer les réglages</Button>
@@ -162,11 +168,13 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
               </ConfirmButton>
             </div>
           </form>
-        </Panel>
+        </FlatSection>
+        </TabPane>
       )}
 
+      <TabPane id="avenir">
       {canCreate && (
-        <Panel>
+        <FlatSection>
           <h2 className="mt-0 mb-4 text-lg font-semibold">{editing ? `Modifier « ${editing.title} »` : "Nouvel événement"}</h2>
           <form className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2" onSubmit={submit}>
             <label className={`${LABEL} sm:col-span-2`}>
@@ -205,10 +213,10 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
               )}
             </div>
           </form>
-        </Panel>
+        </FlatSection>
       )}
 
-      <Panel>
+      <FlatSection>
         <h2 className="mt-0 mb-4 text-lg font-semibold">À venir</h2>
         {list && list.upcoming.length === 0 && <p className="m-0 text-sm text-muted">Aucun événement à venir.</p>}
         <ul className="m-0 grid list-none gap-4 p-0">
@@ -232,9 +240,11 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
             </li>
           ))}
         </ul>
-      </Panel>
+      </FlatSection>
+      </TabPane>
 
-      <Panel>
+      <TabPane id="passes">
+      <FlatSection>
         <h2 className="mt-0 mb-4 text-lg font-semibold">Passés et comptes rendus</h2>
         {list && list.past.length === 0 && <p className="m-0 text-sm text-muted">Aucun événement passé.</p>}
         <ul className="m-0 grid list-none gap-3 p-0">
@@ -262,7 +272,9 @@ export function EventsAdmin({ canCreate, canConfigure, channels }: Props) {
             </li>
           ))}
         </ul>
-      </Panel>
+      </FlatSection>
+      </TabPane>
+      </AdminTabs>
     </div>
   )
 }

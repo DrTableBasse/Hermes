@@ -248,6 +248,7 @@ test("donner un droit du site à un rôle, puis par lot", async ({ as, db }) => 
   await expect(role.getByRole("status")).toContainText("Accès de « Membre » enregistrés")
   expect(await droits(db)).toEqual([{ permission: "moderation.view" }])
 
+  await page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "Par groupe" }).click()
   const lot = page.getByRole("region", { name: "Groupe de rôles" })
   await lot.getByRole("button", { name: "Configurer un groupe de rôles" }).click()
   await lot.getByRole("checkbox", { name: "Membre", exact: true }).check()

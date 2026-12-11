@@ -3,11 +3,11 @@
 import Link from "next/link"
 import { useState, type FormEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { StreamAlerts as Data } from "@/lib/api/types"
 import { ConfirmButton } from "./confirm-button"
 import { botActionErrorText, FIELD, LABEL, type Feedback } from "./form"
+import { FlatSection } from "./setting-row"
 
 const since = (date: string | null) =>
   date ? ` le ${new Date(date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : ""
@@ -55,7 +55,7 @@ export function StreamKeys({ initial }: { initial: Data }) {
   }
 
   return (
-    <Panel as="section" aria-labelledby="stream-keys-title" className="grid content-start gap-5">
+    <FlatSection aria-labelledby="stream-keys-title" className="grid content-start gap-5">
       <div className="grid gap-1">
         <h2 id="stream-keys-title" className="m-0 font-display text-xl font-semibold">
           Clés Twitch et YouTube
@@ -165,6 +165,6 @@ export function StreamKeys({ initial }: { initial: Data }) {
           )}
         </div>
       </form>
-    </Panel>
+    </FlatSection>
   )
 }

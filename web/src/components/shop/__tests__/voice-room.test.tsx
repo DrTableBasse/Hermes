@@ -10,7 +10,7 @@ const client = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/lib/api/client", () => client)
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => null, useRouter: () => ({ refresh: vi.fn() }) }))
 
 import { VoiceRoomAdmin } from "@/components/shop/voice-room-admin"
 import { VoiceRoomPanel } from "@/components/shop/voice-room-panel"

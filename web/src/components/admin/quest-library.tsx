@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { QuestTemplate, QuestTemplateInput } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -65,7 +65,7 @@ export function QuestLibrary({ templates: initial }: { templates: QuestTemplate[
   const shown = templates.filter(t => filter === "all" || t.quest_type === filter)
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-title`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-title`} className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`${ids}-title`} className="m-0 font-display text-xl font-semibold">
           Bibliothèque ({templates.length})
@@ -133,6 +133,6 @@ export function QuestLibrary({ templates: initial }: { templates: QuestTemplate[
           ))}
         </ul>
       )}
-    </Panel>
+    </FlatSection>
   )
 }

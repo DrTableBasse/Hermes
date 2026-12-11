@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from "react"
 import { Markdown } from "@/components/articles/markdown"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
+import { FlatSection } from "./setting-row"
 import { api } from "@/lib/api/client"
 import type { SitePage } from "@/lib/api/types"
 import { cn } from "@/lib/cn"
@@ -50,7 +50,7 @@ export function PageEditor({ page }: { page: SitePage }) {
   }
 
   return (
-    <Panel as="section" aria-labelledby={`${ids}-heading`} className="grid gap-4">
+    <FlatSection aria-labelledby={`${ids}-heading`} className="grid gap-4">
       <h2 id={`${ids}-heading`} className="m-0 font-display text-xl font-semibold">
         {page.title || page.slug}
       </h2>
@@ -111,6 +111,6 @@ export function PageEditor({ page }: { page: SitePage }) {
           )}
         </div>
       </form>
-    </Panel>
+    </FlatSection>
   )
 }

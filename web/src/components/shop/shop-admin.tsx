@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmButton } from "@/components/admin/confirm-button"
 import { FIELD, LABEL } from "@/components/admin/form"
 import { UserSearchInput } from "@/components/admin/user-search-input"
+import { FlatSection } from "@/components/admin/setting-row"
+import { TabPane } from "@/components/admin/tabs"
 import { Button } from "@/components/ui/button"
-import { Panel } from "@/components/ui/panel"
 import { api } from "@/lib/api/client"
 import type { AdminShopItem, ShopItemInput, ShopKind, UserSearchResult } from "@/lib/api/types"
 
@@ -89,10 +90,11 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+    <>
       {error && <p ref={alert} role="alert" className="m-0 text-orange">{error}</p>}
 
-      <Panel>
+      <TabPane id="articles">
+      <FlatSection>
         <h2 className="m-0 mb-4 text-lg font-semibold">{editing === null ? "Nouvel article" : "Modifier l’article"}</h2>
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <label className={LABEL}>
@@ -140,9 +142,9 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
             )}
           </div>
         </form>
-      </Panel>
+      </FlatSection>
 
-      <Panel>
+      <FlatSection>
         <h2 className="m-0 mb-3 text-lg font-semibold">Articles</h2>
         {items.length === 0 ? (
           <p className="m-0 text-sm text-muted">Aucun article.</p>
@@ -167,9 +169,11 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
             ))}
           </ul>
         )}
-      </Panel>
+      </FlatSection>
+      </TabPane>
 
-      <Panel>
+      <TabPane id="pieces">
+      <FlatSection>
         <h2 className="m-0 mb-4 text-lg font-semibold">Pièces d’un membre</h2>
         <form onSubmit={move} className="grid gap-4">
           <UserSearchInput selected={member} onSelect={setMember} onClear={() => setMember(null)} />
@@ -186,7 +190,8 @@ export function ShopAdmin({ roles }: { roles: Array<{ id: string; name: string }
           </div>
           {done && <p role="status" className="m-0 text-sm">{done}</p>}
         </form>
-      </Panel>
-    </div>
+      </FlatSection>
+      </TabPane>
+    </>
   )
 }

@@ -5,14 +5,13 @@ import { AdminTabs, TabPane, decided } from "@/components/admin/tabs"
 const url = vi.hoisted(() => ({ params: null as URLSearchParams | null }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => url.params }))
 
-const show = (query: string | null) => {
+const show = (query: string | null, fallback?: string) => {
   url.params = query === null ? null : new URLSearchParams(query)
   render(
-    <>
-      <AdminTabs tabs={[{ id: "reglages", label: "Réglages" }, { id: "journal", label: "Journal" }]} />
+    <AdminTabs tabs={[{ id: "reglages", label: "Réglages" }, { id: "journal", label: "Journal" }]} fallback={fallback}>
       <TabPane id="reglages">contenu réglages</TabPane>
       <TabPane id="journal">contenu journal</TabPane>
-    </>,
+    </AdminTabs>,
   )
 }
 const hidden = (text: string) => screen.getByText(text).hidden
@@ -48,12 +47,33 @@ describe("onglets d’une page d’administration", () => {
 
   it("compteur : diminue à chaque cas tranché, disparaît à zéro", () => {
     url.params = new URLSearchParams()
-    render(<AdminTabs tabs={[{ id: "cas", label: "Cas ouverts", count: 2 }]} />)
-    expect(screen.getByRole("link").textContent).toBe("Cas ouverts (2)")
+    render(<AdminTabs tabs={[{ id: "cas", label: "Cas ouverts", count: 2 }, { id: "journal", label: "Journal" }]} />)
+    expect(screen.getAllByRole("link")[0].textContent).toBe("Cas ouverts (2)")
     act(() => decided())
-    expect(screen.getByRole("link").textContent).toBe("Cas ouverts (1)")
+    expect(screen.getAllByRole("link")[0].textContent).toBe("Cas ouverts (1)")
     act(() => decided())
-    expect(screen.getByRole("link").textContent).toBe("Cas ouverts")
+    expect(screen.getAllByRole("link")[0].textContent).toBe("Cas ouverts")
+  })
+
+  it("onglet par défaut choisi par la page", () => {
+    show("", "journal")
+    expect([hidden("contenu réglages"), hidden("contenu journal")]).toEqual([true, false])
+  })
+
+  it("le lien d’un onglet garde les autres paramètres", () => {
+    show("kind=automod&onglet=journal")
+    expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("href")).toBe("?kind=automod&onglet=reglages")
+  })
+
+  it("un seul onglet : son contenu, sans barre", () => {
+    url.params = new URLSearchParams()
+    render(
+      <AdminTabs tabs={[{ id: "vocaux", label: "Salons vocaux" }]}>
+        <TabPane id="vocaux">contenu vocaux</TabPane>
+      </AdminTabs>,
+    )
+    expect(screen.queryByRole("navigation")).toBeNull()
+    expect(hidden("contenu vocaux")).toBe(false)
   })
 
   it("hors routeur : tout est montré", () => {

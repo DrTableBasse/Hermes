@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
 import { TicketTypesEditor } from "@/components/admin/ticket-types-editor"
+import { FlatSection } from "@/components/admin/setting-row"
+import { AdminTabs, TabPane } from "@/components/admin/tabs"
 import { RankPagination } from "@/components/members/rank-pagination"
 import { Chip } from "@/components/ui/chip"
 import { SectionHeading } from "@/components/ui/section-heading"
@@ -52,6 +54,13 @@ export default async function AdminTicketsPage({
         title="Tickets"
         sub={data ? `${formatNumber(data.total)} ticket${data.total > 1 ? "s" : ""}` : undefined}
       />
+      <AdminTabs
+        tabs={[
+          { id: "historique", label: "Historique" },
+          { id: "types", label: "Types" },
+        ]}
+      >
+      <TabPane id="historique">
       <nav aria-label="Filtrer par statut" className="flex gap-2">
         {FILTERS.map(f => (
           <Link
@@ -136,7 +145,9 @@ export default async function AdminTicketsPage({
           label="Pagination des tickets"
         />
       )}
-      <section aria-labelledby="ticket-types" className="grid gap-4">
+      </TabPane>
+      <TabPane id="types">
+      <FlatSection aria-labelledby="ticket-types" className="grid gap-4">
         <h2 id="ticket-types" className="m-0 text-xl font-semibold">
           Types de tickets
         </h2>
@@ -145,7 +156,9 @@ export default async function AdminTicketsPage({
           disparaît des deux sans être supprimé.
         </p>
         <TicketTypesEditor types={ticketTypes ? ticketTypes.types : null} />
-      </section>
+      </FlatSection>
+      </TabPane>
+      </AdminTabs>
     </div>
   )
 }

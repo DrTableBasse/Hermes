@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
-import { allowedSections } from "@/lib/admin-sections"
+import { FlatSection } from "@/components/admin/setting-row"
+import { allowedFamilies } from "@/lib/admin-sections"
 import { KEY_SETTINGS, settingState } from "@/components/admin/key-settings"
 import { Chip } from "@/components/ui/chip"
 import { Panel } from "@/components/ui/panel"
@@ -21,7 +22,15 @@ const SECTION_HINTS: Record<string, string> = {
   "/admin/jeux": "Jeux de la communauté : ordre, couleur, visuel, rôle.",
   "/admin/contenus": "Règlement, mentions légales, grades.",
   "/admin/analytique": "Sanctions, niveaux, quêtes et XP en un coup d’œil.",
+  "/admin/boutique": "Articles, pièces, publicités et salons vocaux loués.",
+  "/admin/evenements": "Événements à venir, comptes rendus et réglages.",
+  "/admin/streamers": "Annonces des lives Twitch et des vidéos YouTube.",
+  "/admin/roles": "Créer, modifier et attribuer les rôles Discord.",
+  "/admin/regles": "Rôles donnés automatiquement selon une condition.",
+  "/admin/salons": "Arborescence des salons et modèles d’accès.",
+  "/admin/permissions": "Permissions Discord des rôles et commandes d’Hermes.",
   "/admin/acces": "Droits d’administration du site, rôle par rôle.",
+  "/admin/journal": "Qui a fait quoi depuis le site et sur Discord.",
 }
 
 export default async function AdminHome() {
@@ -58,51 +67,59 @@ export default async function AdminHome() {
       )}
 
       {showSettings && (
-        <section aria-labelledby="key-settings" className="grid gap-4">
+        <FlatSection aria-labelledby="key-settings" className="grid gap-2">
           <h2 id="key-settings" className="m-0 font-display text-2xl font-semibold">
             Réglages à vérifier
           </h2>
           {!settings ? (
             <AdminNote tone="error">Réglages illisibles pour l’instant.</AdminNote>
           ) : (
-            <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-3">
+            <ul className="m-0 list-none p-0">
               {KEY_SETTINGS.map(k => {
                 const item = items.find(i => i.key === k.key)
                 const state = settingState(item)
                 return (
-                  <li key={k.key}>
-                    <Panel className="grid h-full gap-2 p-5">
-                      <Chip color={state.ok ? "var(--color-green)" : "var(--color-orange)"}>{state.label}</Chip>
+                  <li key={k.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/60 py-3 last:border-b-0">
+                    <div className="min-w-0">
                       <Link href={`/admin/reglages#setting-${k.key}`} prefetch={false} className="font-semibold text-fg hover:text-cyan">
                         {item?.label ?? k.key}
                       </Link>
                       <p className="m-0 text-sm text-muted">{k.why}</p>
-                    </Panel>
+                    </div>
+                    <Chip color={state.ok ? "var(--color-green)" : "var(--color-orange)"}>{state.label}</Chip>
                   </li>
                 )
               })}
             </ul>
           )}
-        </section>
+        </FlatSection>
       )}
 
-      <section aria-labelledby="sections" className="grid gap-4">
+      <FlatSection aria-labelledby="sections" className="grid gap-4">
         <h2 id="sections" className="m-0 font-display text-2xl font-semibold">
           Outils
         </h2>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-          {allowedSections(gate.permissions).filter(s => s.href !== "/admin").map(s => (
-            <li key={s.href}>
-              <Link href={s.href} prefetch={false} className="block h-full">
-                <Panel className="grid h-full gap-1.5 p-5">
-                  <span className="font-display text-lg font-bold">{s.label}</span>
-                  <span className="text-sm text-muted">{SECTION_HINTS[s.href]}</span>
-                </Panel>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+        {allowedFamilies(gate.permissions).map(family => {
+          const tools = family.sections.filter(s => s.href !== "/admin")
+          return (
+            tools.length > 0 && (
+              <div key={family.label}>
+                <h3 className="m-0 text-sm font-semibold text-muted">{family.label}</h3>
+                <ul className="m-0 list-none p-0">
+                  {tools.map(s => (
+                    <li key={s.href} className="border-b border-line/60 last:border-b-0">
+                      <Link href={s.href} prefetch={false} className="flex flex-wrap items-baseline gap-x-4 py-2.5 hover:text-cyan">
+                        <span className="w-44 shrink-0 font-semibold">{s.label}</span>
+                        <span className="min-w-0 text-sm text-muted">{SECTION_HINTS[s.href]}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )
+        })}
+      </FlatSection>
     </div>
   )
 }

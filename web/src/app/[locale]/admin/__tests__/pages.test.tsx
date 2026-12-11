@@ -1,11 +1,12 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CRASH_MESSAGE } from "@/lib/crash-message"
 import { PERMISSIONS } from "@/lib/permissions"
 
 vi.mock("server-only", () => ({}))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "tok" }) }) }))
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }))
+const url = vi.hoisted(() => ({ search: "" }))
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(url.search) }))
 
 const api = vi.hoisted(() => {
   const names = [
@@ -19,7 +20,7 @@ const api = vi.hoisted(() => {
 vi.mock("@/lib/api/server", () => api)
 
 const client = vi.hoisted(() => ({
-  api: { admin: { allWarns: vi.fn(), audit: vi.fn(), auditFacets: vi.fn() } },
+  api: { admin: { allWarns: vi.fn(), audit: vi.fn(), auditFacets: vi.fn(), getWarns: vi.fn(async () => ({ warns: [] })) }, users: { stats: vi.fn(() => new Promise(() => {})) } },
   auditCsvUrl: () => "/api/proxy/admin/audit.csv",
   ApiError: class extends Error {},
 }))
@@ -35,6 +36,7 @@ import GalleryPage from "@/app/[locale]/admin/galerie/page"
 import GamesPage from "@/app/[locale]/admin/jeux/page"
 import ModerationPage from "@/app/[locale]/admin/moderation/page"
 import QuestsPage from "@/app/[locale]/admin/quetes/page"
+import ShopPage from "@/app/[locale]/admin/boutique/page"
 import SettingsPage from "@/app/[locale]/admin/reglages/page"
 import TicketsPage from "@/app/[locale]/admin/tickets/page"
 
@@ -64,6 +66,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  url.search = ""
   cleanup()
   vi.clearAllMocks()
 })
@@ -203,7 +206,8 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     expect(screen.getByText(/injoignable/).textContent).toContain(CRASH_MESSAGE)
   })
 
-  it("tickets : éditeur des types sous l'historique ; types illisibles → message, historique conservé", async () => {
+  it("tickets : éditeur des types dans son onglet ; types illisibles → message, historique conservé", async () => {
+    url.search = "onglet=types"
     api.getTickets.mockResolvedValue({ tickets: [], total: 0, page: 1, limit: 20 })
     api.getAdminTicketTypes.mockResolvedValue({ types: [{
       id: 1, slug: "support", label: "Support", emoji: "🛠️", description: "", prefix: "support", position: 1,
@@ -316,7 +320,46 @@ describe("sous-pages admin : rendu et erreurs de l’API", () => {
     render(await ContentPage())
     expect(api.getPageFresh).toHaveBeenCalledWith("mentions-legales", "tok")
     expect(screen.getByRole("heading", { level: 2, name: "Règlement" })).toBeTruthy()
+    cleanup()
+    url.search = "onglet=mentions-legales"
+    render(await ContentPage())
     expect(screen.getByText(/Mentions légales illisible/)).toBeTruthy()
+    cleanup()
+    url.search = "onglet=grades"
+    render(await ContentPage())
     expect(screen.getByRole("form", { name: "Grade Recrue" })).toBeTruthy()
+  })
+
+  it("boutique sans settings.manage : les seuls salons vocaux, sans barre d’onglets", async () => {
+    api.getSessionUser.mockResolvedValue({ user_id: "2", is_admin: false, is_redacteur: false, permissions: ["moderation.view"] })
+    render(await ShopPage())
+    expect(screen.getByRole("heading", { name: "Salons vocaux loués" })).toBeTruthy()
+    expect(screen.queryByRole("navigation", { name: "Onglets de la page" })).toBeNull()
+  })
+
+  it("modération : un lien vers le journal filtré ouvre l’onglet Journal", async () => {
+    url.search = "type=sanction"
+    await act(async () => {
+      render(await ModerationPage())
+    })
+    expect(screen.getByRole("link", { name: "Journal" }).getAttribute("aria-current")).toBe("page")
+  })
+
+  it("modération : le journal ramène à la fiche, dans l’onglet Sanctions", async () => {
+    url.search = "onglet=journal"
+    client.api.admin.audit.mockResolvedValue({
+      events: [{ id: 1, occurred_at: "2026-11-23T10:00:00+00:00", kind: "command", action: "/x", source: "hermes", actor_id: "7",
+        actor_name: "Zoé", target_id: null, target_name: null, channel_id: null, channel_name: null, success: true, details: {} }],
+      total: 1, page: 1, pages: 1,
+    })
+    const push = vi.spyOn(window.history, "pushState")
+    await act(async () => {
+      render(await ModerationPage())
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole("link", { name: "Zoé" }))
+    })
+    expect(push).toHaveBeenCalledWith(null, "", expect.stringContaining("onglet=sanctions"))
+    push.mockRestore()
   })
 })

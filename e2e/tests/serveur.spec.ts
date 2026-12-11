@@ -57,7 +57,7 @@ test("créer, renommer et supprimer un rôle", async ({ as, bot, db }) => {
 test("attribuer un rôle en lot et suivre le travail", async ({ as, bot, db }) => {
   await bot.answer("GET", "^/discord/jobs/lot1$", { body: { state: "done", done: 1, total: 1, errors: 0 } })
   const page = await as("admin")
-  await page.goto("/admin/roles")
+  await page.goto("/admin/roles?onglet=lot")
   const lot = page.getByRole("region", { name: "Attribuer en lot" })
   await lot.getByLabel("Rôle", { exact: true }).selectOption(MEMBRE)
   await lot.getByRole("combobox", { name: "Ajouter un membre" }).fill("Chipo")
@@ -317,7 +317,7 @@ test("désactiver puis réactiver un jeu", async ({ as, bot, db }) => {
 
 test("créer, modifier et supprimer une quête, puis déployer un tirage", async ({ as, db }) => {
   const page = await as("admin")
-  await page.goto("/admin/quetes")
+  await page.goto("/admin/quetes?onglet=bibliotheque")
   const library = page.getByRole("region", { name: /^Bibliothèque/ })
   const quete = () => rows(db, "SELECT title, target_value FROM quest_templates WHERE title LIKE 'Quête du test%'")
 
@@ -339,6 +339,7 @@ test("créer, modifier et supprimer une quête, puis déployer un tirage", async
   await expect(item).toHaveCount(0)
   expect(await quete()).toEqual([])
 
+  await page.getByRole("navigation", { name: "Onglets de la page" }).getByRole("link", { name: "En cours" }).click()
   const enCours = page.getByRole("region", { name: "Quêtes en cours" })
   await enCours.getByRole("button", { name: "Déployer de nouvelles quêtes" }).click()
   await confirmer(page, "Remplacer les quêtes en cours par un nouveau tirage ?", "Déployer")
