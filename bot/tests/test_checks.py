@@ -455,6 +455,15 @@ def test_fiche_youtube(db, monkeypatch, status, body, expected):
     assert check(g, "stream:4")["status"] == expected
 
 
+def _forum(active=(), rights=(), archived=()):
+    async def archived_threads(limit=None):
+        for thread in archived:
+            yield thread
+
+    return SimpleNamespace(id=600, name="jeu", threads=list(active), archived_threads=archived_threads,
+                           permissions_for=lambda t: discord.Permissions(**{p: True for p in rights}))
+
+
 GAME = {"name": "Jeu", "discord_role_id": MEMBER.id, "forum_channel_id": 600, "provisioned": True,
         "archived": False, "active": True}
 
@@ -476,8 +485,7 @@ def test_controle_d_un_jeu(db, monkeypatch, row, forum_rights, status, mot):
     monkeypatch.setattr(db, "fetchrow", fetchrow)
     for role in (MEMBER, ADMIN):
         monkeypatch.setattr(role, "mentionable", False, raising=False)
-    forum = SimpleNamespace(id=600, name="jeu", threads=[SimpleNamespace(name="Recherche Joueurs")],
-                            permissions_for=lambda t: discord.Permissions(**{p: True for p in forum_rights}))
+    forum = _forum([SimpleNamespace(name="Recherche Joueurs", locked=False, archived=False)], forum_rights)
     g = guild()
     g.forums = [forum]
     result = check(g, "game:jeu")
@@ -501,3 +509,21 @@ def test_route_d_un_jeu_a_tiret(db, monkeypatch):
     monkeypatch.setattr(api, "_get_bot", lambda: None)
     response = TestClient(api.app).get("/checks/game:war-dogs", headers={"Authorization": "Bearer t"})
     assert response.status_code == 200 and seen == ["game:war-dogs"]
+
+
+@pytest.mark.parametrize("archived, status, mot", [
+    ([SimpleNamespace(name="Recherche Joueurs", locked=False, archived=True)], "ok", "est archivé"),
+    ([SimpleNamespace(name="Recherche Joueurs", locked=True, archived=True)], "problems", "verrouillé"),
+    ([SimpleNamespace(name="Autre sujet", locked=False, archived=True)], "problems", "ne marche nulle part"),
+])
+def test_sujet_de_recherche_de_joueurs_archive_ou_absent(db, monkeypatch, archived, status, mot):
+    async def fetchrow(sql, *args):
+        return GAME
+
+    monkeypatch.setattr(db, "fetchrow", fetchrow)
+    monkeypatch.setattr(MEMBER, "mentionable", False, raising=False)
+    g = guild()
+    g.forums = [_forum(rights=("view_channel", "send_messages_in_threads", "embed_links", "mention_everyone"),
+                       archived=archived)]
+    result = check(g, "game:jeu")
+    assert result["status"] == status and mot in " ".join(result["problems"] + result["notes"]), result

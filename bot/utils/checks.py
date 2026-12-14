@@ -371,7 +371,7 @@ async def _stream(guild, source_id: int) -> dict:
 # ── Jeux ─────────────────────────────────────────────────────────────────────
 
 async def _game(guild, key: str) -> dict:
-    from cogs.fun.game_manager import LFG_THREAD_NAME, _unsafe_role_reason
+    from cogs.fun.game_manager import _unsafe_role_reason, find_lfg_thread
 
     game = await db_manager.fetchrow(
         "SELECT name, discord_role_id, forum_channel_id, provisioned, archived, active FROM site_games "
@@ -398,9 +398,18 @@ async def _game(guild, key: str) -> dict:
         if role is not None and not role.mentionable and not have.mention_everyone:
             problems.append(f"Le ping de @{role.name} ne notifierait personne : rôle non mentionnable et je n'ai "
                             "pas « Mentionner @everyone ».")
-        if not any(t.name.lower() == LFG_THREAD_NAME for t in forum.threads):
-            notes.append(f"Aucun sujet « Recherche Joueurs » actif vu dans #{forum.name} : la commande n'y "
-                         "marche que là (un sujet archivé n'est pas visible d'ici).")
+        try:
+            thread = await find_lfg_thread(forum)
+        except discord.HTTPException:
+            notes.append(f"Les sujets de #{forum.name} sont illisibles : « Recherche Joueurs » non vérifié.")
+        else:
+            if thread is None:
+                problems.append(f"Aucun sujet « Recherche Joueurs » dans #{forum.name} : la commande du jeu ne "
+                                "marche nulle part.")
+            elif thread.locked:
+                problems.append(f"Le sujet « Recherche Joueurs » de #{forum.name} est verrouillé.")
+            elif thread.archived:
+                notes.append("Le sujet « Recherche Joueurs » est archivé : il se rouvre dès qu'on y écrit.")
     return result(problems, notes)
 
 

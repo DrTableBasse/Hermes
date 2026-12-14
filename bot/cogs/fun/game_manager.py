@@ -51,6 +51,24 @@ class GameRefused(Exception):
     """Provisionnement refusé avant toute écriture (message en français, relayé en 409)."""
 
 
+async def find_lfg_thread(forum):
+    """Le sujet « Recherche Joueurs » du forum, actif ou archivé ; ``None`` s'il n'existe pas."""
+    for thread in forum.threads:
+        if thread.name.lower() == LFG_THREAD_NAME:
+            return thread
+    async for thread in forum.archived_threads(limit=None):
+        if thread.name.lower() == LFG_THREAD_NAME:
+            return thread
+    return None
+
+
+def lfg_thread_text(game) -> str:
+    command = f"/{game.command_name}" if game.command_name else "du jeu"
+    return (f"**Recherche de joueurs {game.name}**\n\n"
+            f"Utilisez la commande {command} dans ce sujet pour notifier les joueurs {game.name} du serveur.\n\n"
+            f"Délai entre deux pings : {_duration(game.cooldown)}.")
+
+
 def lfg_embed(game, author_mention: str):
     return hermes_embed(
         title=f"{game.emoji or '🎮'}  Recherche de joueurs — {game.name}",
@@ -301,6 +319,16 @@ class GameManager(commands.Cog):
                 raise GameRefused(f"Le forum « {forum.name} » est déjà le forum du jeu « {owner.name} »")
         return role, forum
 
+    async def _ensure_lfg_thread(self, forum, game) -> None:
+        """Sans ce sujet, la commande du jeu ne marche nulle part. Un refus de Discord n'annule pas le jeu :
+        « Vérifier » le signale."""
+        try:
+            if await find_lfg_thread(forum) is None:
+                await forum.create_thread(name="Recherche Joueurs", content=lfg_thread_text(game),
+                                          allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException as e:
+            logger.warning("Jeu %s : sujet « Recherche Joueurs » non créé : %s", game.key, e)
+
     async def _provision(self, key: str, reuse_existing: bool = False) -> dict:
         await self._load()
         game = self._game(key)
@@ -337,6 +365,7 @@ class GameManager(commands.Cog):
             created.append("forum")
         game.forum_id, game.provisioned = forum.id, True
         await self._save(key, forum_channel_id=forum.id, provisioned=True)
+        await self._ensure_lfg_thread(forum, game)
         return {
             "role_id": role.id,
             "forum_id": forum.id,

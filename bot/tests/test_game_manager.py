@@ -52,6 +52,16 @@ class FakeForum:
         self.overwrites = dict(overwrites or {})
         self.edits = []
         self.permission_calls = []
+        self.threads, self.old_threads, self.thread_error = [], [], None
+
+    async def archived_threads(self, limit=None):
+        for thread in self.old_threads:
+            yield thread
+
+    async def create_thread(self, name, content=None, allowed_mentions=None):
+        if self.thread_error:
+            raise self.thread_error
+        self.threads.append(N(name=name, content=content, mentions=allowed_mentions))
 
     async def edit(self, overwrites, reason=None):
         self.edits.append(overwrites)
@@ -1200,3 +1210,29 @@ def test_roles_de_notification_toujours_distribues(make):
 
     roles = run(scenario)
     assert [r.id for r in roles] == [900, 901, 902]
+
+
+@pytest.mark.parametrize("old, error, created", [(False, False, 1), (True, False, 0), (False, True, 0)])
+def test_provision_pose_le_sujet_de_recherche_de_joueurs(make, old, error, created):
+    """Sans ce sujet la commande du jeu ne marche nulle part ; un sujet archivé n'est pas recréé."""
+    async def scenario():
+        e = war_dogs_setup(make)
+        create = e.guild.create_forum_channel
+
+        async def prepared(*args, **kwargs):
+            forum = await create(*args, **kwargs)
+            if old:
+                forum.old_threads = [N(name="Recherche Joueurs")]
+            if error:
+                forum.thread_error = forbidden()
+            return forum
+
+        e.guild.create_forum_channel = prepared
+        await e.gm.cog_load()
+        return e, await e.gm.provision("war-dogs")
+
+    e, result = run(scenario)
+    forum = e.guild.created_forums[0]
+    assert result["forum_id"] == forum.id and len(forum.threads) == created  # un refus n'annule pas le jeu
+    if created:
+        assert forum.threads[0].name == "Recherche Joueurs" and "/war" in forum.threads[0].content
