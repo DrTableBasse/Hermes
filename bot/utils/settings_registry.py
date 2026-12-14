@@ -74,8 +74,6 @@ _DEFS = [
     _s("message_log_channel", "Journal des messages", G_LOGS, "channel",
        default="777133504634945627", env="MESSAGE_LOG_CHANNEL_ID",
        channel_name="logs-messages", channel_type="text"),
-    _s("member_logs_channel", "Journal des membres", G_LOGS, "channel",
-       env="MEMBER_LOGS_CHANNEL_ID", channel_name="logs-membres", channel_type="text"),
     _s("admin_log_channel", "Journal d'administration", G_LOGS, "channel",
        env="ADMIN_LOG_CHANNEL_ID", channel_name="logs-admin", channel_type="text"),
     _s("alert_channel", "Alertes de santé (bot et site en panne)", G_LOGS, "channel",
@@ -92,8 +90,6 @@ _DEFS = [
     _s("redacteur_role", "Rôle rédacteur", G_ROLES, "role", default="rédacteur",
        env="REDACTEUR_ROLE_NAME"),
     _s("mod_role", "Rôle modération", G_ROLES, "role", default="Modération"),
-    _s("authorized_roles", "Rôles autorisés (identifiants séparés par des virgules)",
-       G_ROLES, "text", env="AUTHORIZED_ROLES"),
     _s("staff_roles", "Rôles du staff (identifiants séparés par des virgules)",
        G_ROLES, "text"),
     _s("birthday_role", "Rôle d'anniversaire", G_ROLES, "role"),
@@ -121,7 +117,7 @@ _DEFS = [
 SETTINGS: dict[str, SettingDef] = {d.key: d for d in _DEFS}
 
 # Réglages de type texte qui contiennent une liste d'identifiants de rôles séparés par des virgules.
-ROLE_LIST_KEYS = frozenset({"authorized_roles", "staff_roles"})
+ROLE_LIST_KEYS = frozenset({"staff_roles"})
 
 
 def _check_id(raw: str) -> str:

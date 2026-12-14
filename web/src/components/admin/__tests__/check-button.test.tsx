@@ -37,13 +37,6 @@ describe("Vérifier", () => {
     expect(screen.getByRole("status").textContent).toBe("Il manque à Hermes…Accès donné à Zoé.")
   })
 
-  it("réglage sans effet : jamais « réussi »", async () => {
-    check.mockResolvedValue({ status: "unused", problems: [], notes: ["Hermes n'utilise pas ce réglage."] })
-    show()
-    await click()
-    expect(screen.getByRole("status").textContent).toBe("Hermes n'utilise pas ce réglage.")
-  })
-
   it("plateforme muette : le message de l’API", async () => {
     check.mockRejectedValue(new ApiError(424, "La plateforme ne répond pas : réessaie dans un moment"))
     show()

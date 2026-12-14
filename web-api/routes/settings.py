@@ -16,7 +16,7 @@ from settings_registry import G_ROLES, ID_KINDS, SETTINGS, validate
 DISCORD_LIST_RIGHTS = ("admin.view", "games.manage", "settings.manage", "permissions.manage", "streamers.manage")
 
 # Réglages qui désignent un rôle donnant des droits : admin_role (tous les droits du site),
-# mod_role/authorized_roles (commandes du bot), rôles que le bot attribue seul (niveaux, bump).
+# mod_role (commandes du bot), rôles que le bot attribue seul (niveaux, bump).
 # `settings.manage` seul permettrait d'y nommer son propre rôle, ou un rôle d'admin, et de
 # contourner l'anti-escalade : réservés au propriétaire et aux admins (`is_admin`).
 ADMIN_ONLY_SETTINGS = frozenset(

@@ -75,7 +75,7 @@ def test_amorcage_env_des_listes_de_roles_resout_les_noms():
     from utils import settings
     from utils.settings_registry import SETTINGS
     guild = N(roles=[N(id=7, name="Staff")])
-    assert settings._env_to_value(SETTINGS["authorized_roles"], "Staff,5", guild) == "7,5"
+    assert settings._env_to_value(SETTINGS["staff_roles"], "Staff,5", guild) == "7,5"
 
 
 def test_get_bool_desactive_par_defaut(monkeypatch):

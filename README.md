@@ -133,10 +133,8 @@ VOICE_LOG_CHANNEL_ID=your_voice_log_channel_id
 CONFESSION_CHANNEL_ID=your_confession_channel_id
 ANIME_NEWS_CHANNEL_ID=your_anime_news_channel_id
 WELCOME_CHANNEL_ID=your_welcome_channel_id
-MEMBER_LOGS_CHANNEL_ID=your_member_logs_channel_id
 
 # === RÔLES DISCORD (OBLIGATOIRE) ===
-AUTHORIZED_ROLES=role1,role2,role3
 ROLE_BATMAN=your_batman_role_name
 VOICE_HOURS_FOR_ROLE=100
 

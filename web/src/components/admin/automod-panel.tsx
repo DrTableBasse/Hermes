@@ -262,7 +262,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
               below={canEdit && <CheckButton key={cfg.mute_role_id} target="automod:mute" name="Rôle attribué aux mutés" disabled={muteRole !== (cfg.mute_role_id ?? "")} />}
             >
               <select id="automod-mute-role" value={muteRole} disabled={!canEdit} onChange={e => setMuteRole(e.target.value)} className={cn(FIELD, "w-64")}>
-                <option value="">Aucun</option>
+                {!roles.some(x => x.id === muteRole) && <option value={muteRole}>{`Rôle actuel (${muteRole})`}</option>}
                 {roles.map(x => (
                   <option key={x.id} value={x.id}>{x.name}</option>
                 ))}
@@ -285,7 +285,7 @@ export function AutomodPanel({ config, cases: initialCases, logs, canEdit, canAc
             <button
               type="button"
               disabled={busy}
-              onClick={() => void save({ mute_role_id: muteRole || null, log_channel_id: logChannel || null }, "Rôle et journal enregistrés.")}
+              onClick={() => void save({ mute_role_id: muteRole, log_channel_id: logChannel || null }, "Rôle et journal enregistrés.")}
               className="mt-4 rounded-full bg-violet px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
               Enregistrer le rôle et le journal

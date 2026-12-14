@@ -52,7 +52,6 @@ CHANNELS: dict[str, tuple[str, tuple[str, ...], str]] = {
     "bump_log_channel": ("text", EMBED, "les bumps ne sont pas journalisés"),
     test_channel.KEY: ("text", test_channel.SEND_PERMS, "aucun message d'essai ne peut partir"),
 }
-UNUSED = ("member_logs_channel", "authorized_roles")
 _GAME_KEY = re.compile(r"[a-z0-9_-]{1,64}")
 ROLES = ("admin_role", "mod_role")  # Hermes ne les donne pas : seule leur existence compte
 URLS = ("invite_url", "anime_thumbnail_url", "anime_author_avatar_url")
@@ -69,10 +68,6 @@ _INVITE = re.compile(r"^https?://(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/i
 
 def result(problems=(), notes=()) -> dict:
     return {"status": "problems" if problems else "ok", "problems": list(problems), "notes": list(notes)}
-
-
-def unused() -> dict:
-    return {"status": "unused", "problems": [], "notes": ["Hermes n'utilise pas ce réglage."]}
 
 
 def unreachable() -> dict:
@@ -426,8 +421,6 @@ async def run(bot, guild, target: str) -> dict | None:
         return await _game(guild, key)
     if kind != "setting":
         return None
-    if key in UNUSED:
-        return unused()
     # Le cache sert à ``staff_roles`` / ``admin_role`` (salon d'essai) : relu, un réglage tout juste changé compte.
     await settings.load()
     if key in CHANNELS:

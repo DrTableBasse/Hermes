@@ -154,13 +154,13 @@ describe("AutomodPanel", () => {
     expect(screen.getByText("Aucun cas ouvert.")).toBeTruthy()
   })
 
-  it("rôle de mute et journal : « Aucun » envoie null", async () => {
+  it("rôle de mute : toujours un rôle ; journal « Aucun » envoie null", async () => {
     setup()
     expect((screen.getByLabelText("Rôle attribué aux mutés") as HTMLSelectElement).value).toBe("777129457227923456")
-    await type(screen.getByLabelText("Rôle attribué aux mutés"), "")
+    expect(Array.from((screen.getByLabelText("Rôle attribué aux mutés") as HTMLSelectElement).options).map(o => o.textContent)).not.toContain("Aucun")
     await type(screen.getByLabelText("Salon du journal"), "8")
     await click(screen.getByRole("button", { name: "Enregistrer le rôle et le journal" }))
-    expect(a.putAutomodConfig).toHaveBeenCalledWith({ mute_role_id: null, log_channel_id: "8" })
+    expect(a.putAutomodConfig).toHaveBeenCalledWith({ mute_role_id: "777129457227923456", log_channel_id: "8" })
   })
 
   it("le salon du journal ne propose que des salons texte", () => {

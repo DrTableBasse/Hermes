@@ -22,7 +22,7 @@ export function settingState(item: SettingItem | undefined): { ok: boolean; labe
 }
 
 /** Réglages texte qui listent des rôles par identifiant (copie de `ROLE_LIST_KEYS` du registre). */
-export const ROLE_LIST_KEYS: ReadonlySet<string> = new Set(["authorized_roles", "staff_roles"])
+export const ROLE_LIST_KEYS: ReadonlySet<string> = new Set(["staff_roles"])
 
 /** « 1, 2 ,3 » → ["1", "2", "3"] (vides ignorés). */
 export const splitIds = (value: string) =>

@@ -135,8 +135,8 @@ describe("SettingField", () => {
   it("validateSetting suit le registre", () => {
     expect(validateSetting({ key: "x", kind: "url" }, "ftp://a")).toMatch(/http/)
     expect(validateSetting({ key: "x", kind: "bool" }, "TRUE")).toBeNull()
-    expect(validateSetting({ key: "authorized_roles", kind: "text" }, "1, 2")).toBeNull()
-    expect(validateSetting({ key: "authorized_roles", kind: "text" }, "1;2")).toMatch(/virgules/)
+    expect(validateSetting({ key: "staff_roles", kind: "text" }, "1, 2")).toBeNull()
+    expect(validateSetting({ key: "staff_roles", kind: "text" }, "1;2")).toMatch(/virgules/)
     expect(validateSetting({ key: "x", kind: "channel" }, "")).toBeNull()
   })
 })

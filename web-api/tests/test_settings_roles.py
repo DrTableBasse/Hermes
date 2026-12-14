@@ -1,7 +1,7 @@
 """Réglages qui désignent un rôle : réservés au propriétaire et aux admins (constat I2).
 
 ``settings.manage`` seul ne doit pas permettre de nommer son propre rôle ``admin_role`` (tous les
-droits du site), ``mod_role``/``authorized_roles`` (droits des commandes du bot), ni un rôle que le
+droits du site), ``mod_role`` (droits des commandes du bot), ni un rôle que le
 bot attribue tout seul (niveaux, bump) : ce serait contourner l'anti-escalade.
 """
 import pytest
@@ -26,7 +26,7 @@ def _writes(fake_db):
 
 
 def test_la_liste_couvre_les_reglages_de_roles_attendus():
-    assert {"admin_role", "mod_role", "authorized_roles", "role_level_5", "bump_role"} <= set(ROLE_SETTINGS)
+    assert {"admin_role", "mod_role", "staff_roles", "role_level_5", "bump_role"} <= set(ROLE_SETTINGS)
 
 
 @pytest.mark.parametrize("key", ROLE_SETTINGS)
@@ -39,7 +39,7 @@ def test_settings_manage_seul_refuse(client, fake_db, session_with, key, value):
     assert _writes(fake_db) == []
 
 
-@pytest.mark.parametrize("key", ["admin_role", "mod_role", "authorized_roles"])
+@pytest.mark.parametrize("key", ["admin_role", "mod_role", "staff_roles"])
 def test_admin_peut_regler_les_roles(client, fake_db, session_with, key):
     session_with((), is_admin=True)
     r = client.put(f"/admin/settings/{key}", json={"value": "123"})

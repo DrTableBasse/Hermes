@@ -31,7 +31,9 @@ DEFAULTS = {
     "raid_account_age_days": 7, "reminder_hours": 24, "audit_excluded_category_ids": [],
 }
 _ID_FIELDS = {"mute_role_id", "log_channel_id"}
-_NULLABLE = {"mute_role_id", "log_channel_id"}  # un null explicite les vide ; ailleurs il est ignoré
+# Un null explicite vide ces champs ; ailleurs il est ignoré. Le rôle mute, lui, ne se vide pas : le bot
+# prendrait de toute façon celui d'origine.
+_NULLABLE = {"log_channel_id"}
 _ID_LIST_FIELDS = {"exempt_channel_ids", "exempt_role_ids", "audit_excluded_category_ids"}
 
 

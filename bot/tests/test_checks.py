@@ -117,7 +117,7 @@ def check(g, target, bot=None):
 
 
 def test_chaque_reglage_visible_a_un_controle():
-    covered = set(checks.CHANNELS) | set(checks.UNUSED) | set(checks.ROLES) | set(checks.URLS) | set(checks.SPECIAL)
+    covered = set(checks.CHANNELS) | set(checks.ROLES) | set(checks.URLS) | set(checks.SPECIAL)
     wanted = {k for k, d in SETTINGS.items()
               if (d.kind in ("channel", "category", "role", "url") or k in ROLE_LIST_KEYS) and k not in SUPERSEDED}
     assert wanted - covered == set()
@@ -147,11 +147,6 @@ def test_salon_disparu_et_vide(db):
     assert "ne sont pas annoncés" in check(guild(), "setting:welcome_channel")["problems"][0]
     db.values["welcome_channel"] = "404"
     assert "Introuvable" in check(guild(), "setting:welcome_channel")["problems"][0]
-
-
-def test_reglage_sans_effet(db):
-    for key in ("member_logs_channel", "authorized_roles"):
-        assert check(guild(), f"setting:{key}")["status"] == "unused"
 
 
 def test_panneau_ailleurs(db):

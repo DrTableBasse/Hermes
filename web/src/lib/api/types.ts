@@ -1134,9 +1134,9 @@ export interface StreamAlerts {
   youtube: { configured: boolean; updated_at: string | null }
 }
 
-/** « Vérifier » : `unused` quand Hermes n'utilise pas le réglage. */
+/** « Vérifier ». */
 export interface CheckResult {
-  status: "ok" | "problems" | "unused"
+  status: "ok" | "problems"
   problems: string[]
   notes: string[]
 }
