@@ -51,6 +51,15 @@ class GameRefused(Exception):
     """Provisionnement refusé avant toute écriture (message en français, relayé en 409)."""
 
 
+def lfg_embed(game, author_mention: str):
+    return hermes_embed(
+        title=f"{game.emoji or '🎮'}  Recherche de joueurs — {game.name}",
+        description=f"{author_mention} cherche des joueurs pour une partie !",
+        color=game.color,
+        footer_extra=f"Prochain ping disponible dans {_duration(game.cooldown)}",
+    )
+
+
 def _same_name(a: str, b: str) -> bool:
     """Comparaison des homonymes : casse et espaces de bord ignorés."""
     return a.strip().casefold() == b.strip().casefold()
@@ -627,12 +636,7 @@ class GameManager(commands.Cog):
 
         # Ping
         self._cooldowns[key] = time.monotonic()
-        embed = hermes_embed(
-            title=f"{game.emoji or '🎮'}  Recherche de joueurs — {game.name}",
-            description=f"{interaction.user.mention} cherche des joueurs pour une partie !",
-            color=game.color,
-            footer_extra=f"Prochain ping disponible dans {_duration(game.cooldown)}",
-        )
+        embed = lfg_embed(game, interaction.user.mention)
         await interaction.response.send_message(
             content=role.mention,
             embed=embed,

@@ -54,6 +54,7 @@ TESTS = {
     "health_alert": "settings.manage",
 }
 _STREAM = re.compile(r"^stream:\d{1,18}$")
+_GAME = re.compile(r"^game:[a-z0-9_-]{1,64}$")
 
 
 def _admins_only(user: dict) -> None:
@@ -71,6 +72,9 @@ def require_target(user: dict, target: str) -> None:
         return
     if _STREAM.match(target):
         require_permission(user, "streamers.manage")
+        return
+    if _GAME.match(target):
+        require_permission(user, "games.manage")
         return
     kind, _, key = target.partition(":")
     require_permission(user, "settings.manage")
@@ -98,7 +102,7 @@ async def check(request: Request, target: str, user: dict = Depends(get_current_
 @limiter.limit("60/minute")
 async def test_status(request: Request, user: dict = Depends(get_current_user)):
     """Le salon d'essai est-il prêt ? Sinon les boutons le disent au lieu de s'activer."""
-    require_any_permission(user, "settings.manage", "streamers.manage", "tickets.manage")
+    require_any_permission(user, "settings.manage", "streamers.manage", "tickets.manage", "games.manage")
     answer = await bot_client.bot_get("/tests/status", timeout=5)
     if answer is None:
         raise HTTPException(status_code=502, detail="Bot injoignable")
@@ -107,12 +111,13 @@ async def test_status(request: Request, user: dict = Depends(get_current_user)):
 
 # Simulations : le droit de la page d'où la règle se modifie.
 SIMULATIONS = {"purchase": "settings.manage", "quest": "quests.manage", "command": "settings.manage",
-               "ticket": "tickets.manage", "event": "settings.manage", "automod": "moderation.view"}
+               "ticket": "tickets.manage", "event": "settings.manage", "automod": "moderation.view",
+               "ad": "settings.manage", "suggestion": "settings.manage"}
 
 
 class SimulationBody(BaseModel):
     member_id: str = Field(pattern=r"^\d{15,20}$")
-    target: str = Field(min_length=1, max_length=100)
+    target: str = Field(min_length=1, max_length=1000)
 
 
 @router.post("/admin/simulations/{kind}")
@@ -154,7 +159,10 @@ async def test_alert(request: Request, user: dict = Depends(get_current_user)):
 # Un seul compteur pour toutes les cibles : sinon slowapi en tient un par adresse.
 @limiter.shared_limit("5/minute", scope="test-send")
 async def test_send(request: Request, target: str, user: dict = Depends(get_current_user)):
-    right = "streamers.manage" if _STREAM.match(target) else TESTS.get(target)
+    if _STREAM.match(target):
+        right = "streamers.manage"
+    else:
+        right = "games.manage" if _GAME.match(target) else TESTS.get(target)
     if right is None:
         require_permission(user, "settings.manage")
         raise HTTPException(status_code=404, detail="Aucun essai pour cette cible")

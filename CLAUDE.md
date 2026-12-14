@@ -243,11 +243,11 @@ Design : `docs/superpowers/specs/2026-12-10-admin-tests-design.md`. Un bouton «
 
 **Envoyer un essai** (`utils/test_send.py`, `POST /admin/tests/{cible}`, 5/min, journalisé) : le message réel avec des valeurs d'exemple, dans ce salon seulement et seulement s'il est réservé au staff. Toujours le même code de rendu que le vrai message, `AllowedMentions.none()`, préfixe « Essai », composants grisés sous `essai:…`, aucune écriture. Une annonce nouvelle ne s'ajoute aux cibles qu'avec l'accord du propriétaire.
 
-Aussi : « Vérifier » par fiche de streamer (`stream:<id>`, `streamers.manage`) ; « Essayer une phrase » sur `/admin/automod` (`moderation.view`, `POST /automod/test-phrase`, aperçu sans strike ni journal, hors spam) ; « Envoyer une alerte d'essai » sur Réglages (administrateurs, webhook depuis web-api, sans ping).
+Aussi : « Vérifier » et « Envoyer un essai » par fiche de jeu (`game:<clé>`, `games.manage` : rôle, forum, droit de ping ; l'essai est le ping de recherche de joueurs) ; « Vérifier » par fiche de streamer (`stream:<id>`, `streamers.manage`) ; « Essayer une phrase » sur `/admin/automod` (`moderation.view`, `POST /automod/test-phrase`, aperçu sans strike ni journal, hors spam) ; « Envoyer une alerte d'essai » sur Réglages (administrateurs, webhook depuis web-api, sans ping).
 
 **Règle du propriétaire : toute fonctionnalité configurable se teste** (design `docs/superpowers/specs/2026-12-11-tout-testable-design.md`). Un nouveau réglage de salon s'ajoute à `test_send.SETTING_TESTS` ou à `NOTHING_TO_SEND` avec sa raison (un test le vérifie) ; cela remplace l'accord préalable demandé plus haut pour une nouvelle annonce.
 
-**Simuler** (`utils/simulate.py`, `POST /admin/simulations/{purchase|quest|command}`, boutique, quêtes, commandes) : la vraie règle tourne dans `db_manager.sandbox()`, une transaction **toujours annulée** par laquelle passe tout accès à la base de la tâche ; aucun appel qui modifie Discord, rien en parallèle dedans (une seule connexion). Toute nouvelle simulation a son cas dans `bot/tests/test_simulate_db.py`, qui compare la base avant et après (`sh ci/test-simulations.sh`, Docker requis ; sauté par `pytest` seul).
+**Simuler** (`utils/simulate.py`, `POST /admin/simulations/{purchase|quest|command|ticket|event|automod|ad|suggestion}`, depuis la page où la règle se règle) : la vraie règle tourne dans `db_manager.sandbox()`, une transaction **toujours annulée** par laquelle passe tout accès à la base de la tâche ; aucun appel qui modifie Discord, rien en parallèle dedans (une seule connexion). Toute nouvelle simulation a son cas dans `bot/tests/test_simulate_db.py`, qui compare la base avant et après (`sh ci/test-simulations.sh`, Docker requis ; sauté par `pytest` seul).
 
 ---
 

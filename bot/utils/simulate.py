@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import discord
 
-from utils import automod_store, checks, command_permissions, community_events as ce, \
+from utils import ads, suggestions, automod_store, checks, command_permissions, community_events as ce, \
     community_events_flow as flow, shop, ticket_types, voice_rooms
 from utils.command_manager import CommandStatusManager, toggleable_names
 from utils.database import db_manager, quest_manager
@@ -211,8 +211,53 @@ async def _automod(bot, guild, member, target: str) -> dict:
     return _result(not muted and not case, *lines)
 
 
+_AD_REFUSALS = {
+    "invalid": "Texte refusé : 10 à 500 caractères, sans adresse masquée ni invitation Discord.",
+    "blocked": "Texte refusé : il contient un mot bloqué par l'automod.",
+    "closed": "Les publicités sont fermées : le salon de publication n'est pas réglé ou a disparu.",
+    "pending": "Ce membre a déjà une demande en attente.",
+    "cooldown": "Ce membre a été publié il y a moins de 14 jours.",
+    "funds": "Solde insuffisant.",
+}
+
+
+async def _ad(bot, guild, member, target: str) -> dict:
+    text = target.strip()
+    refused = await ads.refusal(guild, text, None)
+    if refused:
+        return _result(False, _line(False, _AD_REFUSALS[refused]))
+    async with db_manager.sandbox():
+        infinite = await shop.mark_infinite(member)
+        balance = await shop.balance(member.id)
+        row = await db_manager.fetchrow("SELECT * FROM ad_submit($1, $2, $3, $4)", member.id, text, None, ads.PRICE)
+    lines = [_line(None, "Solde infini : le dépôt serait gratuit." if infinite
+                   else f"Solde actuel : {balance}, prix : {ads.PRICE}.")]
+    if row["status"] != "ok":
+        return _result(False, *lines, _line(False, _AD_REFUSALS[row["status"]]))
+    problem = ads.channel_problem(guild, (await ads.config())["channel_id"])
+    if problem:
+        lines.append(_line(None, f"La publication échouerait ensuite : {problem}"))
+    after = "" if infinite else f" Il resterait {row['new_balance']}."
+    return _result(True, *lines, _line(True, f"Demande acceptée : un ticket s'ouvrirait pour le staff.{after}"))
+
+
+async def _suggestion(bot, guild, member, target: str) -> dict:
+    refused = await suggestions.refusal(guild, member, target.strip())
+    if refused:
+        # Les messages de la commande tutoient le membre : ici c'est le staff qui lit.
+        return _result(False, _line(False, f"Il lirait : « {refused['error']} »"))
+    used = await suggestions.recent_count(member.id)
+    lines = [_line(None, f"{used} suggestion(s) sur {suggestions.DAILY_LIMIT} ces dernières 24 h.")]
+    channel = guild.get_channel(suggestions.settings.get_int("suggestion_channel"))
+    have = channel.permissions_for(guild.me)
+    if not (have.view_channel and have.send_messages and have.embed_links):
+        return _result(False, *lines, _line(False, "Discord refuserait la publication : il me manque des droits "
+                                                   "dans le salon des suggestions."))
+    return _result(True, *lines, _line(True, "La suggestion serait publiée."))
+
+
 KINDS = {"purchase": _purchase, "quest": _quest, "command": _command, "ticket": _ticket, "event": _event,
-         "automod": _automod}
+         "automod": _automod, "ad": _ad, "suggestion": _suggestion}
 
 
 async def run(bot, guild, kind: str, member_id: int, target: str) -> dict | None:

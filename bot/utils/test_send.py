@@ -210,6 +210,20 @@ async def _health_alert(guild, member, _):
     return "", discord.Embed.from_dict(embed), None
 
 
+async def _game(guild, member, key: str):
+    from cogs.fun.game_manager import Game, _COLUMNS, lfg_embed
+    row = await db_manager.fetchrow(f"SELECT {_COLUMNS} FROM site_games WHERE key = $1", key)
+    if row is None:
+        raise Refusal("Ce jeu n'existe plus.")
+    if row["archived"] or not row["provisioned"]:
+        raise Refusal("Ce jeu est désactivé ou pas encore créé : le vrai ping n'existe pas.")
+    game = Game.from_row(row)
+    role = guild.get_role(game.role_id or 0)
+    if role is None:
+        raise Refusal("Le rôle de ce jeu est introuvable : le vrai ping ne partirait pas.")
+    return role.mention, lfg_embed(game, member.mention), None, row["name"]
+
+
 TARGETS = {"welcome": _welcome, "goodbye": _goodbye, "birthday": _birthday, "tenure": _tenure, "event": _event,
            "ad": _ad, "suggestion": _suggestion, "ticket_panel": _ticket_panel, "mod_report": _mod_report,
            "startup": _startup, "confession": _confession, "anime": _anime, "reaction_roles": _reaction_roles,
@@ -239,6 +253,8 @@ async def send(guild, target: str, actor_id: int) -> dict | None:
     kind, _, number = target.partition(":")
     if kind == "stream" and number.isdigit() and int(number) < 2**31:  # identifiant SERIAL
         build, argument = _stream, int(number)
+    elif kind == "game" and number:
+        build, argument = _game, number
     elif target in TARGETS:
         build, argument = TARGETS[target], None
     else:

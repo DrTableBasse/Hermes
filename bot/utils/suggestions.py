@@ -178,8 +178,8 @@ async def refresh(guild, suggestion_id: int) -> None:
 
 # ── Actions ──────────────────────────────────────────────────────────────────
 
-async def propose(guild, member, text: str) -> dict:
-    text = text.strip()
+async def refusal(guild, member, text: str) -> dict | None:
+    """Pourquoi la proposition serait refusée, `None` si elle peut partir. N'écrit rien."""
     if not MIN_LEN <= len(text) <= MAX_LEN:
         return {"status": "invalid", "error": f"La suggestion doit faire de {MIN_LEN} à {MAX_LEN} caractères."}
     channel = guild.get_channel(settings.get_int("suggestion_channel") or 0)
@@ -192,6 +192,16 @@ async def propose(guild, member, text: str) -> dict:
         return {"status": "invalid", "error": "Ni lien ni mot bloqué dans une suggestion."}
     if await recent_count(member.id) >= DAILY_LIMIT:
         return {"status": "quota", "error": f"Tu as déjà proposé {DAILY_LIMIT} suggestions ces dernières 24 h."}
+    return None
+
+
+async def propose(guild, member, text: str) -> dict:
+    text = text.strip()
+    # Le salon est retenu avant les attentes : déréglé entre-temps, il ne laisserait pas de ligne orpheline.
+    channel = guild.get_channel(settings.get_int("suggestion_channel") or 0)
+    refused = await refusal(guild, member, text)
+    if refused:
+        return refused
     suggestion_id = await insert(guild.id, member.id, text)
     row = await get(suggestion_id)
     try:

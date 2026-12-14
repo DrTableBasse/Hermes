@@ -458,3 +458,51 @@ def test_fiche_youtube(db, monkeypatch, status, body, expected):
     g = _source(db, monkeypatch, platform="youtube", external_id="UCx")
     state.update(status=status, body=body)
     assert check(g, "stream:4")["status"] == expected
+
+
+GAME = {"name": "Jeu", "discord_role_id": MEMBER.id, "forum_channel_id": 600, "provisioned": True,
+        "archived": False, "active": True}
+
+
+@pytest.mark.parametrize("row, forum_rights, status, mot", [
+    (GAME, ("view_channel", "send_messages_in_threads", "embed_links", "mention_everyone"), "ok", ""),
+    (GAME, ("view_channel",), "problems", "Il me manque des droits"),
+    (GAME, ("view_channel", "send_messages_in_threads", "embed_links"), "problems", "ne notifierait personne"),
+    ({**GAME, "discord_role_id": ADMIN.id}, ("view_channel", "send_messages_in_threads", "embed_links"),
+     "problems", "ne convient pas"),
+    ({**GAME, "forum_channel_id": 1}, (), "problems", "Forum introuvable"),
+    ({**GAME, "provisioned": False}, (), "problems", "pas encore créés"),
+    (None, (), "problems", "n'existe plus"),
+])
+def test_controle_d_un_jeu(db, monkeypatch, row, forum_rights, status, mot):
+    async def fetchrow(sql, *args):
+        return row
+
+    monkeypatch.setattr(db, "fetchrow", fetchrow)
+    for role in (MEMBER, ADMIN):
+        monkeypatch.setattr(role, "mentionable", False, raising=False)
+    forum = SimpleNamespace(id=600, name="jeu", threads=[SimpleNamespace(name="Recherche Joueurs")],
+                            permissions_for=lambda t: discord.Permissions(**{p: True for p in forum_rights}))
+    g = guild()
+    g.forums = [forum]
+    result = check(g, "game:jeu")
+    assert result["status"] == status and mot in " ".join(result["problems"]), result
+
+
+def test_route_d_un_jeu_a_tiret(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import api
+
+    seen = []
+
+    async def run(bot, g, target):
+        seen.append(target)
+        return checks.result()
+
+    monkeypatch.setattr(checks, "run", run)
+    monkeypatch.setattr(api, "BOT_API_TOKEN", "t")
+    monkeypatch.setattr(api, "_get_guild", guild)
+    monkeypatch.setattr(api, "_get_bot", lambda: None)
+    response = TestClient(api.app).get("/checks/game:war-dogs", headers={"Authorization": "Bearer t"})
+    assert response.status_code == 200 and seen == ["game:war-dogs"]

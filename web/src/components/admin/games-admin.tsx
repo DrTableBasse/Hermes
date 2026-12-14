@@ -1,5 +1,7 @@
 "use client"
 
+import { CheckButton } from "./check-button"
+import { TestButton } from "./test-button"
 import { ArrowDown, ArrowUp } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -282,6 +284,15 @@ export function GamesAdmin({ games: initial, roles, channels, canAttach = false 
                     <Button size="sm" disabled={pending} onClick={() => void provision(g)}>
                       Recréer ce qui manque
                     </Button>
+                  )}
+                  {state !== "disabled" && state !== "unprovisioned" && (
+                    // Un rôle ou un forum changé efface le résultat précédent.
+                    <div key={`${g.discord_role_id}-${g.forum_channel_id}-${g.status?.role}-${g.status?.forum}`} className="contents">
+                      <div className="min-w-40">
+                        <CheckButton target={`game:${g.key}`} name={g.name} />
+                      </div>
+                      <TestButton target={`game:${g.key}`} name={g.name} />
+                    </div>
                   )}
                   <Button size="sm" variant="ghost" aria-expanded={open === g.key} disabled={pending} onClick={() => setOpen(open === g.key ? null : g.key)}>
                     Modifier

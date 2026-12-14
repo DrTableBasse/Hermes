@@ -86,4 +86,16 @@ describe("simulation", () => {
     expect(screen.getByText(/Liste illisible/)).not.toBeNull()
     expect(screen.queryByText(/Aucun type de ticket/)).toBeNull()
   })
+
+  it("publicité et suggestion : saisie longue, bornée comme le bot", async () => {
+    render(<SimulationPanel kind="suggestion" title="Simuler une suggestion" />)
+    expect(screen.getByRole("region", { name: "Simuler une suggestion" })).not.toBeNull()
+    const text = screen.getByLabelText("Texte de la suggestion") as HTMLTextAreaElement
+    expect(text.tagName).toBe("TEXTAREA")
+    expect(text.maxLength).toBe(1000)
+    await chooseMember()
+    fireEvent.change(text, { target: { value: "Un salon pour les jeux de société" } })
+    await act(async () => fireEvent.click(run()))
+    expect(a.simulate).toHaveBeenCalledWith("suggestion", MEMBER.user_id, "Un salon pour les jeux de société")
+  })
 })

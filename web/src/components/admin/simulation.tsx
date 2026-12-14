@@ -15,8 +15,8 @@ type Source = {
   label: string
   empty: string
   load: () => Promise<Target[]>
-  /** Saisie libre à la place d'une liste (une date) ; `fixed` : rien à choisir. */
-  free?: { placeholder: string }
+  /** Saisie libre à la place d'une liste (une date, un texte) ; `fixed` : rien à choisir. */
+  free?: { placeholder: string; hint: string; max: number; long?: boolean }
   fixed?: string
 }
 
@@ -40,13 +40,25 @@ const SOURCES: Record<SimulationKind, Source> = {
     label: "Date et heure de l’événement (Paris)",
     empty: "",
     load: async () => [],
-    free: { placeholder: "JJ/MM/AAAA HH:MM" },
+    free: { placeholder: "JJ/MM/AAAA HH:MM", hint: "Écris « JJ/MM/AAAA HH:MM », par exemple 24/12/2030 20:00.", max: 100 },
   },
   automod: {
     label: "",
     empty: "",
     load: async () => [],
     fixed: "statut",
+  },
+  ad: {
+    label: "Texte de la publicité",
+    empty: "",
+    load: async () => [],
+    free: { placeholder: "Ce que le membre écrirait", hint: "10 à 500 caractères, sans le lien.", max: 500, long: true },
+  },
+  suggestion: {
+    label: "Texte de la suggestion",
+    empty: "",
+    load: async () => [],
+    free: { placeholder: "Ce que le membre proposerait", hint: "10 à 1000 caractères, sans lien.", max: 1000, long: true },
   },
   command: {
     label: "Commande",
@@ -62,8 +74,26 @@ type State = { kind: "idle" } | { kind: "ok"; result: Simulation } | { kind: "er
 
 const MARKS = { true: ["✓", "text-green"], false: ["✗", "text-orange"], null: ["•", "text-muted"] } as const
 
+type FreeProps = {
+  long?: boolean
+  className: string
+  maxLength: number
+  value: string
+  placeholder: string
+  "aria-describedby": string
+  onChange: (value: string) => void
+}
+
+function FreeInput({ long, onChange, ...props }: FreeProps) {
+  return long ? (
+    <textarea rows={3} {...props} onChange={e => onChange(e.target.value)} />
+  ) : (
+    <input {...props} onChange={e => onChange(e.target.value)} />
+  )
+}
+
 /** « Simuler » : la vraie règle, jouée pour un membre puis annulée. Rien n'est écrit ni envoyé. */
-export function SimulationPanel({ kind }: { kind: SimulationKind }) {
+export function SimulationPanel({ kind, title = "Simuler" }: { kind: SimulationKind; title?: string }) {
   const source = SOURCES[kind]
   // `null` : pas encore lue ; `false` : illisible, à ne pas confondre avec une liste vide.
   const [targets, setTargets] = useState<Target[] | null | false>(null)
@@ -115,7 +145,7 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
   return (
     <FlatSection aria-labelledby={id}>
       <h2 id={id} className="m-0 mb-1 text-lg font-semibold">
-        Simuler
+        {title}
       </h2>
       <p className="m-0 mb-3 text-sm text-muted">Ce qui se passerait pour un membre. Rien n’est modifié ni envoyé.</p>
       {targets === false && (
@@ -127,23 +157,24 @@ export function SimulationPanel({ kind }: { kind: SimulationKind }) {
       <div className="grid max-w-xl gap-3">
         {source.free ? (
           <div className="grid gap-1.5">
-          <label className="grid gap-1.5">
-            <span className={LABEL}>{source.label}</span>
-            <input
-              className={FIELD}
-              maxLength={100}
-              aria-describedby={`${id}-format`}
-              value={chosen}
-              placeholder={source.free.placeholder}
-              onChange={e => {
-                setChosen(e.target.value)
-                reset()
-              }}
-            />
-          </label>
-          <span id={`${id}-format`} className="text-xs text-muted">
-            Écris « {source.free.placeholder} », par exemple 24/12/2030 20:00.
-          </span>
+            <label className="grid gap-1.5">
+              <span className={LABEL}>{source.label}</span>
+              <FreeInput
+                long={source.free.long}
+                className={FIELD}
+                maxLength={source.free.max}
+                aria-describedby={`${id}-format`}
+                value={chosen}
+                placeholder={source.free.placeholder}
+                onChange={value => {
+                  setChosen(value)
+                  reset()
+                }}
+              />
+            </label>
+            <span id={`${id}-format`} className="text-xs text-muted">
+              {source.free.hint}
+            </span>
           </div>
         ) : source.fixed ? null : (
         <label className="grid gap-1.5">

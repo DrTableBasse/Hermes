@@ -210,6 +210,7 @@ def _bot_post(monkeypatch, answer):
     (QUESTS, "quest", 200), (QUESTS, "purchase", 403), (MODERATOR, "command", 403), (ADMIN, "autre", 404),
     (MODERATOR, "automod", 200), (SETTINGS_ONLY, "automod", 403), (TICKETS, "ticket", 200),
     (SETTINGS_ONLY, "ticket", 403), (SETTINGS_ONLY, "event", 200), (TICKETS, "event", 403),
+    (SETTINGS_ONLY, "ad", 200), (SETTINGS_ONLY, "suggestion", 200), (QUESTS, "ad", 403), (TICKETS, "suggestion", 403),
 ])
 def test_simulation_demande_le_droit_de_la_page(client, fake_db, monkeypatch, row, kind, status):
     _login(client, fake_db, row)
@@ -229,3 +230,14 @@ def test_simulation_bot_muet(client, fake_db, monkeypatch):
 def test_recherche_de_membre_pour_qui_simule(client, fake_db, row, status):
     _login(client, fake_db, row)
     assert client.get("/admin/users/search?q=ab").status_code == status
+
+
+@pytest.mark.parametrize("permissions, status", [(["games.manage"], 200), (["settings.manage"], 403)])
+def test_jeu_verifier_et_essai_demandent_games_manage(client, fake_db, monkeypatch, permissions, status):
+    monkeypatch.setattr(checks.limiter, "enabled", False)
+    _login(client, fake_db, {**SETTINGS_ONLY, "discordId": "47", "sitePermissions": permissions})
+    _posts(monkeypatch, SENT)
+    assert client.post("/admin/tests/game:dbd").status_code == status
+    _bot(monkeypatch, OK)
+    assert client.get("/admin/checks/game:war-dogs").status_code == status
+    assert client.get("/admin/tests/status").status_code == status or "settings.manage" in permissions

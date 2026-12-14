@@ -19,10 +19,15 @@ SOURCE = {"id": 4, "platform": "twitch", "display_name": "Chaine_Test", "externa
 PANEL = {"title": "Nous contacter", "description": "Choisis.", "color": None, "footer": "Pied"}
 
 
+GAME = {"key": "dbd", "name": "Dead by Daylight", "color": "#ED4245", "position": 1, "discord_role_id": MEMBER.id,
+        "forum_channel_id": 600, "emoji": None, "command_name": "dbd", "lfg_cooldown": 3600, "provisioned": True,
+        "archived": False}
+
+
 class DB:
     def __init__(self):
         self.values = {"test_channel": "60", "mod_role": "4"}
-        self.rows = {"live_sources": SOURCE, "ticket_panels": PANEL}
+        self.rows = {"live_sources": SOURCE, "ticket_panels": PANEL, "site_games": GAME}
         self.writes = []
 
     async def fetchval(self, sql, key):
@@ -74,12 +79,14 @@ def send(g, target):
     return asyncio.run(test_send.send(g, target, 7))
 
 
-@pytest.mark.parametrize("target", [*test_send.TARGETS, "stream:4"])
+@pytest.mark.parametrize("target", [*test_send.TARGETS, "stream:4", "game:dbd"])
 def test_chaque_cible_sans_mention_ni_composant_actif_ni_ecriture(db, target):
     g, channel = server()
     expected = {"status": "ok", "message": "Essai envoyé dans #essais-hermes."}
     if target == "stream:4":
         expected["name"] = "Chaine_Test"
+    if target == "game:dbd":
+        expected["name"] = "Dead by Daylight"
     assert send(g, target) == expected
     [(content, kwargs)] = channel.sent
     assert content.startswith("🧪 **Essai**")
@@ -150,6 +157,8 @@ def test_route(db, monkeypatch):
     assert client.post("/tests/welcome", json={"actor_id": "7"}, headers=headers).json()["status"] == "ok"
     assert client.get("/tests/status", headers=headers).json()["ready"] is True
     assert client.post("/tests/autre", json={"actor_id": "7"}, headers=headers).status_code == 404
+    # Les clés de jeu admettent le tiret : la route ne doit pas les refuser.
+    assert client.post("/tests/game:war-dogs", json={"actor_id": "7"}, headers=headers).json()["status"] == "ok"
 
 
 def test_les_composants_ressemblent_aux_vrais(db):

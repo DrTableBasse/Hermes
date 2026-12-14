@@ -53,6 +53,7 @@ CHANNELS: dict[str, tuple[str, tuple[str, ...], str]] = {
     test_channel.KEY: ("text", test_channel.SEND_PERMS, "aucun message d'essai ne peut partir"),
 }
 UNUSED = ("member_logs_channel", "authorized_roles")
+_GAME_KEY = re.compile(r"[a-z0-9_-]{1,64}")
 ROLES = ("admin_role", "mod_role")  # Hermes ne les donne pas : seule leur existence compte
 URLS = ("invite_url", "anime_thumbnail_url", "anime_author_avatar_url")
 SPECIAL = ("ticket_panel_channel", "birthday_role", "staff_roles")
@@ -372,6 +373,42 @@ async def _stream(guild, source_id: int) -> dict:
     return result(problems, notes)
 
 
+# ── Jeux ─────────────────────────────────────────────────────────────────────
+
+async def _game(guild, key: str) -> dict:
+    from cogs.fun.game_manager import LFG_THREAD_NAME, _unsafe_role_reason
+
+    game = await db_manager.fetchrow(
+        "SELECT name, discord_role_id, forum_channel_id, provisioned, archived, active FROM site_games "
+        "WHERE key = $1", key)
+    if game is None:
+        return result(["Ce jeu n'existe plus."])
+    if not game["active"] or game["archived"]:
+        return result(notes=["Jeu désactivé : ni commande ni ping."])
+    if not game["provisioned"]:
+        return result(["Le rôle, le forum et la commande ne sont pas encore créés."])
+    problems, notes = [], []
+    role = guild.get_role(game["discord_role_id"] or 0)
+    if role is None:
+        problems.append("Rôle introuvable : le ping refuserait de partir.")
+    elif reason := _unsafe_role_reason(guild, role):
+        problems.append(f"Le rôle @{role.name} ne convient pas : {reason}.")
+    forum = next((f for f in guild.forums if f.id == game["forum_channel_id"]), None)
+    if forum is None:
+        problems.append("Forum introuvable : la commande du jeu ne marche nulle part.")
+    else:
+        have = forum.permissions_for(guild.me)
+        if not (have.view_channel and have.send_messages_in_threads and have.embed_links):
+            problems.append(f"Il me manque des droits dans #{forum.name} (voir, écrire dans les fils, liens).")
+        if role is not None and not role.mentionable and not have.mention_everyone:
+            problems.append(f"Le ping de @{role.name} ne notifierait personne : rôle non mentionnable et je n'ai "
+                            "pas « Mentionner @everyone ».")
+        if not any(t.name.lower() == LFG_THREAD_NAME for t in forum.threads):
+            notes.append(f"Aucun sujet « Recherche Joueurs » actif vu dans #{forum.name} : la commande n'y "
+                         "marche que là (un sujet archivé n'est pas visible d'ici).")
+    return result(problems, notes)
+
+
 # ── Entrée ───────────────────────────────────────────────────────────────────
 
 async def run(bot, guild, target: str) -> dict | None:
@@ -385,6 +422,8 @@ async def run(bot, guild, target: str) -> dict | None:
     kind, _, key = target.partition(":")
     if kind == "stream" and key.isdigit() and int(key) < 2**31:  # identifiant SERIAL
         return await _stream(guild, int(key))
+    if kind == "game" and _GAME_KEY.fullmatch(key):
+        return await _game(guild, key)
     if kind != "setting":
         return None
     if key in UNUSED:

@@ -22,7 +22,7 @@ USER = 111111111111111111
 TABLES = ("wallets", "wafi_ledger", "shop_purchases", "shop_items", "user_quest_progress", "quest_payouts",
           "weekly_quests", "user_voice_data", "command_status", "voice_rentals", "ticket_types", "tickets",
           "ticket_panels", "community_events", "community_event_config", "automod_cases", "automod_logs",
-          "automod_config")
+          "automod_config", "ad_config", "ad_requests", "suggestions")
 
 
 class Role:
@@ -297,5 +297,67 @@ def test_date_forgee_hors_plage(monkeypatch):
             result = await simulate.run(None, server(), "event", USER, forged)  # ne lève jamais
             assert not result["allowed"] and ("illisible" in texts(result) or "futur" in texts(result)
                                               or "30 jours" in texts(result)), (forged, texts(result))
+
+    run(scenario)
+
+
+def ad_server():
+    guild = server()
+    channel = SimpleNamespace(id=900, name="pubs")
+    guild.get_channel = lambda i: channel if i == 900 else None
+    return guild
+
+
+@pytest.mark.parametrize("balance, allowed, words", [(800, True, "Il resterait 300"), (10, False, "Solde insuffisant")])
+def test_publicite_sans_rien_ecrire(monkeypatch, balance, allowed, words):
+    monkeypatch.setattr(simulate.ads, "channel_problem", lambda guild, channel_id: None)
+
+    async def scenario():
+        await seed(balance)
+        await db_manager.execute("INSERT INTO ad_config (channel_id) VALUES (900)")
+        before = await snapshot()
+        result = await simulate.run(None, ad_server(), "ad", USER, "Venez jouer avec nous ce soir")
+        assert result["allowed"] is allowed and words in texts(result), texts(result)
+        assert await snapshot() == before
+
+    run(scenario)
+
+
+def test_publicite_fermee_et_texte_refuse():
+    async def scenario():
+        await seed(800)
+        closed = await simulate.run(None, ad_server(), "ad", USER, "Venez jouer avec nous ce soir")
+        short = await simulate.run(None, ad_server(), "ad", USER, "court")
+        assert not closed["allowed"] and "fermées" in texts(closed)
+        assert not short["allowed"] and "10 à 500" in texts(short)
+
+    run(scenario)
+
+
+def test_suggestion_quota_et_salon(monkeypatch):
+    class Channel:
+        def permissions_for(self, target):
+            return discord.Permissions.all()
+
+    async def not_muted(member):
+        return False
+
+    monkeypatch.setattr(simulate.suggestions, "TextChannelType", Channel)
+    monkeypatch.setattr("utils.voice_rooms.is_muted", not_muted)
+    monkeypatch.setattr(simulate.suggestions.settings, "get_int", lambda key: 900)
+    channel = Channel()
+
+    async def scenario():
+        await seed(0)
+        guild = server()
+        guild.get_channel = lambda i: channel
+        free = await simulate.run(None, guild, "suggestion", USER, "Un salon pour les jeux de société")
+        assert free["allowed"] and "0 suggestion(s) sur 3" in texts(free), texts(free)
+        for _ in range(3):
+            await db_manager.execute("INSERT INTO suggestions (guild_id, user_id, content) VALUES (1, $1, 'x')", USER)
+        before = await snapshot()
+        full = await simulate.run(None, guild, "suggestion", USER, "Un salon pour les jeux de société")
+        assert not full["allowed"] and "ces dernières 24 h" in texts(full)
+        assert await snapshot() == before
 
     run(scenario)

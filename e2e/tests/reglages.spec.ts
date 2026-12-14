@@ -519,3 +519,31 @@ test("simuler l'ouverture d'un ticket", async ({ as, bot, db }) => {
   await expect(page.getByRole("status", { name: "Résultat de la simulation" })).toContainText("déjà un ticket")
   expect(await recu(bot, "/simulations/ticket")).toEqual({ member_id: member.id, target: type.id })
 })
+
+test("simuler une publicité : le texte part, le refus s'affiche", async ({ as, bot, db }) => {
+  const member = (await rows(db, "SELECT user_id::text AS id, username FROM user_voice_data ORDER BY username LIMIT 1"))[0]
+  const page = await as("admin")
+  await page.goto("/admin/boutique?onglet=simuler")
+  const panel = page.getByRole("region", { name: "Simuler une publicité" })
+  await panel.getByRole("combobox", { name: "Pour le membre" }).fill(String(member.username))
+  await panel.getByRole("option", { name: String(member.username), exact: true }).click()
+  await panel.getByLabel("Texte de la publicité").fill("Venez jouer avec nous ce soir")
+  await bot.answer("POST", "^/simulations/ad$", {
+    body: { allowed: false, lines: [{ ok: false, text: "Solde insuffisant." }] },
+  })
+  await panel.getByRole("button", { name: "Simuler" }).click()
+  await expect(panel.getByRole("status", { name: "Résultat de la simulation" })).toContainText("Solde insuffisant")
+  expect(await recu(bot, "/simulations/ad")).toEqual({ member_id: member.id, target: "Venez jouer avec nous ce soir" })
+})
+
+test("jeux : vérifier un jeu et envoyer l'essai de son ping", async ({ as, bot }) => {
+  const page = await as("admin")
+  await page.goto("/admin/jeux")
+  const item = page.getByRole("listitem").filter({ hasText: "Jeu d'essai" })
+  await item.getByRole("button", { name: "Vérifier" }).click()
+  await expect.poll(async () => (await bot.calls()).some((call) => call.path === "/checks/game:essai")).toBe(true)
+  await bot.answer("POST", "^/tests/game:essai$", { body: { status: "ok", message: "Essai envoyé dans #essais-hermes." } })
+  await item.getByRole("button", { name: "Envoyer un essai" }).click()
+  await expect(item.getByText("Essai envoyé dans #essais-hermes.")).toBeVisible()
+  expect(await recu(bot, "/tests/game:essai")).toEqual({ actor_id: ADMIN })
+})

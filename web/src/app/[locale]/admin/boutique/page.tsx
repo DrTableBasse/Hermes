@@ -40,7 +40,8 @@ export default async function AdminShopPage() {
         )}
         {manage && (
           <TabPane id="simuler">
-            <SimulationPanel kind="purchase" />
+            <SimulationPanel kind="purchase" title="Simuler un achat" />
+            <SimulationPanel kind="ad" title="Simuler une publicité" />
           </TabPane>
         )}
         <TabPane id="vocaux">

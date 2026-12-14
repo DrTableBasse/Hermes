@@ -42,6 +42,19 @@ def _valid(text: str, link: str | None) -> bool:
                             and not any(c.isspace() or c in "[]()<>" for c in link))
 
 
+async def refusal(guild, text: str, link: str | None) -> str | None:
+    """Refus avant tout débit (`invalid`, `blocked`, `closed`), `None` si la demande peut être déposée."""
+    if not _valid(text, link):
+        return "invalid"
+    # Les mots bloqués de l'automod valent aussi ici : il ne voit pas les commandes ni les messages du bot.
+    if await has_blocked_word(guild.id, f"{text} {link or ''}"):
+        return "blocked"
+    settings = await config()
+    if not settings or not settings["channel_id"] or guild.get_channel(settings["channel_id"]) is None:
+        return "closed"
+    return None
+
+
 def render(ad, title: str = TITLE) -> discord.Embed:
     link = f"\n\n{ad['link']}" if ad["link"] else ""
     return hermes_embed(title=title, description=f"{ad['body']}{link}\n\nProposée par <@{ad['user_id']}>",
@@ -81,14 +94,9 @@ async def submit(bot, guild, member, text: str, link: str | None, view=None) -> 
 
     `view(ad_id)` construit les boutons du staff."""
     text, link = text.strip(), (link or "").strip() or None
-    if not _valid(text, link):
-        return {"status": "invalid"}
-    # Les mots bloqués de l'automod valent aussi ici : il ne voit pas les commandes ni les messages du bot.
-    if await has_blocked_word(guild.id, f"{text} {link or ''}"):
-        return {"status": "blocked"}
-    settings = await config()
-    if not settings or not settings["channel_id"] or guild.get_channel(settings["channel_id"]) is None:
-        return {"status": "closed"}
+    refused = await refusal(guild, text, link)
+    if refused:
+        return {"status": refused}
     await shop.mark_infinite(member)
     row = await db_manager.fetchrow("SELECT * FROM ad_submit($1, $2, $3, $4)", member.id, text, link, PRICE)
     if row["status"] != "ok":

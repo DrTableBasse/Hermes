@@ -1487,7 +1487,7 @@ async def tickets_panel_refresh():
 
 @app.get("/checks/{target}", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
-async def check_target(target: str = FastApiPath(pattern=r"^[a-z]+:[a-z0-9_]+$")):
+async def check_target(target: str = FastApiPath(pattern=r"^([a-z]+:[a-z0-9_]+|game:[a-z0-9_-]{1,64})$")):
     """« Vérifier » du site : n'envoie rien, n'écrit rien."""
     from utils import checks
     result = await checks.run(_get_bot(), _get_guild(), target)
@@ -1509,7 +1509,7 @@ async def test_status():
 
 @app.post("/tests/{target}", dependencies=[Depends(_require_token)])
 @_handle_discord_errors
-async def test_send_target(body: TestSendBody, target: str = FastApiPath(pattern=r"^[a-z_]+(:\d+)?$")):
+async def test_send_target(body: TestSendBody, target: str = FastApiPath(pattern=r"^([a-z_]+(:\d+)?|game:[a-z0-9_-]{1,64})$")):
     """« Envoyer un essai » du site : un message d'exemple dans le salon d'essai, sans aucune mention."""
     from utils import test_send
     result = await test_send.send(_get_guild(), target, int(body.actor_id))
@@ -1520,7 +1520,7 @@ async def test_send_target(body: TestSendBody, target: str = FastApiPath(pattern
 
 class SimulationBody(BaseModel):
     member_id: str = Field(pattern=r"^\d{15,20}$")
-    target: str = Field(min_length=1, max_length=100)
+    target: str = Field(min_length=1, max_length=1000)  # le texte d'une suggestion va jusque-là
 
 
 @app.post("/simulations/{kind}", dependencies=[Depends(_require_token)])

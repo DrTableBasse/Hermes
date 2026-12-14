@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { AdminDenied, AdminNote } from "@/components/admin/admin-denied"
+import { SimulationPanel } from "@/components/admin/simulation"
 import { AlertTest } from "@/components/admin/alert-test"
 import { SettingsPanel } from "@/components/admin/settings-panel"
 import { StreamKeys } from "@/components/admin/stream-keys"
@@ -53,6 +54,7 @@ export default async function AdminSettingsPage() {
             .
           </p>
           <SettingsPanel groups={settings.groups} channels={channels} roles={roles} isAdmin={gate.isAdmin} />
+          <SimulationPanel kind="suggestion" title="Simuler une suggestion" />
           {gate.isAdmin && <AlertTest />}
           {gate.isAdmin &&
             (streams ? (
