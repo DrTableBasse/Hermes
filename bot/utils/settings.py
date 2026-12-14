@@ -138,7 +138,7 @@ async def seed_from_env(guild: Optional[discord.Guild] = None) -> None:
     """Copie en base les réglages présents dans l'environnement mais absents de la base.
 
     Préserve la configuration actuelle au premier démarrage. Les rôles réglés par
-    nom (``ADMIN_ROLE_NAME``, ``AUTHORIZED_ROLES``, ...) sont convertis en identifiants
+    nom (``ADMIN_ROLE_NAME``, ``REDACTEUR_ROLE_NAME``, ...) sont convertis en identifiants
     quand ``guild`` est fourni ; un nom introuvable est ignoré.
     """
     db = _db()
