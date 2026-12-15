@@ -1,3 +1,5 @@
+import time
+from collections import OrderedDict
 from typing import Optional
 from fastapi import Cookie, HTTPException
 import database as db
@@ -22,9 +24,35 @@ def _note_identity(discord_id) -> None:
             pass
 
 
+# Cache des sessions, par worker : une lecture en base par jeton et par SESSION_TTL_S au lieu d'une par requête.
+# Choix du propriétaire (2026-12-15) : une déconnexion ou un droit retiré prend effet au plus 30 s après.
+SESSION_TTL_S = 30
+SESSION_MISS_TTL_S = 5   # jeton inconnu : retenu moins longtemps (une session tout juste créée)
+SESSION_CACHE_MAX = 20000
+_sessions: "OrderedDict[str, tuple]" = OrderedDict()  # jeton -> (échéance monotonic, utilisateur ou None)
+
+
+def clear_session_cache() -> None:
+    _sessions.clear()
+
+
 async def _fetch_session(session_token: str) -> Optional[dict]:
     # BetterAuth appends ".{signature}" to the token in browser cookies — strip it
     token = session_token.split('.')[0]
+    now = time.monotonic()
+    hit = _sessions.get(token)
+    if hit and hit[0] > now:
+        _sessions.move_to_end(token)
+        return hit[1]
+    user = await _read_session(token)
+    _sessions[token] = (now + (SESSION_TTL_S if user else SESSION_MISS_TTL_S), user)
+    _sessions.move_to_end(token)
+    while len(_sessions) > SESSION_CACHE_MAX:
+        _sessions.popitem(last=False)
+    return user
+
+
+async def _read_session(token: str) -> Optional[dict]:
     row = await db.fetchrow(_SESSION_QUERY, token)
     if not row:
         return None

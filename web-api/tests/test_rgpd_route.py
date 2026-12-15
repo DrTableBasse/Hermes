@@ -113,3 +113,57 @@ async def test_delai_depasse_puis_libere(monkeypatch):
 def test_plafond_global(member_session, built):
     me_export._running.update({"a", "b"})
     assert member_session.get("/me/export").status_code == 503
+
+
+# ── Plusieurs workers : quotas communs, dans Redis ────────────────────────────
+
+class SharedQuotaStore:
+    """Ce que verraient tous les workers dans Redis (sans échéances)."""
+
+    def __init__(self, broken=False):
+        self.keys, self.done, self.broken = set(), {}, broken
+
+    def client(self):
+        return object()
+
+    async def claim_strict(self, key, ttl_s):
+        if self.broken:
+            raise ConnectionError("redis")
+        if key in self.keys:
+            return False
+        self.keys.add(key)
+        return True
+
+    async def release(self, key):
+        self.keys.discard(key)
+
+    async def window_count(self, key, window_s, now):
+        return len(self.done.get(key, []))
+
+    async def window_add(self, key, window_s, now):
+        self.done.setdefault(key, []).append(now)
+
+
+def _use(monkeypatch, store):
+    for name in ("client", "claim_strict", "release", "window_count", "window_add"):
+        monkeypatch.setattr(me_export.shared_state, name, getattr(store, name))
+
+
+def test_quota_commun_a_tous_les_workers(monkeypatch, member_session, built):
+    store = SharedQuotaStore()
+    _use(monkeypatch, store)
+    codes = [member_session.get("/me/export").status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429] and store.keys == set()
+
+
+def test_un_export_en_cours_ailleurs_refuse_le_second(monkeypatch, member_session, built):
+    store = SharedQuotaStore()
+    store.keys.add("export:running:1")  # un autre worker prépare déjà l'export de ce membre
+    _use(monkeypatch, store)
+    assert member_session.get("/me/export").status_code == 409
+    assert "export:running:1" in store.keys and built == []
+
+
+def test_redis_en_panne_refuse_sans_accorder(monkeypatch, member_session, built):
+    _use(monkeypatch, SharedQuotaStore(broken=True))
+    assert member_session.get("/me/export").status_code == 503 and built == []

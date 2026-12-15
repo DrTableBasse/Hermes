@@ -6,6 +6,14 @@ services:
       POSTGRES_DB: ${PG_DB}
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
+    # Connexions : web-api (WEB_CONCURRENCY × PG_POOL_MAX, + 1 par worker pour le verrou du travail de
+    # fond), bot (10), site (PG_POOL_MAX du site, 20), sauvegarde, psql. Garder la somme sous max_connections.
+    command:
+      - postgres
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-200}
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-256MB}
     volumes:
       # Depuis PostgreSQL 18, les données vivent sous /var/lib/postgresql/<version>/docker.
       - postgres19_data:/var/lib/postgresql
@@ -88,6 +96,22 @@ services:
       retries: 1
       start_period: 15m
 
+  # État partagé des workers de web-api : limites de débit, anti-doublon des alertes, « bot en panne ».
+  # Rien de persistant : un redémarrage remet les compteurs à zéro et peut renvoyer une fois une alerte déjà
+  # partie dans l'heure. Toutes les clés ont une échéance (volatile-lru peut donc toujours libérer de la place).
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    networks:
+      - hermes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   web-api:
     build:
       context: ./web-api
@@ -97,11 +121,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       bot:
         condition: service_started
     env_file: .env
     environment:
       PG_HOST: db
+      REDIS_URL: "redis://redis:6379/0"
+      # Processus uvicorn ; un seul fait le travail de fond (leader.py).
+      WEB_CONCURRENCY: ${WEB_API_WORKERS:-4}
+      PG_POOL_MAX: ${WEB_API_PG_POOL_MAX:-10}
       BOT_API_URL: "http://bot:8001"
       MEDIA_DIR: /app/media
       # Le bot seul chiffre et déchiffre les clés des plateformes.

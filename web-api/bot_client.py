@@ -4,15 +4,22 @@ Toute erreur (réseau, délai, statut >= 400, corps non JSON) renvoie ``None`` :
 l'appelant décide quoi faire quand le bot est injoignable. Un silence (délai, connexion) est en plus
 journalisé en ``ERROR`` : il part au salon d'alertes.
 """
+import asyncio
+import functools
 import logging
 import os
 import re
 import time
+from collections import OrderedDict
 from typing import Any, Awaitable, Callable, Optional
 
 import httpx
 
 logger = logging.getLogger(__name__)
+
+# Sans ``verify=``, chaque ``AsyncClient()`` relit tout le magasin de certificats, de façon synchrone (la boucle
+# est bloquée). Construit une fois ici, pour les appels au bot.
+SSL_CONTEXT = httpx.create_ssl_context()
 
 bot_is_down = False  # tenu par health_watch : la panne est déjà annoncée, inutile d'ajouter les appels
 
@@ -55,7 +62,7 @@ def _headers() -> dict:
 
 async def _request(method: str, path: str, timeout: float, **kwargs) -> Optional[dict]:
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=SSL_CONTEXT) as client:
             r = await client.request(method, _url(path), headers=_headers(), **kwargs)
         if r.status_code >= 400:
             logger.warning("bot %s %s -> %s", method, path, r.status_code)
@@ -80,7 +87,10 @@ async def bot_post(path: str, json: Optional[dict] = None, timeout: float = 1.5)
 
 # ── Cache TTL minimal ─────────────────────────────────────────────────────────
 
-_cache: dict = {}  # clé -> (échéance monotonic, valeur)
+CACHE_MAX = 5000  # entrées ; certaines clés dépendent du visiteur (lfg:games:{viewer}), la taille doit être bornée
+
+_cache: "OrderedDict[str, tuple]" = OrderedDict()  # clé -> (échéance monotonic, valeur), du plus ancien au plus récent
+_inflight: dict = {}  # clé -> Future du calcul en cours
 
 
 def clear_cache() -> None:
@@ -90,12 +100,49 @@ def clear_cache() -> None:
 async def cached(key: str, ttl: float, coro_factory: Callable[[], Awaitable[Any]]) -> Any:
     """Valeur en cache pour ``key`` pendant ``ttl`` secondes, sinon ``await coro_factory()``.
 
-    Un résultat ``None`` n'est pas mémorisé (pas de relevé, bot muet : on réessaie).
+    Un résultat ``None`` n'est pas mémorisé (pas de relevé, bot muet : on réessaie). Des appels simultanés sur
+    une même clé expirée attendent un seul calcul : sans cela, 1 000 visiteurs à l'expiration font 1 000
+    appels au bot ou à la base.
     """
     hit = _cache.get(key)
     if hit and hit[0] > time.monotonic():
+        _cache.move_to_end(key)
         return hit[1]
-    value = await coro_factory()
-    if value is not None:
-        _cache[key] = (time.monotonic() + ttl, value)
-    return value
+    task = _inflight.get(key)
+    if task is None:
+        async def compute():
+            try:
+                value = await coro_factory()
+                if value is not None:
+                    _cache[key] = (time.monotonic() + ttl, value)
+                    _cache.move_to_end(key)
+                    while len(_cache) > CACHE_MAX:
+                        _cache.popitem(last=False)
+                return value
+            finally:
+                _inflight.pop(key, None)
+
+        # Tâche à part : un visiteur qui s'en va (requête annulée) n'annule pas le calcul des autres.
+        task = asyncio.ensure_future(compute())
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())  # erreur lue même sans attente
+        _inflight[key] = task
+    return await asyncio.shield(task)
+
+
+def cached_route(ttl: float, exclude: tuple = ("request",)):
+    """Décorateur de route publique : réponse en cache ``ttl`` secondes par jeu de paramètres.
+
+    À poser **sous** ``@limiter.limit`` (le débit reste compté à chaque appel). Jamais sur une route dont la
+    réponse dépend du visiteur : la clé n'est faite que des paramètres de la route, hors ``exclude``.
+    """
+    def decorate(fn):
+        @functools.wraps(fn)
+        async def wrapper(*args, **kwargs):
+            params = sorted((k, repr(v)) for k, v in kwargs.items() if k not in exclude)
+            key = f"route:{fn.__module__}.{fn.__qualname__}:{params}"
+
+            async def load():
+                return {"value": await fn(*args, **kwargs)}  # enveloppé : une réponse vide se garde aussi
+            return (await cached(key, ttl, load))["value"]
+        return wrapper
+    return decorate

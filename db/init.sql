@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS user_xp (
 );
 CREATE INDEX IF NOT EXISTS idx_user_xp_level  ON user_xp(current_level DESC);
 CREATE INDEX IF NOT EXISTS idx_user_xp_weekly ON user_xp(weekly_xp DESC);
+CREATE INDEX IF NOT EXISTS idx_user_xp_total  ON user_xp(total_xp DESC);  -- migration 066
 
 -- ─── Streaks vocaux ───────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS user_streaks (
@@ -1358,6 +1359,7 @@ CREATE TABLE IF NOT EXISTS wafi_stakes (
     paid     INTEGER NOT NULL CHECK (paid > 0),  -- pièces débitées
     PRIMARY KEY (event_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS idx_wafi_stakes_user ON wafi_stakes(user_id);  -- migration 066
 
 -- Ordre des verrous partout : l'événement, puis les portefeuilles.
 -- Le débit passe par wafi_move sur le solde réel : le portefeuille infini ne vaut pas ici.

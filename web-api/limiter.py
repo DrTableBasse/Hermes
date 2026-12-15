@@ -1,3 +1,5 @@
+import os
+
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from starlette.requests import Request
@@ -17,5 +19,24 @@ def client_ip(request: Request) -> str:
     return ip or get_remote_address(request)
 
 
+def _storage() -> dict:
+    """Compteurs dans Redis quand il y a plusieurs workers : sinon chacun aurait les siens, et un visiteur
+    aurait la limite multipliée par leur nombre.
+
+    Exception assumée à « aucune E/S bloquante » : slowapi n'a pas de stockage asynchrone. Redis est sur
+    le réseau Docker (moins d'une milliseconde) et le délai est borné à 100 ms ; Redis en panne, les
+    compteurs passent en mémoire (``in_memory_fallback``) au lieu de refuser ou de bloquer les requêtes.
+    """
+    url = os.getenv("REDIS_URL", "").strip()
+    if not url:
+        return {}
+    return {
+        "storage_uri": url,
+        "storage_options": {"socket_timeout": 0.1, "socket_connect_timeout": 0.1},
+        "in_memory_fallback_enabled": True,
+        "key_prefix": "hermes:web-api:rl",
+    }
+
+
 # Limite par défaut sur toutes les routes ; les routes sensibles ajoutent la leur.
-limiter = Limiter(key_func=client_ip, default_limits=["120/minute"])
+limiter = Limiter(key_func=client_ip, default_limits=["120/minute"], **_storage())

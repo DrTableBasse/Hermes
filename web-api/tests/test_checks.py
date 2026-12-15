@@ -4,6 +4,7 @@ import pytest
 import bot_client
 from routes import checks
 from settings_registry import SETTINGS
+from middleware import auth_middleware
 
 ADMIN = {"discordId": "42", "isAdmin": True, "isRedacteur": False, "sitePermissions": []}
 SETTINGS_ONLY = {"discordId": "43", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["settings.manage"]}
@@ -12,6 +13,7 @@ OK = {"status": "ok", "problems": [], "notes": []}
 
 
 def _login(client, fake_db, row):
+    auth_middleware.clear_session_cache()  # la session change de droits : pas de cache de 30 s ici
     fake_db.on("from session", row)
     client.cookies.set("better-auth.session_token", "tok")
 

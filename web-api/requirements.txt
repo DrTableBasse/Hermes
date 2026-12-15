@@ -9,5 +9,6 @@ Pillow==13.0.0
 aiofiles==25.1.0
 python-slugify==9.2.1
 slowapi==0.1.10
+redis==8.2.1
 tzdata==2026.6
 pywebpush==2.5.0

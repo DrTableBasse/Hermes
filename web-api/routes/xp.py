@@ -2,12 +2,14 @@ from fastapi import APIRouter, Request
 import database as db
 from grades import get_grades, public_grade
 from limiter import limiter
+from bot_client import cached_route
 
 router = APIRouter(prefix="/xp", tags=["xp"])
 
 
 @router.get("/leaderboard")
 @limiter.limit("60/minute")
+@cached_route(30)  # public, identique pour tous
 async def xp_leaderboard(request: Request, limit: int = 10, period: str = "all"):
     limit = max(1, min(limit, 100))
     if period == "weekly":

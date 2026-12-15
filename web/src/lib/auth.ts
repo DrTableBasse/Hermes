@@ -185,6 +185,12 @@ export const auth = betterAuth({
     "/verify-email",
     "/verify-password",
   ],
+  // Session lue dans un cookie signé pendant 30 s au lieu d'une requête en base à chaque get-session (barre de
+  // navigation, chaque page). Choix du propriétaire (2026-12-15) : une déconnexion ou un droit retiré prend
+  // effet au plus 30 s après, comme dans web-api.
+  session: {
+    cookieCache: { enabled: true, maxAge: 30 },
+  },
   user: {
     additionalFields: {
       // Pas `input: false` : mapProfileToUser doit l'écrire à l'inscription (BetterAuth ignore

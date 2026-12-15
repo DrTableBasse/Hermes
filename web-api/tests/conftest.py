@@ -17,6 +17,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import database  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _fresh_caches():
+    """Caches de processus (sessions, appels au bot, classements) vidés : chaque test part de zéro."""
+    import bot_client
+    from middleware import auth_middleware
+    bot_client.clear_cache()
+    auth_middleware.clear_session_cache()
+    yield
+    bot_client.clear_cache()
+    auth_middleware.clear_session_cache()
+
+
 class FakeDB:
     """Base factice : ``on(fragment, result)`` programme la réponse d'une requête.
 

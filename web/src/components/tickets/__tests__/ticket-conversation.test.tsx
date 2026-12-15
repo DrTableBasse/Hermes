@@ -244,6 +244,15 @@ describe("TicketConversation : fermeture", () => {
     expect(screen.queryByRole("button", { name: "Fermer le ticket" })).toBeNull()
   })
 
+  it("reste fermé si la relecture arrive avant que le bot ait noté la fermeture", async () => {
+    await show() // la relecture suivante dit encore « open » (conv par défaut)
+    await click("Fermer le ticket")
+    await click("Confirmer la fermeture")
+    await flush()
+    expect(screen.getByText(/Ce ticket est fermé/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Fermer le ticket" })).toBeNull()
+  })
+
   it("affiche le refus du serveur", async () => {
     t.close.mockRejectedValue(new client.ApiError(409, "La publicité attend."))
     await show()

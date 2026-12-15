@@ -15,12 +15,15 @@ load_dotenv()
 
 # Logs dans le volume partagé (lus par le bot pour joindre les derniers logs aux alertes).
 from alert_format import setup_file_logging
-setup_file_logging("web-api")
+import log_rotation
+log_rotation.protect(setup_file_logging("web-api"))  # plusieurs workers écrivent ce fichier
 
 import database as db
 import health_watch
 import push_jobs
 import journal
+import leader
+import shared_state
 from rgpd import purge_loop
 from error_reports import install as install_error_capture
 from journal_middleware import RequestJournal
@@ -36,13 +39,15 @@ install_error_capture(health_watch.error_capture)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await db.init_pool()
-    # Tâches de fond (surveillance du bot, notifications de la cloche) ; coupées par les tests.
+    # Tâches de fond ; coupées par les tests. Chaque worker vide sa propre file du journal et ses
+    # propres erreurs ; la surveillance du bot, la cloche et la purge RGPD ne tournent que chez le
+    # worker qui tient le verrou (leader.py).
     tasks = []
     if os.getenv("HERMES_BACKGROUND_TASKS", "1") != "0":
-        tasks = [asyncio.create_task(health_watch.watch_loop()), asyncio.create_task(push_jobs.bell_loop()),
-                 asyncio.create_task(health_watch.report_loop()),
+        tasks = [asyncio.create_task(health_watch.report_loop()),
                  asyncio.create_task(journal.journal_loop()),
-                 asyncio.create_task(purge_loop.purge_loop())]
+                 asyncio.create_task(leader.leader_loop(
+                     [health_watch.watch_loop, push_jobs.bell_loop, purge_loop.purge_loop]))]
     yield
     for task in tasks:
         task.cancel()
@@ -52,6 +57,7 @@ async def lifespan(app: FastAPI):
             pass
     except Exception:
         pass
+    await shared_state.close()
     await db.close_pool()
 
 

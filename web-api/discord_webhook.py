@@ -12,6 +12,7 @@ from typing import Optional
 
 import httpx
 
+import bot_client
 from alert_format import mention_for
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,8 @@ async def send_webhook(content: str = "", *, client: Optional[httpx.AsyncClient]
         if client is not None:
             response = await post(client)
         else:
-            async with httpx.AsyncClient(timeout=10) as own:
+            # Contexte SSL partagé (vérifie le certificat de Discord) : pas de rechargement bloquant par alerte.
+            async with httpx.AsyncClient(timeout=10, verify=bot_client.SSL_CONTEXT) as own:
                 response = await post(own)
         return response.status_code < 300
     except Exception as e:

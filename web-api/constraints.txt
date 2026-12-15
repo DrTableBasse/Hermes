@@ -43,6 +43,7 @@ python-multipart==0.0.34
 python-slugify==9.2.1
 pywebpush==2.5.0
 PyYAML==6.0.4
+redis==8.2.1
 requests==2.34.2
 slowapi==0.1.10
 starlette==1.10.0

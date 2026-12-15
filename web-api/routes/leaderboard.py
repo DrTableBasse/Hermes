@@ -4,12 +4,18 @@ import database as db
 from grades import get_grades, public_grade
 from middleware.auth_middleware import get_current_user
 from limiter import limiter
+from bot_client import cached, cached_route
+
+# Classements publics : une réponse par jeu de paramètres et par worker toutes les 30 s, au lieu des agrégats
+# et du RANK() sur toute la table à chaque page vue.
+BOARD_TTL_S = 30
 
 router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
 
 
 @router.get("/voice")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_voice(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -58,6 +64,7 @@ async def leaderboard_voice(request: Request, page: int = 1, limit: int = 10, se
 
 @router.get("/messages")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_messages(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -108,6 +115,7 @@ async def leaderboard_messages(request: Request, page: int = 1, limit: int = 10,
 
 @router.get("/achievements")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_achievements(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -158,6 +166,7 @@ async def leaderboard_achievements(request: Request, page: int = 1, limit: int =
 
 @router.get("/xp")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_xp(request: Request, page: int = 1, limit: int = 10, period: str = "all"):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -205,6 +214,7 @@ _GLOBAL_SCORES = """
 
 @router.get("/global")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_global(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     """Classement global sur le score combiné (voir _GLOBAL_SCORES)."""
     limit  = max(1, min(limit, 100))
@@ -252,6 +262,7 @@ async def leaderboard_global(request: Request, page: int = 1, limit: int = 10, s
 
 @router.get("/bumps")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_bumps(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -300,6 +311,7 @@ async def leaderboard_bumps(request: Request, page: int = 1, limit: int = 10, se
 
 @router.get("/invites")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_invites(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -348,6 +360,7 @@ async def leaderboard_invites(request: Request, page: int = 1, limit: int = 10, 
 
 @router.get("/levels")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_levels(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -403,6 +416,7 @@ async def leaderboard_levels(request: Request, page: int = 1, limit: int = 10, s
 
 @router.get("/streaks")
 @limiter.limit("60/minute")
+@cached_route(BOARD_TTL_S)
 async def leaderboard_streaks(request: Request, page: int = 1, limit: int = 10, search: Optional[str] = None):
     limit  = max(1, min(limit, 100))
     page   = max(1, page)
@@ -464,6 +478,10 @@ async def leaderboard_streaks(request: Request, page: int = 1, limit: int = 10, 
 @limiter.limit("30/minute")
 async def my_ranks(request: Request, user: dict = Depends(get_current_user)):
     uid = int(user['sub'])
+    return await cached(f"leaderboard:me:{uid}", BOARD_TTL_S, lambda: _my_ranks(uid))
+
+
+async def _my_ranks(uid: int) -> dict:
 
     voice_rank = await db.fetchval("""
         SELECT COUNT(*) + 1 FROM user_voice_data

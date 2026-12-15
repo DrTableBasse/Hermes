@@ -189,7 +189,7 @@ export function listArticles(params: ArticleListParams = {}): Promise<ArticleLis
 }
 
 export async function listTags(): Promise<Tag[]> {
-  return (await apiGet<{ tags: Tag[] }>("/tags")).tags
+  return (await apiGet<{ tags: Tag[] }>("/tags", { revalidate: 300 })).tags
 }
 
 export async function getArticle(slug: string, token?: string): Promise<Article> {
@@ -273,6 +273,11 @@ export async function getUserAchievementsAll(userId: string): Promise<Achievemen
 
 // ── Classements ──────────────────────────────────────────────────────────────
 
+/**
+ * Classements : sans cache Next, exprès. Une lecture en cache part sans l'IP du visiteur et serait comptée
+ * sous celle du site : avec des pages et recherches en nombre illimité, ces ratés partageraient un seul
+ * compteur de débit et tomberaient en 429 pour tous. web-api garde déjà chaque réponse 30 s (cached_route).
+ */
 function leaderboardPage<T>(kind: string, page: number, limit: number, search?: string) {
   return apiGet<LbPage<T>>(`/leaderboard/${kind}${query({ page, limit, search })}`)
 }

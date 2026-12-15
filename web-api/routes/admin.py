@@ -31,7 +31,7 @@ def _bot_headers():
 
 
 async def _bot(method: str, path: str, *, timeout: float = 10, **kwargs):
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout, verify=bot_client.SSL_CONTEXT) as client:
         # request() plutôt que get()/delete()… : httpx refuse un corps JSON sur client.delete().
         try:
             r = await client.request(method.upper(), f"{BOT_API_URL}{path}",

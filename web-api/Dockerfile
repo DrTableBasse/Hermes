@@ -20,4 +20,5 @@ RUN mkdir -p /app/media /app/logs \
     && chown -R appuser:appuser /app
 USER appuser
 
+# Nombre de workers : WEB_CONCURRENCY (lu par uvicorn), 1 par défaut ; compose.yml le règle.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -20,8 +20,10 @@ async def init_pool():
         database=os.getenv('PG_DB'),
         user=os.getenv('PG_USER'),
         password=os.getenv('PG_PASSWORD'),
+        # Par worker : PG_POOL_MAX × WEB_CONCURRENCY doit tenir dans max_connections de PostgreSQL
+        # (voir compose.yml), avec le bot, le site, la sauvegarde et une marge pour psql.
         min_size=2,
-        max_size=10,
+        max_size=int(os.getenv('PG_POOL_MAX', '10')),
         timeout=POOL_TIMEOUT_S,
         command_timeout=COMMAND_TIMEOUT_S,
     )

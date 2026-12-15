@@ -234,6 +234,7 @@ def test_session_reads_site_permissions(fake_db):
     fake_db.on('"sitePermissions"', {
         "discordId": "1", "isAdmin": False, "isRedacteur": False, "sitePermissions": None,
     })
+    auth_mw.clear_session_cache()  # même jeton relu : le cache de 30 s le servirait sinon
     assert asyncio.run(auth_mw._fetch_session("tok"))["permissions"] == frozenset()
 
 

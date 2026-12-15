@@ -93,6 +93,26 @@ Schema lives in `db/init.sql`. Migrations are in `db/migrations/` (`NNN_name.sql
 - **Root-level v1 code** (`main.py`, `cogs/`, `utils/`) is legacy; don't extend it
 - **web-api is Docker-internal** — never expose it directly; all public traffic goes through the Next.js proxy at `/api/proxy/[...path]`
 
+## Charge : plusieurs workers, Redis, caches
+
+Chantier du 2026-12-15 (hypothèse : 10 000 visiteurs simultanés).
+
+- **web-api tourne en plusieurs processus** (`WEB_CONCURRENCY`, réglé par `WEB_API_WORKERS`, 4 par défaut). Tout état en mémoire est donc **propre à chaque worker**. Ce qui doit être unique passe par :
+  - `leader.py` pour le travail de fond unique : surveillance du bot, cloche, purge RGPD. Un verrou consultatif PostgreSQL est tenu par un seul worker, et repris s'il meurt. Toute nouvelle boucle qui ne doit tourner qu'une fois s'ajoute à sa liste dans `main.py`. Restent par worker : le vidage du journal et la capture d'erreurs.
+  - `shared_state.py` (Redis, service `redis`, rien de persistant) pour l'anti-doublon des alertes (un envoi par heure, un ping par jour, 10 par heure pour tout web-api) et l'état « bot en panne ».
+  - Les limites de débit (`limiter.py`). slowapi n'a pas de stockage asynchrone : c'est l'**exception assumée** à « aucune E/S bloquante » (Redis local, délai 100 ms, repli en mémoire).
+  - Les quotas de l'export RGPD (`me_export.py`).
+  - La rotation de `web-api.log`, protégée par `log_rotation.py` (verrou de fichier entre workers).
+  - Sans `REDIS_URL` (tests), tout se comporte comme un processus seul. Données personnelles dans Redis : des IP (compteurs, 1 min) et des identifiants Discord (`export:*`, 24 h au plus).
+- **Caches (30 s)** :
+  - **Session** : web-api (`auth_middleware._sessions`) et BetterAuth (`cookieCache`). Choix du propriétaire : une déconnexion ou un droit retiré prend effet au plus 30 s après. Un test qui change les droits d'une session vide `clear_session_cache()`.
+  - **Classements** : `cached_route` dans web-api seulement.
+  - **Appels au bot** : `bot_client.cached` fait un seul calcul par clé expirée, et son cache est borné.
+  - `cached_route` ne va **jamais** sur une route dont la réponse dépend du visiteur. Côté Next, une lecture avec `token` n'est jamais mise en cache (`server.ts`).
+  - **Pas de `revalidate` Next sur une adresse non bornée** (page, recherche, identifiant de membre). Une lecture en cache part sans l'IP du visiteur : ses ratés sont comptés sous l'IP du site, dans un seul compteur de débit, et tombent en 429 pour tout le monde. Le `revalidate` est réservé aux adresses fixes (`/live`, `/events`, `/tags`…).
+- **Connexions PostgreSQL** : `max_connections` (`PG_MAX_CONNECTIONS`, 200) doit couvrir workers × `WEB_API_PG_POOL_MAX`, plus une connexion de verrou par worker, plus le bot (10), le site (`PG_POOL_MAX`, 20) et la sauvegarde.
+- **Montée en charge réelle** : un CDN (Cloudflare, prévu) devant les pages en cache. Le code ne fait que réduire le travail par requête.
+
 ---
 
 ## Sauvegardes

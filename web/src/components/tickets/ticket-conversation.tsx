@@ -89,11 +89,13 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
   const [denied, setDenied] = useState(false)
   const last = useRef<string | undefined>(undefined)
   const end = useRef<HTMLDivElement>(null)
+  // Fermé ici : une lecture partie avant que le bot ait noté la fermeture ne doit pas le rouvrir à l'écran.
+  const closedHere = useRef(false)
 
   const load = useCallback(async () => {
     try {
       const res = await api.tickets.messages(ticketId, last.current)
-      setData(res.ticket)
+      setData(closedHere.current ? { ...res.ticket, status: "closed", awaiting: null } : res.ticket)
       setLoadError(null)
       if (res.messages.length > 0) {
         setMessages(cur => {
@@ -115,6 +117,7 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
   }, [ticketId])
 
   useEffect(() => {
+    closedHere.current = false // autre ticket : rien n'a été fermé ici
     void load()
   }, [load])
 
@@ -168,6 +171,7 @@ export function TicketConversation({ ticketId }: { ticketId: number }) {
   }
 
   function onClosed() {
+    closedHere.current = true
     setClosed(true)
     setData(d => d && { ...d, status: "closed", awaiting: null })
     void load()

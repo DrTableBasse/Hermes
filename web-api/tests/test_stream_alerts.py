@@ -3,6 +3,7 @@ import pytest
 
 import bot_client
 from routes import admin as admin_routes
+from middleware import auth_middleware
 
 ADMIN = {"discordId": "42", "isAdmin": True, "isRedacteur": False, "sitePermissions": []}
 STAFF = {"discordId": "43", "isAdmin": False, "isRedacteur": False, "sitePermissions": ["admin.view", "settings.manage"]}
@@ -23,6 +24,7 @@ OVERVIEW = {"alerts": [], "twitch": {"configured": True, "client_id": "monid", "
 
 
 def _login(client, fake_db, row):
+    auth_middleware.clear_session_cache()  # la session change de droits : pas de cache de 30 s ici
     fake_db.on("from session", row)
     client.cookies.set("better-auth.session_token", "tok")
 

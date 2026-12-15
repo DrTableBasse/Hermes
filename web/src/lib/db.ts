@@ -10,4 +10,6 @@ export const pool = new Pool({
   password: process.env.PG_PASSWORD,
   // Base injoignable : échec en 5 s plutôt qu'une attente sans fin d'une connexion libre.
   connectionTimeoutMillis: 5000,
+  // Taille explicite (défaut de pg : 10) : comptée dans max_connections de PostgreSQL (compose.yml).
+  max: parseInt(process.env.PG_POOL_MAX ?? "20"),
 })

@@ -42,10 +42,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # Comme en production : état partagé des workers de web-api.
+  redis:
+    image: redis:8.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
   web-api:
     build: ../web-api
     environment:
       <<: *factice
+      # Plusieurs workers et Redis, comme en production : les parcours passent par le vrai chemin.
+      WEB_CONCURRENCY: "2"
+      REDIS_URL: "redis://redis:6379/0"
       BOT_API_URL: "http://fake-bot:8001"
       BOT_API_TOKEN: e2e-jeton
       MEDIA_DIR: /app/media
@@ -60,6 +74,8 @@ services:
     extra_hosts: *bloque
     depends_on:
       fake-bot:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]

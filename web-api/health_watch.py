@@ -15,12 +15,14 @@ from zoneinfo import ZoneInfo
 
 import bot_client
 import database as db
+import leader
 import push_jobs
+import shared_state
 from alert_format import KIND_STYLE, build_embed, log_bytes, log_filename, prepare_logs, redact
 from alerting import DownTracker, Transition
 from bot_client import bot_get
 from discord_webhook import send_webhook
-from error_reports import ErrorCapture, ReportPolicy
+from error_reports import DAY, HOUR, HOURLY_MAX, ErrorCapture, ReportPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +105,7 @@ async def watch_step(tracker: DownTracker, alive: Optional[bool], mono: float, n
     }.get(tracker.record(alive, mono))
     if kind:
         bot_client.bot_is_down = kind != "bot_recovered"
+        await shared_state.set_flag("bot_down", bot_client.bot_is_down)  # lu par les autres workers
         await send(format_alert(kind, now), kind)
 
 
@@ -124,19 +127,35 @@ async def report_errors(events, policy: ReportPolicy, mono: float, now: datetime
         decision = policy.decide(event.signature, mono)
         if decision.kind is None:
             continue
-        if decision.kind == "crash_overflow":
-            await _emit("Les erreurs suivantes ne sont plus envoyées pendant une heure : voir les journaux.",
-                        decision.kind, fields=[("Service", "web-api")])
+        # Plusieurs workers : l'anti-bruit de chacun est complété par des réservations partagées (Redis),
+        # pour garder un envoi par heure, un ping par jour et 10 alertes par heure pour tout web-api.
+        kind = decision.kind
+        sent_key = f"alerts:sent:{event.signature}"
+        if kind != "crash_overflow" and not await shared_state.claim(sent_key, HOUR):
+            continue  # un autre worker l'a envoyée dans l'heure
+        if kind == "crash_overflow" or await shared_state.count_in_window("alerts:hour", HOUR) > HOURLY_MAX:
+            if kind != "crash_overflow":
+                await shared_state.release(sent_key)
+            if await shared_state.claim("alerts:overflow", HOUR):
+                await _emit("Les erreurs suivantes ne sont plus envoyées pendant une heure : voir les journaux.",
+                            "crash_overflow", fields=[("Service", "web-api")])
             continue
+        ping_key = f"alerts:ping:{event.signature}"
+        pinged = kind == "crash" and await shared_state.claim(ping_key, DAY)
+        if kind == "crash" and not pinged:
+            kind = "crash_repeat"
         if not await _emit(
-                    _short(event.summary) or event.signature, decision.kind,
+                    _short(event.summary) or event.signature, kind,
                     fields=[("Service", "web-api"), ("Erreur", event.signature),
                             ("Occurrences", str(decision.count)),
                             ("Détecté à", now.astimezone(PARIS).strftime("%H:%M")),
                             ("Version", os.getenv("GIT_SHA") or "inconnue")],
                     log_files=log_paths("web-api.log"), trace=event.trace,
-                    push=decision.kind != "crash_repeat" and event.attempts == 0):
+                    push=kind != "crash_repeat" and event.attempts == 0):
             policy.undo(event.signature)
+            await shared_state.release(sent_key)
+            if pinged:
+                await shared_state.release(ping_key)
             unsent.append(event)
     return unsent
 
@@ -146,6 +165,10 @@ async def report_loop(interval: float = 15) -> None:
     policy = ReportPolicy()
     while True:
         try:
+            if not leader.is_leader:  # seul le chef surveille le bot ; les autres lisent son constat
+                shared = await shared_state.get_flag("bot_down")
+                if shared is not None:
+                    bot_client.bot_is_down = shared
             error_capture.requeue(await report_errors(
                 error_capture.drain(), policy, time.monotonic(), datetime.now(timezone.utc)))
         except asyncio.CancelledError:
@@ -173,6 +196,8 @@ async def watch_loop(interval: float = 60) -> None:
                             log_files=log_paths("bot.log", "web-api.log"), service="bot")
 
             await watch_step(tracker, alive, time.monotonic(), now, send)
+            # Reposé à chaque passage : un nouveau chef corrige un drapeau laissé par l'ancien.
+            await shared_state.set_flag("bot_down", bot_client.bot_is_down)
         except asyncio.CancelledError:
             raise
         except Exception:
