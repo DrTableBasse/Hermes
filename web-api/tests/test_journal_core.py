@@ -2,7 +2,9 @@ import asyncio
 import json
 import uuid
 
+import asyncpg
 import pytest
+from asyncpg.exceptions._base import DataError as ClientDataError
 
 import journal
 
@@ -127,6 +129,131 @@ def test_alert_again_after_15_min_with_count(monkeypatch):
     asyncio.run(journal.report_failure("requêtes"))
     assert len(sent) == 2
     assert " 3 " in sent[1]  # échecs depuis la dernière alerte
+
+
+def test_one_alert_for_all_workers(monkeypatch):
+    """Chaque worker a sa mémoire : l'alerte se réserve dans l'état partagé."""
+    import health_watch
+    import shared_state
+    sent, claimed = [], {}
+    t = [1000.0]
+
+    async def emit(text, *a, **kw):
+        sent.append(text)
+
+    async def claim(key, ttl_s):
+        if claimed.get(key, 0) > t[0]:
+            return False
+        claimed[key] = t[0] + ttl_s
+        return True
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    monkeypatch.setattr(shared_state, "claim", claim)
+    monkeypatch.setattr(journal, "_now", lambda: t[0])
+    for _ in range(4):
+        journal.reset()  # un autre worker : mémoire neuve
+        asyncio.run(journal.report_failure("requêtes"))
+    assert len(sent) == 1
+    t[0] += 901
+    asyncio.run(journal.report_failure("requêtes"))
+    assert len(sent) == 2
+    assert " 2 " in sent[1]  # l'échec tu pendant la réservation reste compté
+
+
+def test_flush_failure_names_the_error(fake_db, monkeypatch, caplog):
+    """Un délai dépassé n'a pas de message : le type doit figurer dans le journal."""
+    async def rep(source):
+        pass
+
+    def boom(sql, *a):
+        raise asyncio.TimeoutError()
+
+    monkeypatch.setattr(journal, "report_failure", rep)
+    fake_db.on("INSERT INTO site_requests", boom)
+    journal.enqueue(_row())
+    asyncio.run(journal.flush_once())
+    assert "TimeoutError" in caplog.text
+
+
+def _outage(fake_db, monkeypatch, error):
+    """Base en panne tant que ``state["down"]`` ; renvoie l'état, les alertes et l'horloge."""
+    import health_watch
+    state, sent, t = {"down": True}, [], [1000.0]
+
+    async def emit(text, *a, **kw):
+        sent.append(text)
+
+    def insert(sql, *a):
+        if state["down"]:
+            raise error
+
+    monkeypatch.setattr(health_watch, "_emit", emit)
+    monkeypatch.setattr(journal, "_now", lambda: t[0])
+    fake_db.on("INSERT INTO site_requests", insert)
+    return state, sent, t
+
+
+@pytest.mark.parametrize("error", [asyncio.TimeoutError(), ConnectionRefusedError(),
+                                   asyncpg.TooManyConnectionsError("plein"),
+                                   asyncpg.CannotConnectNowError("démarrage")])
+def test_short_outage_loses_nothing_and_stays_silent(fake_db, monkeypatch, error):
+    state, sent, t = _outage(fake_db, monkeypatch, error)
+    for i in range(3):
+        journal.enqueue(_row(i))
+    before = journal.pending()
+    assert asyncio.run(journal.flush_once()) == 0
+    assert journal.pending() == before  # même ordre, mêmes identifiants, même heure
+    assert all(r["occurred_at"] for r in before)
+    t[0] += 60
+    state["down"] = False
+    assert asyncio.run(journal.flush_once()) == 3
+    assert journal.queue_size() == 0 and sent == []
+    sql = [c[1] for c in fake_db.calls if c[0] == "executemany"][-1]
+    assert "ON CONFLICT (id) DO NOTHING" in sql  # un délai dépassé a pu aboutir quand même
+
+
+@pytest.mark.parametrize("error", [ClientDataError("ligne invalide"), asyncpg.DataError("octet nul")])
+def test_a_bad_row_never_blocks_the_queue(fake_db, monkeypatch, error):
+    state, sent, t = _outage(fake_db, monkeypatch, error)
+    journal.enqueue(_row())
+    asyncio.run(journal.flush_once())
+    assert journal.queue_size() == 0 and len(sent) == 1
+
+
+def test_long_outage_alerts(fake_db, monkeypatch):
+    state, sent, t = _outage(fake_db, monkeypatch, asyncio.TimeoutError())
+    journal.enqueue(_row())
+    asyncio.run(journal.flush_once())
+    t[0] += journal.OUTAGE_ALERT_S - 1
+    asyncio.run(journal.flush_once())
+    assert sent == []
+    t[0] += 1
+    asyncio.run(journal.flush_once())
+    assert len(sent) == 1 and journal.queue_size() == 1
+
+
+def test_success_restarts_the_outage_clock(fake_db, monkeypatch):
+    state, sent, t = _outage(fake_db, monkeypatch, asyncio.TimeoutError())
+    for down in (True, False, True):
+        state["down"] = down
+        journal.enqueue(_row())
+        asyncio.run(journal.flush_once())
+        t[0] += journal.OUTAGE_ALERT_S
+    assert sent == []
+
+
+def test_requeue_respects_the_bound(fake_db, monkeypatch):
+    monkeypatch.setattr(journal, "QUEUE_MAX", 3)
+    for i in range(3):
+        journal.enqueue(_row(i))
+
+    def boom(sql, *a):
+        journal.enqueue(_row(9))  # une requête arrive pendant l'écriture
+        raise asyncio.TimeoutError()
+
+    fake_db.on("INSERT INTO site_requests", boom)
+    asyncio.run(journal.flush_once())
+    assert journal.queue_size() == 3 and journal.dropped_count() == 1
 
 
 def test_report_failure_never_raises(monkeypatch):

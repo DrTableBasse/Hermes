@@ -16,7 +16,10 @@ from contextvars import ContextVar
 from typing import Any
 from urllib.parse import parse_qsl, unquote_plus
 
+import asyncpg
+
 import database as db
+import shared_state
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +35,13 @@ BATCH_MAX = 200
 FLUSH_INTERVAL_S = 2
 PURGE_INTERVAL_S = 24 * 3600
 ALERT_INTERVAL_S = 15 * 60
+OUTAGE_ALERT_S = 3 * 60  # base injoignable ou lente : rien n'est perdu, on n'alerte que si cela dure
+
+# Pannes passagères : le lot est gardé et réessayé. Toute autre erreur vient du lot lui-même, qui
+# bloquerait la file s'il y revenait. Pas d'InterfaceError : asyncpg en dérive ses refus de
+# données invalides.
+TRANSIENT = (asyncio.TimeoutError, OSError, asyncpg.PostgresConnectionError,
+             asyncpg.OperatorInterventionError, asyncpg.InsufficientResourcesError)
 
 _queue: deque = deque()
 _dropped = 0
@@ -39,6 +49,7 @@ _failures = 0
 _last_alert: float | None = None
 _dropped_seen = 0
 _wake: asyncio.Event | None = None
+_failing_since: float | None = None
 
 
 def _now() -> float:
@@ -47,11 +58,12 @@ def _now() -> float:
 
 def reset() -> None:
     """Remet l'état à zéro (tests)."""
-    global _dropped, _failures, _last_alert, _wake, _dropped_seen
+    global _dropped, _failures, _last_alert, _wake, _dropped_seen, _failing_since
     _queue.clear()
     _dropped = _failures = _dropped_seen = 0
     _last_alert = None
     _wake = None
+    _failing_since = None
 
 
 def queue_size() -> int:
@@ -144,8 +156,11 @@ def enqueue(row: dict) -> None:
         if len(_queue) >= QUEUE_MAX:
             _dropped += 1
             return
+        if row.get("occurred_at") is None:  # l'heure de la requête, pas celle d'une écriture retardée
+            row["occurred_at"] = datetime.now(timezone.utc)
         _queue.append(row)
-        if len(_queue) >= BATCH_MAX and _wake is not None:
+        # Pendant une panne, seul le passage périodique réessaie.
+        if len(_queue) >= BATCH_MAX and _wake is not None and _failing_since is None:
             _wake.set()
     except Exception:
         logger.warning("journal: mise en file impossible", exc_info=True)
@@ -153,7 +168,8 @@ def enqueue(row: dict) -> None:
 
 _INSERT = """INSERT INTO site_requests
     (id, method, path, route, query, status, duration_ms, user_id, ip, user_agent, body, occurred_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, COALESCE($12, NOW()))"""
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, COALESCE($12, NOW()))
+    ON CONFLICT (id) DO NOTHING"""
 
 
 def _params(row: dict) -> tuple:
@@ -177,8 +193,20 @@ async def _check_overflow() -> None:
         await report_failure(f"débordement de la file, {lost} requête(s) perdue(s)")
 
 
+def _requeue(batch: list) -> None:
+    """Remet un lot en tête de file, dans l'ordre ; ce qui dépasse la borne est perdu et compté."""
+    global _dropped
+    room = max(0, QUEUE_MAX - len(_queue))
+    _dropped += max(0, len(batch) - room)
+    _queue.extendleft(reversed(batch[:room]))
+
+
 async def flush_once() -> int:
-    """Écrit jusqu'à 200 lignes en un seul lot. Sur échec, le lot est perdu et l'échec compté."""
+    """Écrit jusqu'à 200 lignes en un seul lot.
+
+    Panne passagère : le lot revient en file, alerte si elle dure. Autre erreur : lot perdu, alerte.
+    """
+    global _failing_since
     await _check_overflow()
     batch = []
     while _queue and len(batch) < BATCH_MAX:
@@ -187,10 +215,20 @@ async def flush_once() -> int:
         return 0
     try:
         await db.executemany(_INSERT, [_params(r) for r in batch])
+    except TRANSIENT as e:
+        now = _now()
+        if _failing_since is None:
+            _failing_since = now
+        _requeue(batch)
+        logger.warning("journal: écriture des requêtes retardée: %s: %s", type(e).__name__, e)
+        if now - _failing_since >= OUTAGE_ALERT_S:
+            await report_failure("base injoignable ou trop lente")
+        return 0
     except Exception as e:
-        logger.warning("journal: écriture des requêtes impossible: %s", e)
+        logger.warning("journal: écriture des requêtes impossible: %s: %s", type(e).__name__, e)
         await report_failure("requêtes")
         return 0
+    _failing_since = None
     return len(batch)
 
 
@@ -200,18 +238,21 @@ async def purge_once() -> int:
             f"DELETE FROM site_requests WHERE occurred_at < NOW() - INTERVAL '{RETENTION_DAYS} days'")
         return int(str(result).split()[-1])
     except Exception as e:
-        logger.warning("journal: purge impossible: %s", e)
+        logger.warning("journal: purge impossible: %s: %s", type(e).__name__, e)
         await report_failure("purge")
         return 0
 
 
 async def report_failure(source: str) -> None:
-    """Compte l'échec ; alerte au plus une fois par 15 min avec le nombre d'échecs cumulés."""
+    """Compte l'échec ; alerte au plus une fois par 15 min (tous workers) avec les échecs de ce worker."""
     global _failures, _last_alert
     try:
         _failures += 1
         now = _now()
         if _last_alert is not None and now - _last_alert < ALERT_INTERVAL_S:
+            return
+        # Chaque worker a sa mémoire : la réservation partagée garde une seule alerte pour tout web-api.
+        if not await shared_state.claim("alerts:journal", ALERT_INTERVAL_S):
             return
         count, _failures, _last_alert = _failures, 0, now
         import health_watch  # tardif : évite tout cycle d'import
